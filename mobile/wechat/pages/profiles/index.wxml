@@ -1,0 +1,40 @@
+<view class="content">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{!initialized}}" class="card">
+    <view wx:if="{{busy}}" class="muted">正在连接娃衣小筑…</view>
+    <button wx:else class="primary" bindtap="refresh">重新连接</button>
+  </view>
+
+  <block wx:elif="{{account}}">
+    <view class="account-line">
+      <text class="muted">已登录为 {{account.name}}</text>
+      <button class="link-button" disabled="{{busy}}" bindtap="logout">退出登录</button>
+    </view>
+    <button class="primary" disabled="{{busy}}" bindtap="createProfile">新建娃娃档案</button>
+    <view class="section-title">我的娃娃</view>
+    <view wx:if="{{!profiles.length}}" class="card muted">{{busy ? '正在读取档案…' : '还没有娃娃档案。'}}</view>
+    <button wx:for="{{profiles}}" wx:key="id" class="profile-row card" data-id="{{item.id}}" bindtap="openProfile">
+      <text>{{item.name}}</text><text aria-hidden="true">›</text>
+    </button>
+    <button wx:if="{{error}}" class="secondary" disabled="{{busy}}" bindtap="refresh">重新读取档案</button>
+  </block>
+
+  <form wx:else class="card" bindsubmit="submitAccount">
+    <view class="section-title">{{register ? '邀请码注册' : '登录娃衣小筑'}}</view>
+    <view class="muted">使用娃衣小筑网站账号查看你的娃娃档案。</view>
+    <label class="field">
+      <text>用户名</text>
+      <input name="username" placeholder="输入网站用户名" maxlength="32" disabled="{{busy}}" />
+    </label>
+    <label class="field">
+      <text>密码</text>
+      <input name="password" password placeholder="输入网站密码" maxlength="128" disabled="{{busy}}" />
+    </label>
+    <label wx:if="{{register}}" class="field">
+      <text>邀请码</text>
+      <input name="invite_code" placeholder="输入师兄提供的邀请码" disabled="{{busy}}" />
+    </label>
+    <button class="primary" form-type="submit" loading="{{busy}}" disabled="{{busy}}">{{register ? '注册并登录' : '登录'}}</button>
+    <button class="link-button mode-button" disabled="{{busy}}" bindtap="switchMode">{{register ? '已有账号，去登录' : '使用邀请码注册'}}</button>
+  </form>
+</view>

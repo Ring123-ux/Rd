@@ -1,0 +1,7 @@
+.section-title { font-size: 31rpx; font-weight: 600; margin-bottom: 20rpx; }
+.group-title { padding: 18rpx; border-radius: 14rpx; background: #fff7f4; margin: 16rpx 0; }
+.members { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.member { margin: 0; padding: 8rpx 18rpx; font-size: 26rpx; color: #803e61; background: #f5e7ec; border-radius: 18rpx; }
+.member::after { border: 0; }
+.friend { display: flex; gap: 16rpx; align-items: center; padding: 16rpx 0; }
+.leave { color: #a5415e; }

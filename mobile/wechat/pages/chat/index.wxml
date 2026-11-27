@@ -1,0 +1,29 @@
+<view class="chat-screen">
+  <button wx:if="{{peerName && !unavailable}}" class="link-button member-link" bindtap="openMember">
+    <text class="member-dot">{{peerName[0]}}</text> {{groupId ? "群资料 · 邀请好友" : "对方主页"}}
+  </button>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <scroll-view scroll-y class="history" scroll-into-view="{{anchor}}" bindscrolltoupper="loadEarlier" upper-threshold="0">
+    <button wx:if="{{older}}" class="link-button earlier" bindtap="loadEarlier" disabled="{{loading}}">更早的消息</button>
+    <view wx:if="{{!messages.length && !error}}" class="muted empty">还没有消息，可以先打个招呼。</view>
+    <view wx:for="{{messages}}" wx:key="id" id="message-{{item.id}}" class="line {{item.mine ? 'mine' : ''}}">
+      <view class="message-time">{{item.time}}</view>
+      <view class="message-content">
+        <view class="chat-avatar"><image wx:if="{{item.avatarSrc}}" src="{{item.avatarSrc}}" mode="aspectFill"/><text wx:else>{{item.sender.initial}}</text></view>
+        <view class="message-body">
+          <text class="sender-name" wx:if="{{groupId && !item.mine}}">{{item.sender.label}}</text>
+          <text wx:if="{{item.text}}" selectable class="bubble">{{item.text}}</text>
+          <image wx:if="{{item.photoSrc}}" class="message-photo" src="{{item.photoSrc}}" mode="widthFix" bindtap="previewPhoto" data-src="{{item.photoSrc}}"/>
+          <button wx:elif="{{item.photo}}" class="link-button" bindtap="loadImages">加载图片</button>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+  <view wx:if="{{!unavailable}}" class="composer">
+    <input value="{{draft}}" placeholder="说点什么" maxlength="1000" bindinput="input" confirm-type="send" bindconfirm="send"/>
+    <button class="image-trigger" bindtap="sendPhoto" disabled="{{sending}}" aria-label="发送图片">＋</button>
+    <button class="emoji-trigger" bindtap="toggleEmoji" aria-label="表情">😊</button>
+    <button class="send" bindtap="send" loading="{{sending}}" disabled="{{sending || !draft}}">发送</button>
+  </view>
+  <view wx:if="{{emojiOpen && !unavailable}}" class="chat-emoji"><emoji-picker bind:pick="addEmoji"/></view>
+</view>

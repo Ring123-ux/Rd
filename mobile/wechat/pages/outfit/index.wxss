@@ -1,0 +1,3 @@
+.outfit-angle + .outfit-angle {
+  margin-top: 10rpx;
+}

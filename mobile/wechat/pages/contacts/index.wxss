@@ -1,0 +1,7 @@
+.contact-search, .contact-row { display: flex; align-items: center; gap: 16rpx; }
+.contact-search input { flex: 1; min-width: 0; }
+.contact-row { width: 100%; padding: 12rpx 0; text-align: left; background: #fff; font-size: 30rpx; }
+.contact-row + .contact-row { border-top: 2rpx solid #f2e7e5; }
+.contact-row::after { border: 0; }
+.contact-avatar { flex: none; width: 58rpx; line-height: 58rpx; text-align: center; border-radius: 50%; background: #f4e4ec; color: #803e61; text-transform: uppercase; }
+.contact-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }

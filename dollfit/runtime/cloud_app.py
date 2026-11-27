@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from PIL import Image, ImageOps
 
-from . import auth, tripo_api as tripo, wardrobe_jobs as wardrobe
+from . import auth, community, tripo_api as tripo, wardrobe_jobs as wardrobe
 from . import tripo_inputs
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.11.19-tailoring'
+VERSION = '2026.11.27-community'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -276,6 +276,7 @@ def run_design(jid):
 
 def startup():
     auth.init()
+    community.init()
     for path in wardrobe.JOBS.glob('*/job.json'):
         job = wardrobe.read_json(path)
         if job.get('status') in ('queued', 'running'):
@@ -362,10 +363,36 @@ def bootstrap(request: Request):
         'tripo_base': tripo.base_url(), 'tripo_provider': tripo.provider_name(), 'quality': 'highest',
         'tripo_face_counts': tripo.seller.FACE_COUNTS if tripo.provider_name() == 'seller' else [],
         'quality_label': '最高质量 · 150万面' if tripo.provider_name() == 'seller' else '最高质量 · 官方超清档',
-        'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'cloud': True, 'version': VERSION})
+        'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'cloud': True, 'version': VERSION,
+        'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
+                     'social_member_details': True, 'social_comment_moderation': True,
+                     'social_groups': True, 'social_image_messages': True}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
     return response
+
+
+@app.get('/api/social/{path:path}')
+def get_social(path: str, request: Request):
+    user = auth.user(request.cookies.get(COOKIE))
+    if not user:
+        return fail('请先登录。', 401)
+    try:
+        result = community.read(path, user, request.query_params)
+    except FileNotFoundError:
+        return fail('记录或账号不存在。', 404)
+    except PermissionError as error:
+        return fail(error, 403)
+    except ValueError as error:
+        return fail(error)
+    if isinstance(result, bytes):
+        headers = {'ETag': '"' + hashlib.sha256(result).hexdigest() + '"',
+                   'Cache-Control': 'private, no-cache, must-revalidate', 'Vary': 'Cookie'}
+        tags = request.headers.get('If-None-Match', '').split(',')
+        if any(tag.strip().removeprefix('W/') in ('*', headers['ETag']) for tag in tags):
+            return Response(status_code=304, headers=headers)
+        return Response(result, media_type='image/jpeg', headers=headers)
+    return result
 
 
 @app.get('/api/profile/{pid}')
@@ -652,6 +679,8 @@ async def api_post(path: str, request: Request):
             response = JSONResponse({'user': user})
             response.set_cookie(COOKIE, auth.new_session(user), httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
             return response
+        if not user and path.startswith('social/'):
+            return fail('请先登录。', 401)
         if not user:
             return fail('请先登录后保存档案或生成设计。', 401)
         if path == 'auth/logout':
@@ -660,11 +689,15 @@ async def api_post(path: str, request: Request):
             response.delete_cookie(COOKIE, secure=SECURE_COOKIE, httponly=True, samesite='lax')
             return response
         request_id = request.headers.get('Idempotency-Key', '')
+        if path.startswith('social/'):
+            return await run_in_threadpool(community.write, path.removeprefix('social/'), body, user, request_id)
         if path in ('design', 'tripo', 'retry-design') and not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', request_id):
             raise ValueError('请求编号缺失，请刷新后重试。')
         return await run_in_threadpool(post, path, body, user, request_id)
     except (FileNotFoundError, KeyError):
         return fail('记录不存在。', 404)
+    except PermissionError as error:
+        return fail(error, 403)
     except Exception as error:
         return fail(error)
 

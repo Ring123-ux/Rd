@@ -1,0 +1,9 @@
+<view class="content">
+  <button class="primary" bindtap="create">＋ 和好友建个小群</button>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="card muted" wx:if="{{!groups.length && !loading && !error}}">还没有小群。添加好友后，可以一起聊娃衣。</view>
+  <view class="card group-row" wx:for="{{groups}}" wx:key="id" bindtap="open" data-id="{{item.id}}">
+    <view class="group-top"><text>{{item.title}} · {{item.member_count}}人</text><text wx:if="{{item.unread}}" class="badge">{{item.unread > 99 ? '99+' : item.unread}}</text></view>
+    <view class="snippet muted">{{item.text}}</view><view class="muted">{{item.time}}</view>
+  </view>
+</view>

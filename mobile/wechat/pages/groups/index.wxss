@@ -1,0 +1,4 @@
+.group-row { text-align: left; }
+.group-top { display: flex; justify-content: space-between; gap: 18rpx; font-size: 31rpx; }
+.snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 12rpx 0; }
+.badge { background: #a76683; color: #fff; padding: 0 14rpx; border-radius: 24rpx; }

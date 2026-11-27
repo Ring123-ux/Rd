@@ -1,0 +1,9 @@
+.body-field { margin: 0; }
+.body-field textarea { min-height: 226rpx; }
+.publish-emoji { margin: 14rpx 0; }
+.photos { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 22rpx; }
+.photo { position: relative; width: 155rpx; height: 155rpx; overflow: hidden; border-radius: 14rpx; }
+.photo image { width: 100%; height: 100%; }
+.pick { margin: 0; padding: 0; background: #fff7f4; color: #803e61; font-size: 29rpx; line-height: 155rpx; }
+.remove { position: absolute; top: 0; right: 0; min-width: 48rpx; padding: 0; border-radius: 0 0 0 12rpx; background: #38262fd9; color: #fff; font-size: 32rpx; line-height: 46rpx; }
+.pick::after, .remove::after { border: 0; }

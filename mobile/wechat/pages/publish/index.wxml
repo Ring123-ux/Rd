@@ -1,0 +1,18 @@
+<view class="content">
+  <view class="card">
+    <label class="field body-field">
+      <textarea value="{{text}}" maxlength="1000" placeholder="分享新的娃衣、搭配或制作进度" auto-height bindinput="input" disabled="{{sending}}"/>
+    </label>
+    <button class="emoji-trigger publish-emoji" bindtap="toggleEmoji" aria-label="表情" disabled="{{sending}}">😊</button>
+    <emoji-picker wx:if="{{emojiOpen}}" bind:pick="addEmoji"/>
+    <view class="photos">
+      <view wx:for="{{photos}}" wx:key="path" class="photo">
+        <image src="{{item.path}}" mode="aspectFill"/>
+        <button class="remove" bindtap="removePhoto" data-index="{{index}}" aria-label="移除图片">×</button>
+      </view>
+      <button wx:if="{{photos.length < 3}}" class="photo pick" bindtap="addPhoto" disabled="{{choosing || sending}}">＋ 图片</button>
+    </view>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <button class="primary" bindtap="submit" loading="{{sending}}" disabled="{{choosing || sending || (!text && !photos.length)}}">发布动态</button>
+</view>

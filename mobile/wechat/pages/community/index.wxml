@@ -1,0 +1,81 @@
+<import src="./comments.wxml"/>
+<view class="content community">
+  <view class="community-head">
+    <view class="community-name">娃友社区</view>
+    <view wx:if="{{account && available}}" class="head-actions">
+      <button wx:if="{{groupsAvailable}}" class="head-button outline" bindtap="openGroups">群聊</button>
+      <button class="head-button outline" bindtap="openInbox">消息</button>
+      <button class="head-button" bindtap="publish">发动态</button>
+    </view>
+  </view>
+  <view wx:if="{{devtools}}" class="preview-panel">
+    <button class="link-button" bindtap="changeMode">{{local ? '切到线上' : '本机联调'}}</button>
+    <block wx:if="{{local && available}}">
+      <button class="link-button" bindtap="previewLogin" data-name="tailor_alice">测试账号 A</button>
+      <button class="link-button" bindtap="previewLogin" data-name="tailor_bob">测试账号 B</button>
+    </block>
+  </view>
+  <view wx:if="{{local && account}}" class="muted preview-name">当前账号 {{account.name}}</view>
+  <view wx:if="{{account && contactsAvailable}}" class="community-links">
+    <button class="community-link community-link-primary" bindtap="openContacts">
+      <text>好友与申请</text><text aria-hidden="true">›</text>
+    </button>
+    <button class="community-link" bindtap="openMember" data-peer="{{account.id}}">
+      <text>我的主页</text><text aria-hidden="true">›</text>
+    </button>
+  </view>
+  <view wx:if="{{local && available && !contactsAvailable}}" class="card muted">重启社区联调窗口后即可测试主页、好友和拉黑。</view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{!available || !account}}" class="card">
+    <block wx:if="{{!available && !busy}}">
+      <view class="muted">{{local ? '启动本机联调服务后可用两个测试账号体验。' : '线上社区服务待接入。'}}</view>
+      <button class="secondary" bindtap="refresh">重新连接</button>
+    </block>
+    <block wx:elif="{{available}}">
+      <view class="muted">{{local ? '本机社区已连接，点上方的测试账号开始体验。' : '登录后可以看动态、发帖和私聊。'}}</view>
+      <button wx:if="{{!local}}" class="primary" bindtap="login">登录娃衣小筑</button>
+    </block>
+    <view wx:else class="muted">正在连接社区…</view>
+  </view>
+  <view wx:if="{{available && account && !posts.length && !busy}}" class="card muted">还没有动态。可以先分享一张娃衣照片。</view>
+  <block wx:for="{{posts}}" wx:key="id">
+    <view class="card post">
+      <view class="post-head">
+        <button class="avatar" bindtap="openMember" data-peer="{{item.author.id}}" aria-label="查看 {{item.author.label}} 的主页">
+          <image wx:if="{{item.avatarSrc}}" class="avatar-photo" src="{{item.avatarSrc}}" mode="aspectFill"/>
+          <text wx:else>{{item.author.initial}}</text>
+        </button>
+        <view class="post-owner" bindtap="openMember" data-peer="{{item.author.id}}">
+          <view class="author">{{item.author.label}}</view>
+          <view class="post-time">{{item.time}}</view>
+        </view>
+        <button wx:if="{{!item.mine}}" class="link-button" bindtap="openChat" data-peer="{{item.author.id}}">私聊</button>
+        <button wx:if="{{item.can_delete}}" class="link-button" bindtap="deletePost" data-id="{{item.id}}">删除</button>
+      </view>
+      <text wx:if="{{item.text}}" class="post-text" selectable>{{item.text}}</text>
+      <view wx:if="{{item.photos.length}}" class="post-photos">
+        <view wx:for="{{item.photos}}" wx:for-item="photo" wx:key="path" class="post-photo">
+          <image wx:if="{{photo.src}}" src="{{photo.src}}" mode="aspectFill" bindtap="previewImage" data-post="{{item.id}}" data-src="{{photo.src}}"/>
+          <text wx:else class="muted">图片</text>
+        </view>
+      </view>
+      <view class="post-actions">
+        <view class="like-action">
+          <button class="link-button {{item.liked ? 'active' : ''}}" bindtap="like" data-id="{{item.id}}" data-liked="{{item.liked}}" aria-label="{{item.liked ? '取消点赞' : '点赞'}}">{{item.liked ? '♥' : '♡'}} {{item.likes}}</button>
+          <view wx:if="{{heartId === item.id}}" class="heart-burst" aria-hidden="true">
+            <text class="heart-main">♥</text><text class="heart-left">♥</text><text class="heart-right">♥</text>
+          </view>
+        </view>
+        <button class="link-button" bindtap="reply" data-id="{{item.id}}">评论 {{item.comment_count}}</button>
+      </view>
+      <template is="post-comments" data="{{post: item, disabled: busy || mutating}}"/>
+      <view wx:if="{{commentId === item.id}}" class="comment-form">
+        <input maxlength="300" value="{{commentText}}" placeholder="写评论" bindinput="inputComment" confirm-type="send" bindconfirm="sendComment"/>
+        <button class="emoji-trigger" bindtap="toggleCommentEmoji" aria-label="表情">😊</button>
+        <button class="head-button" bindtap="sendComment" disabled="{{mutating || busy || !commentText}}">发送</button>
+      </view>
+      <emoji-picker wx:if="{{commentId === item.id && commentEmojiOpen}}" bind:pick="addCommentEmoji"/>
+    </view>
+  </block>
+  <button wx:if="{{next}}" class="secondary" bindtap="loadMore" disabled="{{busy || mutating}}">更多动态</button>
+</view>

@@ -139,3 +139,11 @@ python -m pytest tests -q
 测试使用临时目录与模拟API，不提交真实付费生成。原模型来源与组件说明见 `THIRD_PARTY.md`。
 
 平台参考：[Render Web Services](https://render.com/docs/web-services)、[免费限制](https://render.com/docs/free)、[持久磁盘](https://render.com/docs/disks)、[环境变量](https://render.com/docs/configure-environment-variables)、[GitHub大文件限制](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)。
+
+## 娃友社区和微信小程序
+
+首页及工作台的「娃友社区」打开 community.html。社区支持图文动态、点赞、评论、好友申请、私聊图片和表情、头像设置、50 人小群、邀请好友及退出群聊。小程序源码位于仓库根目录 mobile/wechat，可直接导入微信开发者工具。小程序与网页使用同一套账号和数据，聊天打开时采用 3 秒增量轮询。
+
+启动时自动创建或迁移社区表。社区图文、聊天图片和消息写入 DATA_DIR/accounts.sqlite3，持久磁盘和数据库备份需要覆盖这个文件。新群成员从本次加入后的消息开始查看。群外账号和退群账号均无法获取群消息与图片。
+
+网站和社区验证运行 python -m pytest tests/test_cloud.py tests/test_community.py -q，测试使用临时数据库。

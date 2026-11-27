@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>娃友社区 · 娃衣小筑</title>
+  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261127">
+  <script defer src="community.js?v=20261127"></script>
+</head>
+<body>
+  <header><a href="index.html">娃衣小筑</a><nav><a href="workbench.html">我的衣柜</a><button id="logout" hidden>退出登录</button></nav></header>
+  <main>
+    <div class="intro"><div><p>分享灵感，也认识新的娃友</p><h1>娃友社区</h1></div><span id="identity"></span></div>
+    <p id="notice" role="status" hidden></p>
+    <form id="login-form" class="card" hidden>
+      <h2>登录社区</h2>
+      <label>用户名<input id="username" required autocomplete="username" maxlength="32"></label>
+      <label>密码<input id="password" required type="password" autocomplete="current-password"></label>
+      <button class="primary">登录</button><a href="workbench.html">注册账号</a>
+    </form>
+    <div id="signed-in" hidden>
+      <nav class="tabs" aria-label="社区导航"><button data-tab="feed" aria-pressed="true">动态</button><button data-tab="messages">消息</button><button data-tab="groups">小群</button><button data-tab="friends">好友</button><button data-tab="profile">我的主页</button></nav>
+      <section id="feed" class="panel">
+        <form id="publish-form" class="card"><label>分享一下今天的娃衣<textarea id="post-text" maxlength="1000" rows="3" placeholder="一套新衣服，一点新灵感……"></textarea></label><label>添加照片，最多 3 张<input id="post-photos" type="file" accept="image/png,image/jpeg,image/webp" multiple></label><button class="primary">发布动态</button></form>
+        <div id="posts"></div><button id="more-posts" hidden>更多动态</button>
+      </section>
+      <section id="messages" class="panel" hidden><div id="conversations" class="list"></div></section>
+      <section id="groups" class="panel" hidden><button id="create-group" class="primary">＋ 和好友建群</button><div id="group-list" class="list"></div></section>
+      <section id="friends" class="panel" hidden>
+        <form id="search-form" class="card"><label>查找娃友<input id="search-name" required maxlength="32" placeholder="对方的完整用户名"></label><button>查找</button></form>
+        <div id="search-result"></div><div id="contact-list"></div>
+      </section>
+      <section id="profile" class="panel" hidden>
+        <form id="member-form" class="card"><h2>我的资料</h2><img id="my-avatar" class="avatar large" alt="我的头像" hidden>
+          <label>昵称<input id="nickname" maxlength="24"></label><label>签名<input id="signature" maxlength="80"></label><label>地区<input id="region" maxlength="40"></label>
+          <label>更换头像<input id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp"></label><button class="primary">保存资料</button>
+        </form>
+        <h2>我的动态</h2><div id="my-posts"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="chat-dialog">
+    <div class="dialog-heading"><h2 id="chat-title"></h2><button data-close="chat-dialog" aria-label="关闭聊天">×</button></div>
+    <p data-notice role="status" hidden></p>
+    <button id="chat-group-info" hidden>群资料与邀请好友</button>
+    <button id="earlier" hidden>更早的消息</button><div id="chat-history" aria-live="polite"></div>
+    <form id="chat-form"><label class="sr-only" for="chat-text">消息内容</label><input id="chat-text" maxlength="1000" placeholder="说点什么"><button id="emoji" type="button" aria-label="添加表情">😊</button><button class="primary">发送</button></form>
+    <label class="send-photo">发送图片<input id="chat-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+  </dialog>
+  <dialog id="group-dialog">
+    <div class="dialog-heading"><h2 id="group-title">和好友建群</h2><button data-close="group-dialog" aria-label="关闭群资料">×</button></div>
+    <p data-notice role="status" hidden></p>
+    <form id="group-form"><label>群名称<input id="group-name" maxlength="30" required></label><button id="rename-group" type="button" hidden>保存群名称</button><div id="group-members"></div>
+      <label>选择要邀请的好友<select id="invite-friends" multiple size="5"></select></label><p class="muted">小群最多 50 人。按住 Ctrl 可多选好友。</p><button id="save-group" class="primary">创建小群</button>
+    </form><button id="leave-group" hidden>退出这个小群</button>
+  </dialog>
+</body></html>

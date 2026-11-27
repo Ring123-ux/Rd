@@ -1,0 +1,26 @@
+<view class="content">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="card muted">正在读取 GLB 文件…</view>
+
+  <view wx:if="{{filePath}}" class="model-preview">
+    <model-viewer wx:if="{{previewing}}" src="{{filePath}}" width="{{renderWidth}}" height="{{renderHeight}}"
+      model-scale="{{modelScale}}" model-offset="{{modelOffset}}" disable-scroll
+      style="display:block;margin:0 auto;width:{{width}}px;height:{{height}}px" bind:modelready="previewReady" bind:modelerror="previewError" />
+    <view wx:if="{{previewReadyForZoom}}" class="zoom-controls" aria-label="模型缩放">
+      <button class="secondary" disabled="{{zoomIndex === 0}}" bindtap="zoomOut">－ 缩小</button>
+      <button class="secondary" disabled="{{zoomIndex === maxZoomIndex}}" bindtap="zoomIn">＋ 放大</button>
+    </view>
+    <view wx:if="{{previewMessage}}" class="muted note">{{previewMessage}}</view>
+  </view>
+
+  <button wx:if="{{filePath}}" class="primary" loading="{{exporting}}" disabled="{{loading || exporting}}" bindtap="exportModel">导出 GLB</button>
+  <view wx:if="{{simulatorExport}}" class="card">
+    <view class="section-title">从电脑复制 GLB</view>
+    <view class="muted">开发者工具无法弹出保存窗口。先保留此页，在 Windows 资源管理器里打开缓存目录，再搜索文件名。找到后复制到你要保存的位置。</view>
+    <button class="secondary" bindtap="copyCacheFolder">复制缓存目录</button>
+    <button class="secondary" bindtap="copyModelName">复制 GLB 文件名</button>
+  </view>
+  <button wx:if="{{storedModel && !filePath && !loading}}" class="secondary" bindtap="loadModel">重新加载 GLB</button>
+  <button wx:if="{{!storedModel}}" class="{{filePath ? 'secondary' : 'primary'}}" disabled="{{loading || exporting}}" bindtap="chooseModel">{{filePath ? '更换 GLB 文件' : '选择 GLB 文件'}}</button>
+  <button wx:if="{{storedModel}}" class="secondary" bindtap="openWebsite">网页工作台</button>
+</view>

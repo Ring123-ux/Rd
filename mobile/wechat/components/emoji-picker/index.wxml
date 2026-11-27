@@ -1,0 +1,3 @@
+<view class="emoji-grid">
+  <button wx:for="{{emojis}}" wx:key="*this" class="emoji-cell" bindtap="pick" data-emoji="{{item}}">{{item}}</button>
+</view>

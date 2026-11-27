@@ -1,0 +1,27 @@
+<view class="content">
+  <button class="secondary" bindtap="openGroups">我的小群 · 发起群聊</button>
+  <view class="card">
+    <view class="search">
+      <input placeholder="输入对方的完整用户名" value="{{name}}" maxlength="32" bindinput="input" confirm-type="search" bindconfirm="search"/>
+      <button class="link-button" bindtap="search" loading="{{searching}}" disabled="{{!name || searching}}">发起私聊</button>
+    </view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+  </view>
+  <view wx:if="{{listError}}" class="error">{{listError}}</view>
+  <view wx:if="{{!rows.length && !listError}}" class="card muted">还没有会话。输入用户名或从动态点「私聊」。</view>
+  <view wx:if="{{rows.length}}" class="card inbox">
+    <view wx:for="{{rows}}" wx:key="peer_id" class="chat-row">
+      <button class="monogram" bindtap="openMember" data-peer="{{item.peer_id}}" aria-label="查看 {{item.label}} 的主页"><image wx:if="{{item.avatarSrc}}" class="inbox-avatar" src="{{item.avatarSrc}}" mode="aspectFill"/><text wx:else>{{item.initial}}</text></button>
+      <view class="chat-entry" bindtap="open" data-peer="{{item.peer_id}}">
+        <view class="chat-name">
+          <view>{{item.label}}</view>
+          <view class="muted snippet">{{item.mine ? '我：' : ''}}{{item.text}}</view>
+        </view>
+        <view class="meta">
+          <view>{{item.time}}</view>
+          <view wx:if="{{item.unread}}" class="badge">{{item.unread < 100 ? item.unread : '99+'}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

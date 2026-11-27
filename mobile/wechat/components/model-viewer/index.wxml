@@ -1,0 +1,17 @@
+<xr-scene>
+  <xr-assets bind:loaded="onAssetsLoaded">
+    <xr-asset-load type="gltf" asset-id="dollfit-model" src="{{src}}" />
+  </xr-assets>
+  <xr-node node-id="model-center">
+    <xr-node scale="{{modelScale}}">
+      <xr-node position="{{modelOffset}}">
+        <xr-gltf wx:if="{{loaded}}" model="dollfit-model" bind:gltf-loaded="onModelLoaded" />
+      </xr-node>
+    </xr-node>
+  </xr-node>
+  <xr-node>
+    <xr-light type="ambient" color="1 1 1" intensity="0.9" />
+    <xr-light type="directional" color="1 1 1" intensity="1.15" rotation="35 35 0" />
+  </xr-node>
+  <xr-camera node-id="camera" position="0 0.52 3.6" target="model-center" clear-color="0.99 0.96 0.97 1" camera-orbit-control="" />
+</xr-scene>

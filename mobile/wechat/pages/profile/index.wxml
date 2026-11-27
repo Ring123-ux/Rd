@@ -1,0 +1,42 @@
+<view class="content">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading && !profile}}" class="card muted">正在读取档案…</view>
+  <button wx:elif="{{!profile}}" class="secondary" bindtap="refreshNow">重新读取</button>
+  <block wx:if="{{profile}}">
+    <view class="card">
+      <view class="section-title">{{profile.name}}</view>
+      <view class="detail-line">身高 {{profile.height_cm}} cm · {{profile.gender === 'male' ? '男体' : '女体'}}</view>
+      <view class="detail-line">已上传 {{views}}</view>
+      <view wx:if="{{profile.notes}}" class="detail-line">{{profile.notes}}</view>
+      <button class="secondary" disabled="{{measuring}}" bindtap="edit">编辑档案</button>
+      <button class="secondary" disabled="{{exporting}}" loading="{{exporting}}" bindtap="exportTailoring">把实测尺寸和备注发给商家</button>
+    </view>
+
+    <view class="card">
+      <view class="section-title">娃娃试穿</view>
+      <button class="primary" bindtap="startDesign">开始试穿</button>
+      <button class="secondary" bindtap="openWardrobe">打开衣柜</button>
+    </view>
+
+    <view class="card">
+      <view class="section-title">实测尺寸</view>
+      <view wx:if="{{!manual.length}}" class="muted">还未填写实测尺寸。</view>
+      <view wx:for="{{manual}}" wx:key="name" class="data-row">
+        <text>{{item.name}}</text><text>{{item.value}} cm</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">AI 估测尺寸</view>
+      <view wx:if="{{running}}" class="muted">正在根据正面和左侧面照片估测尺寸…</view>
+      <view wx:elif="{{profile.measurement.error}}" class="error">{{profile.measurement.error}}</view>
+      <view wx:elif="{{!estimates.length}}" class="muted">还没有估测结果。</view>
+      <view wx:for="{{estimates}}" wx:key="name" class="data-row">
+        <text>{{item.name}}</text><text>{{item.value}} cm</text>
+      </view>
+      <view wx:if="{{estimates.length}}" class="muted note">{{profile.measurement.note || '估测仅供参考，裁衣请用实测数据。'}}</view>
+      <button wx:if="{{running || error}}" class="secondary" disabled="{{loading || measuring}}" bindtap="refreshNow">刷新档案</button>
+      <button wx:if="{{!running}}" class="primary" disabled="{{loading || measuring}}" loading="{{measuring}}" bindtap="measure">{{estimates.length ? '重新估测尺寸' : '开始估测尺寸'}}</button>
+    </view>
+  </block>
+</view>

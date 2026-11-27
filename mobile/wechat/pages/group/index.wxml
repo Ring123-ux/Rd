@@ -1,0 +1,22 @@
+<view class="content">
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="card">
+    <view class="section-title">{{group ? '小群资料' : '和好友建群'}}</view>
+    <input class="group-title" value="{{title}}" bindinput="input" maxlength="30" placeholder="给小群取个名字" disabled="{{busy || (group && !owner)}}"/>
+    <button wx:if="{{owner}}" class="secondary" bindtap="rename" disabled="{{busy}}">保存群名称</button>
+    <view class="muted">小群最多 50 人，成员可以邀请自己的好友。</view>
+  </view>
+  <view class="card" wx:if="{{group}}">
+    <view class="section-title">群成员 · {{members.length}}</view>
+    <view class="members"><button wx:for="{{members}}" wx:key="id" class="member" bindtap="openMember" data-id="{{item.id}}">{{item.label}}{{item.id === group.owner_id ? ' · 群主' : ''}}</button></view>
+  </view>
+  <view class="card">
+    <view class="section-title">选择好友{{group ? '加入小群' : ''}}</view>
+    <checkbox-group bindchange="select">
+      <label wx:for="{{friends}}" wx:key="id" class="friend"><checkbox value="{{item.id}}" color="#a76683" disabled="{{busy}}"/><text>{{item.label}}</text></label>
+    </checkbox-group>
+    <view class="muted" wx:if="{{!friends.length}}">暂无可邀请的好友，可到社区的「好友与申请」添加。</view>
+    <button class="primary" bindtap="save" loading="{{busy}}" disabled="{{busy || !selected.length}}">{{group ? '邀请选中的好友' : '创建小群'}}</button>
+  </view>
+  <button wx:if="{{group}}" class="secondary leave" bindtap="leave" disabled="{{busy}}">退出小群</button>
+</view>

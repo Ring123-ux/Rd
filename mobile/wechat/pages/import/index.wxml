@@ -1,0 +1,12 @@
+<view class="content">
+  <view class="section-title">导入已有服装四视图</view>
+  <view class="muted">上传同一娃娃穿好同一套衣服的四张照片，导入后可选择生成 3D。</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="photo-grid">
+    <button class="card photo" wx:for="{{views}}" wx:key="key" data-key="{{item.key}}" bindtap="choose" disabled="{{busy || choosing}}">
+      <image wx:if="{{item.path}}" src="{{item.path}}" mode="aspectFit"/><view wx:else class="placeholder">＋ 选择照片</view>
+      <view>{{item.label}}</view>
+    </button>
+  </view>
+  <button class="primary" bindtap="submit" loading="{{busy}}" disabled="{{busy || choosing}}">导入并收进衣柜</button>
+</view>

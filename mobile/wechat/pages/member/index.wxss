@@ -1,0 +1,41 @@
+@import "../community/index.wxss";
+
+.member-heading, .member-actions { display: flex; align-items: center; gap: 16rpx; }
+.member-avatar { width: 96rpx; height: 96rpx; font-size: 49rpx; }
+.member-name { font-size: 40rpx; font-weight: 700; }
+.member-cover {
+  height: 258rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+  border-radius: 18rpx;
+  background: linear-gradient(118deg, #d9a5b7, #f3ddd9 58%, #f9e8f0);
+}
+.cover-photo { width: 100%; height: 100%; display: block; }
+.member-actions { flex-wrap: wrap; margin-top: 24rpx; }
+.block-button { color: #a52d57; }
+.member-card { margin-bottom: 32rpx; }
+.member-details { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 20rpx; }
+.member-detail { border-radius: 18rpx; padding: 6rpx 16rpx; background: #f8e8ee; color: #65304c; font-size: 25rpx; overflow-wrap: anywhere; }
+.member-signature { display: block; margin-top: 16rpx; padding-left: 16rpx; border-left: 4rpx solid #d9a5b7; color: #695965; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-editor .field:first-child { margin-top: 0; }
+.birthday-field { display: flex; align-items: center; gap: 12rpx; }
+.birthday-field picker { flex: 1; min-width: 0; }
+.birthday-hint { margin-top: 8rpx; font-size: 24rpx; font-weight: 400; }
+.edit-images { display: grid; grid-template-columns: 1fr 1.7fr; gap: 18rpx; margin-top: 24rpx; }
+.edit-tile {
+  width: 100%;
+  height: 126rpx;
+  margin: 8rpx 0 0;
+  padding: 0;
+  overflow: hidden;
+  background: #f8e8ee;
+  color: #803e61;
+  font-size: 27rpx;
+  line-height: 126rpx;
+  border-radius: 14rpx;
+}
+.edit-tile::after { border: 0; }
+.edit-tile image { display: block; width: 100%; height: 100%; }
+.edit-reset { font-size: 23rpx; }
+.timeline-heading { display: flex; align-items: center; justify-content: space-between; }
+.timeline-delete { margin-left: auto; padding: 0 10rpx; font-size: 25rpx; color: #a52d57; }

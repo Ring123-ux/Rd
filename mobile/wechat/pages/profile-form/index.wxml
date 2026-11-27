@@ -1,0 +1,56 @@
+<view class="content">
+  <view wx:if="{{error && !ready}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="card muted">正在读取档案信息…</view>
+  <button wx:elif="{{!ready}}" class="secondary" bindtap="loadForm">重新读取</button>
+
+  <block wx:if="{{ready}}">
+    <view class="card">
+      <view class="section-title">基本信息</view>
+      <label class="field">
+        <text>名称</text>
+        <input value="{{name}}" data-field="name" bindinput="editField" maxlength="40" placeholder="我的娃娃" disabled="{{saving}}" />
+      </label>
+      <label class="field">
+        <text>身高（cm）</text>
+        <input type="digit" value="{{height}}" data-field="height" bindinput="editField" placeholder="例如 26.5" disabled="{{saving}}" />
+      </label>
+      <view class="field">
+        <text>模型体型</text>
+        <picker mode="selector" range="{{genders}}" value="{{genderIndex}}" bindchange="selectGender" disabled="{{saving}}">
+          <view class="picker-value">{{genders[genderIndex]}} <text aria-hidden="true">⌄</text></view>
+        </picker>
+      </view>
+      <label class="field">
+        <text>定制备注</text>
+        <textarea value="{{notes}}" data-field="notes" bindinput="editField" maxlength="1000" placeholder="选填" disabled="{{saving}}" auto-height />
+      </label>
+    </view>
+
+    <view class="card">
+      <view class="section-title">娃娃照片</view>
+      <view class="muted">正面和左侧面必填。单张不超过 4 MB。</view>
+      <view class="photo-grid">
+        <button wx:for="{{photoSlots}}" wx:key="key" class="photo-slot" data-index="{{index}}" bindtap="selectPhoto" disabled="{{saving || choosing}}">
+          <image wx:if="{{item.path}}" class="photo-thumbnail" src="{{item.path}}" mode="aspectFill" />
+          <view class="photo-label">{{item.label}}</view>
+          <view wx:if="{{item.path}}" class="muted">点击更换</view>
+          <view wx:elif="{{item.saved}}" class="muted">已保存 · 点击更换</view>
+          <view wx:else class="muted">{{item.required ? '添加照片' : '添加照片（选填）'}}</view>
+        </button>
+      </view>
+    </view>
+
+    <view wx:if="{{measurements.length}}" class="card">
+      <button class="secondary" bindtap="toggleMeasurements">{{expanded ? '收起实测尺寸' : '填写实测尺寸（选填）'}}</button>
+      <view wx:if="{{expanded}}" class="measurements">
+        <label wx:for="{{measurements}}" wx:key="key" class="field">
+          <text>{{item.name}}（cm）</text>
+          <input type="digit" value="{{item.value}}" data-index="{{index}}" bindinput="editMeasurement" disabled="{{saving}}" />
+        </label>
+      </view>
+    </view>
+
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <button class="primary" bindtap="save" disabled="{{saving || choosing}}" loading="{{saving}}">保存档案</button>
+  </block>
+</view>

@@ -1,0 +1,17 @@
+<view class="content">
+  <view class="card contact-search">
+    <input placeholder="输入对方的完整用户名" value="{{name}}" maxlength="32" bindinput="input" confirm-type="search" bindconfirm="search"/>
+    <button class="link-button" bindtap="search" loading="{{searching}}" disabled="{{!name || searching}}">查找</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading && !groups.length}}" class="card muted">正在加载…</view>
+  <view wx:for="{{groups}}" wx:for-item="group" wx:key="title" class="card">
+    <view class="section-title">{{group.title}}</view>
+    <view wx:if="{{!group.people.length}}" class="muted">{{group.empty}}</view>
+    <button wx:for="{{group.people}}" wx:for-item="person" wx:key="id" class="contact-row" bindtap="openMember" data-peer="{{person.id}}">
+      <text class="contact-avatar">{{person.initial}}</text>
+      <text class="contact-name">{{person.label}}</text>
+      <text class="muted">›</text>
+    </button>
+  </view>
+</view>

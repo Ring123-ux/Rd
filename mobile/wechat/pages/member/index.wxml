@@ -1,0 +1,118 @@
+<import src="../community/comments.wxml"/>
+<view class="content">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{busy && !member}}" class="card muted">正在加载主页…</view>
+  <block wx:if="{{member}}">
+    <view class="card member-card">
+      <view wx:if="{{relationship !== 'blocked'}}" class="member-cover">
+        <image wx:if="{{coverSrc}}" src="{{coverSrc}}" class="cover-photo" mode="aspectFill"/>
+      </view>
+      <view class="member-heading">
+        <view class="avatar member-avatar">
+          <image wx:if="{{avatarSrc}}" class="avatar-photo" src="{{avatarSrc}}" mode="aspectFill"/>
+          <text wx:else>{{member.initial}}</text>
+        </view>
+        <view class="post-owner">
+          <view class="member-name">{{member.label}}</view>
+          <view wx:if="{{genderLabel}}" class="muted">{{genderLabel}}</view>
+          <view wx:if="{{relationship === 'friend'}}" class="muted">已是好友</view>
+          <view wx:if="{{relationship === 'outgoing'}}" class="muted">等待对方确认</view>
+          <view wx:if="{{relationship === 'incoming'}}" class="muted">对方发送了好友申请</view>
+          <view wx:if="{{relationship === 'blocked'}}" class="muted">已加入黑名单</view>
+        </view>
+        <button wx:if="{{relationship === 'self' && !editing}}" class="head-button outline" bindtap="startEditing">编辑资料</button>
+      </view>
+      <view wx:if="{{member.region || birthdayLabel}}" class="member-details">
+        <text wx:if="{{member.region}}" class="member-detail">地区 {{member.region}}</text>
+        <text wx:if="{{birthdayLabel}}" class="member-detail">生日 {{birthdayLabel}}</text>
+      </view>
+      <text wx:if="{{member.signature}}" class="member-signature" selectable>{{member.signature}}</text>
+      <view wx:if="{{relationship === 'blocked'}}" class="member-actions">
+        <button class="head-button outline" disabled="{{busy}}" bindtap="unblock">解除拉黑</button>
+      </view>
+      <view wx:elif="{{relationship !== 'self'}}" class="member-actions">
+        <button class="head-button" bindtap="openChat" disabled="{{busy}}">私聊</button>
+        <button wx:if="{{relationship === 'none'}}" class="head-button outline" bindtap="changeFriend" data-action="request" disabled="{{busy}}">加好友</button>
+        <button wx:if="{{relationship === 'outgoing'}}" class="head-button outline" bindtap="changeFriend" data-action="cancel" disabled="{{busy}}">撤回申请</button>
+        <block wx:if="{{relationship === 'incoming'}}">
+          <button class="head-button outline" bindtap="changeFriend" data-action="accept" disabled="{{busy}}">同意</button>
+          <button class="link-button" bindtap="changeFriend" data-action="decline" disabled="{{busy}}">拒绝</button>
+        </block>
+        <button wx:if="{{relationship === 'friend'}}" class="head-button outline" bindtap="changeFriend" data-action="remove" disabled="{{busy}}">删除好友</button>
+        <button class="link-button block-button" bindtap="confirmBlock" disabled="{{busy}}">拉黑</button>
+      </view>
+    </view>
+    <view wx:if="{{editing && relationship === 'self'}}" class="card profile-editor">
+      <label class="field">
+        <text>昵称</text>
+        <input maxlength="24" value="{{nickname}}" placeholder="留空时显示登录用户名" bindinput="typeNickname" disabled="{{busy}}"/>
+      </label>
+      <view class="field">
+        <text>性别</text>
+        <picker range="{{genders}}" value="{{genderIndex}}" bindchange="pickGender" disabled="{{busy}}">
+          <view class="picker-value">{{genders[genderIndex]}}</view>
+        </picker>
+      </view>
+      <label class="field">
+        <text>地区</text>
+        <input maxlength="40" value="{{region}}" placeholder="例如 广东 · 深圳" data-field="region" bindinput="typeProfileText" disabled="{{busy}}"/>
+      </label>
+      <view class="field">
+        <text>生日</text>
+        <view class="birthday-field">
+          <picker mode="date" start="1900-01-01" end="{{latestBirthday}}" value="{{birthday || '2000-01-01'}}" bindchange="pickBirthday" disabled="{{busy}}">
+            <view class="picker-value">{{birthday || '选择生日'}}</view>
+          </picker>
+          <button wx:if="{{birthday}}" class="link-button" bindtap="clearBirthday" disabled="{{busy}}">清除</button>
+        </view>
+        <view class="muted birthday-hint">其他用户只能看到月日。</view>
+      </view>
+      <label class="field">
+        <text>个性签名</text>
+        <textarea maxlength="80" value="{{signature}}" placeholder="写一句介绍自己的话" data-field="signature" bindinput="typeProfileText" disabled="{{busy}}"/>
+      </label>
+      <view class="edit-images">
+        <view class="edit-image">
+          <view class="muted">头像</view>
+          <button class="edit-tile avatar-tile" bindtap="pickImage" data-kind="avatar" disabled="{{busy || choosing}}">
+            <image wx:if="{{draftAvatar}}" src="{{draftAvatar}}" mode="aspectFill"/>
+            <text wx:else>选择头像</text>
+          </button>
+          <button wx:if="{{draftAvatar}}" class="link-button edit-reset" bindtap="resetImage" data-kind="avatar">恢复默认头像</button>
+        </view>
+        <view class="edit-image">
+          <view class="muted">主页背景</view>
+          <button class="edit-tile" bindtap="pickImage" data-kind="cover" disabled="{{busy || choosing}}">
+            <image wx:if="{{draftCover}}" src="{{draftCover}}" mode="aspectFill"/>
+            <text wx:else>选择背景图</text>
+          </button>
+          <button wx:if="{{draftCover}}" class="link-button edit-reset" bindtap="resetImage" data-kind="cover">恢复默认背景</button>
+        </view>
+      </view>
+      <view class="member-actions">
+        <button class="head-button" bindtap="saveMember" loading="{{busy}}" disabled="{{busy || choosing}}">保存资料</button>
+        <button class="head-button outline" bindtap="cancelEditing" disabled="{{busy || choosing}}">取消</button>
+      </view>
+    </view>
+    <block wx:if="{{relationship !== 'blocked'}}">
+      <view class="section-title">以往动态</view>
+      <view wx:if="{{!posts.length && !busy}}" class="card muted">还没有动态。</view>
+      <view wx:for="{{posts}}" wx:key="id" class="card post">
+        <view class="timeline-heading">
+          <view class="post-time">{{item.time}}</view>
+          <button wx:if="{{relationship === 'self' && item.mine}}" class="link-button timeline-delete" bindtap="deletePost" data-id="{{item.id}}" disabled="{{busy}}">删除</button>
+        </view>
+        <text wx:if="{{item.text}}" class="post-text" selectable>{{item.text}}</text>
+        <view wx:if="{{item.photos.length}}" class="post-photos">
+          <view wx:for="{{item.photos}}" wx:for-item="photo" wx:key="path" class="post-photo">
+            <image wx:if="{{photo.src}}" src="{{photo.src}}" mode="aspectFill" bindtap="previewImage" data-post="{{item.id}}" data-src="{{photo.src}}"/>
+            <text wx:else class="muted">图片</text>
+          </view>
+        </view>
+        <view class="post-time">♥ {{item.likes}} · 评论 {{item.comment_count}}</view>
+        <template is="post-comments" data="{{post: item, disabled: busy}}"/>
+      </view>
+      <button wx:if="{{next}}" class="secondary" bindtap="loadMore" disabled="{{busy}}">更多动态</button>
+    </block>
+  </block>
+</view>

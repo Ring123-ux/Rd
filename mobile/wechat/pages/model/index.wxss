@@ -1,0 +1,20 @@
+.model-preview {
+  overflow: hidden;
+  margin-bottom: 18rpx;
+  text-align: center;
+  border-radius: 18rpx;
+}
+
+.zoom-controls {
+  display: flex;
+  justify-content: center;
+  gap: 16rpx;
+  padding: 0 8rpx;
+}
+
+.zoom-controls .secondary {
+  width: auto;
+  flex: 1;
+  margin: 14rpx 0 0;
+  padding: 14rpx 12rpx;
+}

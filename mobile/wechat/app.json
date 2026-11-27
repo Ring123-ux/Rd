@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/community/index",
+    "pages/member/index",
+    "pages/contacts/index",
+    "pages/publish/index",
+    "pages/inbox/index",
+    "pages/chat/index",
+    "pages/website/index",
+    "pages/profiles/index",
+    "pages/profile/index",
+    "pages/profile-form/index",
+    "pages/design/index",
+    "pages/wardrobe/index",
+    "pages/outfit/index",
+    "pages/model/index",
+    "pages/groups/index",
+    "pages/group/index",
+    "pages/import/index"
+  ],
+  "lazyCodeLoading": "requiredComponents",
+  "window": {
+    "navigationBarTitleText": "娃衣小筑",
+    "navigationBarBackgroundColor": "#fff7f4",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fff7f4"
+  }
+}

@@ -1,0 +1,8 @@
+<view class="screen">
+  <view class="title">娃衣小筑</view>
+  <view class="description">给娃娃建档案、设计新衣，查看试穿效果。</view>
+  <button class="action" hover-class="action-pressed" bindtap="openProfiles">我的档案</button>
+  <button class="secondary" bindtap="openCommunity">娃友社区</button>
+  <button class="secondary" bindtap="openWebsite">打开网页版</button>
+  <button class="secondary" bindtap="openLocalModel">预览 GLB 文件</button>
+</view>

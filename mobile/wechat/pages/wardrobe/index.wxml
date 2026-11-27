@@ -1,0 +1,20 @@
+<view class="content">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading && !ready}}" class="card muted">正在读取衣柜…</view>
+  <view wx:if="{{ready}}" class="section-title">{{profileName}}的衣柜</view>
+  <view wx:if="{{ready && !designs.length}}" class="card muted">还没有试穿记录。</view>
+  <view class="closet-grid">
+  <button wx:for="{{designs}}" wx:key="id" class="profile-row card design-row" data-id="{{item.id}}" bindtap="openDesign">
+    <image wx:if="{{item.coverSrc}}" class="closet-cover" src="{{item.coverSrc}}" mode="aspectFill"/>
+    <view wx:else class="closet-placeholder">正在收录</view>
+    <view class="design-row-copy">
+      <view>{{item.title}}</view>
+      <view class="muted">{{item.label}}<text wx:if="{{item.imageCount}}"> · {{item.imageCount}} 张试穿图</text></view>
+    </view>
+    <text aria-hidden="true">›</text>
+  </button>
+  </view>
+  <button wx:if="{{ready}}" class="secondary" bindtap="importViews">导入已有服装四视图</button>
+  <button wx:if="{{ready}}" class="primary" bindtap="startDesign">开始试穿</button>
+  <button class="secondary" disabled="{{loading}}" bindtap="refresh">刷新衣柜</button>
+</view>

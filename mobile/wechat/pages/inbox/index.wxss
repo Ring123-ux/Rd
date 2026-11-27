@@ -1,0 +1,16 @@
+.search, .chat-row, .chat-entry { display: flex; gap: 16rpx; align-items: center; }
+.search input { flex: 1; min-width: 0; font-size: 28rpx; }
+.search .link-button { flex: none; padding: 8rpx; }
+.inbox { padding: 0 24rpx; }
+.chat-row { width: 100%; padding: 24rpx 0; background: #fff; text-align: left; color: #352731; font-size: 30rpx; line-height: 1.45; border-radius: 0; }
+.chat-row + .chat-row { border-top: 2rpx solid #f2e7e5; }
+.chat-row::after { border: 0; }
+.monogram { flex: none; margin: 0; padding: 0; font-size: 30rpx; width: 68rpx; line-height: 68rpx; border-radius: 50%; background: #f4e4ec; color: #803e61; text-align: center; text-transform: uppercase; }
+.monogram::after { border: 0; }
+.chat-entry { flex: 1; min-width: 0; }
+.chat-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { flex: none; color: #695965; font-size: 23rpx; text-align: right; }
+.badge { display: inline-block; padding: 0 12rpx; border-radius: 20rpx; background: #803e61; color: #fff; }
+
+.inbox-avatar { display: block; width: 68rpx; height: 68rpx; }

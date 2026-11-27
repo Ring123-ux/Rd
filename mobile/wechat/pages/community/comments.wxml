@@ -1,0 +1,11 @@
+<template name="post-comments">
+  <view wx:if="{{post.comments.length || post.comments_next}}" class="comments">
+    <button wx:if="{{post.comments_next}}" class="link-button comment-older" bindtap="loadOlderComments" data-id="{{post.id}}" disabled="{{disabled}}">查看更早的评论</button>
+    <view wx:for="{{post.comments}}" wx:for-item="comment" wx:key="id" class="comment-row">
+      <view class="comment-content">
+        <text class="comment-author">{{comment.author}}：</text><text>{{comment.text}}</text>
+      </view>
+      <button wx:if="{{comment.can_delete}}" class="link-button comment-delete" bindtap="deleteComment" data-post="{{post.id}}" data-comment="{{comment.id}}" disabled="{{disabled}}" aria-label="删除这条评论">删除</button>
+    </view>
+  </view>
+</template>

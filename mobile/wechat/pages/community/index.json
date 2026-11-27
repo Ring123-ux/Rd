@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "娃友社区",
+  "enablePullDownRefresh": true,
+  "usingComponents": { "emoji-picker": "/components/emoji-picker/index" }
+}

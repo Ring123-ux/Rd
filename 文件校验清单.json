@@ -6,8 +6,8 @@
   },
   {
     "path": ".gitignore",
-    "bytes": 126,
-    "sha256": "31018c9cec06809a477ac2d28f016b34076aa5eabda1138a8c71e37ff3c58c71"
+    "bytes": 169,
+    "sha256": "896847e2ab91d4242ce39c4166ef045a521f8689da161d1ac57f053e5442d13c"
   },
   {
     "path": "README.md",
@@ -36,8 +36,8 @@
   },
   {
     "path": "dollfit/README.md",
-    "bytes": 13225,
-    "sha256": "0d190486219511b2bb3acd7e99708f8ddde04f9284bf8c947441061c0b813771"
+    "bytes": 14077,
+    "sha256": "c2e97132cf5aeb056750f2930bae8801e7baa46011561927db7f83769bc16f22"
   },
   {
     "path": "dollfit/THIRD_PARTY.md",
@@ -230,6 +230,21 @@
     "sha256": "ff088ca75ba84286da8844fade72494168f2c5bbf74751d198b5a460bbb9e10d"
   },
   {
+    "path": "dollfit/community.css",
+    "bytes": 4013,
+    "sha256": "ee01fb09d09872a942261b1add5a91b5707ffe41ef4b9acaad957214bc820811"
+  },
+  {
+    "path": "dollfit/community.html",
+    "bytes": 4762,
+    "sha256": "62e929ad5957da030cf1bfe20bbf162fd72e1a3bedf52340a4c13763f488fb22"
+  },
+  {
+    "path": "dollfit/community.js",
+    "bytes": 17591,
+    "sha256": "f7102bc6b894ac0cd0d36102f132fda074301c1e8c62f78370468b9706a83132"
+  },
+  {
     "path": "dollfit/companion.js",
     "bytes": 4655,
     "sha256": "aa8d9eeab67c45ad14ac5a7990470e3567bcb5710ff25b7cd0a75d86ca16a1ba"
@@ -266,8 +281,8 @@
   },
   {
     "path": "dollfit/index.html",
-    "bytes": 2164,
-    "sha256": "6125b5db754eb26f5a4800dd66785aa10ee15cc2e0264a1c724af57d8d8444cf"
+    "bytes": 2244,
+    "sha256": "8eef0a86b1522812e9eaf06d6ecc64eb1aeefae64b459aca52b1470505ffdf3f"
   },
   {
     "path": "dollfit/landing.css",
@@ -331,13 +346,23 @@
   },
   {
     "path": "dollfit/runtime/cloud_app.py",
-    "bytes": 39030,
-    "sha256": "caa7bcee694896cdd9ccb665d3794feb94546ce4fa54ec93cdb872a6cc05ff93"
+    "bytes": 40635,
+    "sha256": "72209cba06fa18a49e3fc96d4be7a74f261f430e70b60bc93f9ed8ca7ecee50d"
   },
   {
     "path": "dollfit/runtime/cloud_measure.py",
     "bytes": 5495,
     "sha256": "f3ede7dac06f9e0cf22891c520de0280ad0462b5ac5708c527d598b964a51af6"
+  },
+  {
+    "path": "dollfit/runtime/community.py",
+    "bytes": 33657,
+    "sha256": "950915c8b3ccd66120838a576ee3c75f87bfd0640c5021b3f568d69bb98a8c52"
+  },
+  {
+    "path": "dollfit/runtime/community_groups.py",
+    "bytes": 10135,
+    "sha256": "604dbd35c287c88020ee76880b5ac8cf653138625ab1198af0a46ba7c80373be"
   },
   {
     "path": "dollfit/runtime/scale_policy.py",
@@ -390,6 +415,11 @@
     "sha256": "df88c2847d1ea3a30e43b7a109b057331b024c685e6f8137338d79023751b450"
   },
   {
+    "path": "dollfit/tests/test_community.py",
+    "bytes": 9697,
+    "sha256": "70be83abd3e4e46b03762b0aea08d4825b109bd19cbd83a5de202e4462a9c548"
+  },
+  {
     "path": "dollfit/tests/test_workbench.cjs",
     "bytes": 24348,
     "sha256": "1275690f413b04436eb28bda3baa011b815b1e8e1dca1337a385ca13746c61dd"
@@ -421,13 +451,453 @@
   },
   {
     "path": "dollfit/workbench.html",
-    "bytes": 11748,
-    "sha256": "4358d9c3db9d056d7fc618be1ef84f3287f32ff353c8773ef377f090ccb2c697"
+    "bytes": 11789,
+    "sha256": "dfce0d7c3866675be575d0984dd450dcbd75c9b89bd0127828a989a751ac9720"
   },
   {
     "path": "dollfit/workbench.js",
     "bytes": 17559,
     "sha256": "5cbbca2180885a92a31a249c3055734b43f02cdd59680f6d464aa671a5f2f192"
+  },
+  {
+    "path": "mobile/tests/pages.cjs",
+    "bytes": 3147,
+    "sha256": "d430a087a114b5624b748f9c37e3731b53c9420e931bd7e56944ed751fa9ab74"
+  },
+  {
+    "path": "mobile/tests/social_contract.cjs",
+    "bytes": 6045,
+    "sha256": "203780f7387d4fa7cec09469036f13dbbd60e2a72b7ea7c9803245224cd6ae85"
+  },
+  {
+    "path": "mobile/wechat/README.md",
+    "bytes": 4787,
+    "sha256": "598c61b32e55a4acecc99cde61c1a10fb48183d6a696b4c08b531f135f855309"
+  },
+  {
+    "path": "mobile/wechat/app.js",
+    "bytes": 10,
+    "sha256": "ae4099b3b67d7ab00ec8ed432aa5482495009e1676cda7403c4525a55ec33e41"
+  },
+  {
+    "path": "mobile/wechat/app.json",
+    "bytes": 755,
+    "sha256": "d4a7dff569089d76e71c996996d0a4ee2f6edbd4f4de5d30c388a2a781adc8f1"
+  },
+  {
+    "path": "mobile/wechat/app.wxss",
+    "bytes": 3314,
+    "sha256": "d60fc41fbdc7d239382492dd78958d9d31f326a6b9d03b90d1911a3fafb3a385"
+  },
+  {
+    "path": "mobile/wechat/components/emoji-picker/index.js",
+    "bytes": 470,
+    "sha256": "5f72919414c5f6c3f1028ff8bb64cd63fae385a5f50be66535caa4b2348a0f76"
+  },
+  {
+    "path": "mobile/wechat/components/emoji-picker/index.json",
+    "bytes": 22,
+    "sha256": "e7b657f5a4b032a68e9e084639b3a5564ce552896d269c3f8c4463bf7a7fa3b5"
+  },
+  {
+    "path": "mobile/wechat/components/emoji-picker/index.wxml",
+    "bytes": 153,
+    "sha256": "e968e28773ecf4e6f9fe3fdde7a32d15bfb9b1a0e62aefe20438541144049da5"
+  },
+  {
+    "path": "mobile/wechat/components/emoji-picker/index.wxss",
+    "bytes": 334,
+    "sha256": "c510f1f1d3a4b0ef710cbd6e968bc7764c0c1e353eb39ee4905b5d20f17d389a"
+  },
+  {
+    "path": "mobile/wechat/components/model-viewer/index.js",
+    "bytes": 546,
+    "sha256": "6a3731804561604de8456b08e7839b01ec219f36cd93ad0abc711e7259e0cfa2"
+  },
+  {
+    "path": "mobile/wechat/components/model-viewer/index.json",
+    "bytes": 51,
+    "sha256": "3d4e990f98fb7c98a6fad36db156a994a981a49d585bd89823dc86c4b1008f54"
+  },
+  {
+    "path": "mobile/wechat/components/model-viewer/index.wxml",
+    "bytes": 713,
+    "sha256": "6dc364fce4abd9a1089f3a037b41d0ccb3514f8b83fd951d6d06961b06436080"
+  },
+  {
+    "path": "mobile/wechat/components/model-viewer/index.wxss",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "mobile/wechat/pages/chat/index.js",
+    "bytes": 6974,
+    "sha256": "1d045097676773c92323f7e88f30d0055ec4a79c43841d5459fcb8904f033331"
+  },
+  {
+    "path": "mobile/wechat/pages/chat/index.json",
+    "bytes": 112,
+    "sha256": "f0de34428e1360644491cd3b3a4b789018f26a3320236f8a22d99e95a33091d0"
+  },
+  {
+    "path": "mobile/wechat/pages/chat/index.wxml",
+    "bytes": 2244,
+    "sha256": "0c767e8a07d3914e60245be60bdeb6cd6741704987a13fcb46914618e9498dc3"
+  },
+  {
+    "path": "mobile/wechat/pages/chat/index.wxss",
+    "bytes": 2621,
+    "sha256": "01782b90bf51d787ecb607658726c40d4c502b46547b7f5eb3198f93a7c2bc95"
+  },
+  {
+    "path": "mobile/wechat/pages/community/comments.wxml",
+    "bytes": 797,
+    "sha256": "f66965f63a3f5a27d15891994b42bcd8ad9b794be1461f3bcab744fb1b7201c3"
+  },
+  {
+    "path": "mobile/wechat/pages/community/index.js",
+    "bytes": 8233,
+    "sha256": "abc7e6f0652b831ded762f0caa9bae3b6c50805b41dfcc96d84e63c96befdf63"
+  },
+  {
+    "path": "mobile/wechat/pages/community/index.json",
+    "bytes": 155,
+    "sha256": "16e9ced7f3d4197799fe1b885d58d11ceb9486de9809c4b62795b51efb1d1721"
+  },
+  {
+    "path": "mobile/wechat/pages/community/index.wxml",
+    "bytes": 5438,
+    "sha256": "e5f030f54782730a3a9a67eca2553d89d8f8107a5506e43f8cda965eb74bca57"
+  },
+  {
+    "path": "mobile/wechat/pages/community/index.wxss",
+    "bytes": 3681,
+    "sha256": "873ca20d8812af4e993c8bb3686ab158e11a988c508a7e6f92a06d31919719fe"
+  },
+  {
+    "path": "mobile/wechat/pages/contacts/index.js",
+    "bytes": 1663,
+    "sha256": "c50f752102e59a08fc6b999f444f7fcc1539be43a42036b4fe9e780d50bf0d97"
+  },
+  {
+    "path": "mobile/wechat/pages/contacts/index.json",
+    "bytes": 79,
+    "sha256": "a1e0317a392f4ff054346d4b5bfad0044c03743939b9de6b0879913bba5debb9"
+  },
+  {
+    "path": "mobile/wechat/pages/contacts/index.wxml",
+    "bytes": 1027,
+    "sha256": "cdfbb0a62550dd0c43b7807d786b014f851c9f08ec2ceff960292f35a68022cb"
+  },
+  {
+    "path": "mobile/wechat/pages/contacts/index.wxss",
+    "bytes": 568,
+    "sha256": "0ae392a756c3c50ab5b8dbd61ff1dec16acb74f576e8c274fbeb1482db2ce1d6"
+  },
+  {
+    "path": "mobile/wechat/pages/design/index.js",
+    "bytes": 3745,
+    "sha256": "6fca70ca5ebc2729afea66377493a3848726a448a92b9319229da2992d1c9bad"
+  },
+  {
+    "path": "mobile/wechat/pages/design/index.json",
+    "bytes": 48,
+    "sha256": "924d4f37db17dfd33ea3c420f4fff24d4ffa14b8dd1aabf986cda772ae2189f8"
+  },
+  {
+    "path": "mobile/wechat/pages/design/index.wxml",
+    "bytes": 2719,
+    "sha256": "b2028f7b03e55a481d84a0a6b43bfc1945e03c125590568f7daff3b870db599e"
+  },
+  {
+    "path": "mobile/wechat/pages/group/index.js",
+    "bytes": 3288,
+    "sha256": "68c0f33a571ebcdbc4ae8ed68cb5e3aecf5f2a32b1083b98a672c302edd8b386"
+  },
+  {
+    "path": "mobile/wechat/pages/group/index.json",
+    "bytes": 45,
+    "sha256": "e1b39c99809cff3c9cb7ece84aafbe503313455c17e9ac0ab69bdecc84357887"
+  },
+  {
+    "path": "mobile/wechat/pages/group/index.wxml",
+    "bytes": 1642,
+    "sha256": "a3a55821145c85e5c1a22fac0f2f00f641c1810033b163a01cfe0e92365c2641"
+  },
+  {
+    "path": "mobile/wechat/pages/group/index.wxss",
+    "bytes": 483,
+    "sha256": "dc9263a07d721dd47d8a300ac2f1539fbafd2ea06c66e331352c443d645e4e81"
+  },
+  {
+    "path": "mobile/wechat/pages/groups/index.js",
+    "bytes": 912,
+    "sha256": "5f54d440fbd110c3e0dbef30173ce45bcd68f518032e27aaa8bd97bb31ae84fa"
+  },
+  {
+    "path": "mobile/wechat/pages/groups/index.json",
+    "bytes": 76,
+    "sha256": "b8946bc26bc648582c14d8a07b9b96124842a70d89510e9b4e569dea79fd156f"
+  },
+  {
+    "path": "mobile/wechat/pages/groups/index.wxml",
+    "bytes": 698,
+    "sha256": "bbdafa0d5e2d2f1949adaa370db236653d0552aa14890342ab24db881f52573e"
+  },
+  {
+    "path": "mobile/wechat/pages/groups/index.wxss",
+    "bytes": 304,
+    "sha256": "c031381be5c5676a86a93b81d3b7a35c8ca74d44905d097e0b5046de61820b7d"
+  },
+  {
+    "path": "mobile/wechat/pages/home/index.js",
+    "bytes": 338,
+    "sha256": "8a756817352e3505598d1a2b44415c19a57b34ce79825d9bf8f574a353f16e12"
+  },
+  {
+    "path": "mobile/wechat/pages/home/index.json",
+    "bytes": 3,
+    "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  {
+    "path": "mobile/wechat/pages/home/index.wxml",
+    "bytes": 501,
+    "sha256": "9130a8f1ce0adb5dff4b5bb98a774d0161c1e7caa3ba7108c7510a199b6679db"
+  },
+  {
+    "path": "mobile/wechat/pages/import/index.js",
+    "bytes": 1806,
+    "sha256": "022e1390196473f7b0bcd0b217f61e6969750d602307d77c7500a4fa46f342ee"
+  },
+  {
+    "path": "mobile/wechat/pages/import/index.json",
+    "bytes": 54,
+    "sha256": "2c993f6cc9b4957ae8f75a1f565c700cfcd757f48f5a50f6405c7695ff5bbe57"
+  },
+  {
+    "path": "mobile/wechat/pages/import/index.wxml",
+    "bytes": 749,
+    "sha256": "ec4aa629eea494845464ba3fd391e130f51c5e15fbfacafb31187786a77e65dc"
+  },
+  {
+    "path": "mobile/wechat/pages/import/index.wxss",
+    "bytes": 408,
+    "sha256": "2373c92f4f1f6151535597eb3dcfc5291d3b99f3d8b83cbe9d2abee0ddd85744"
+  },
+  {
+    "path": "mobile/wechat/pages/inbox/index.js",
+    "bytes": 2408,
+    "sha256": "a043a9289f4c633f065fa5bbdca030439d21f34d064ba36d65bc57a0b21041d4"
+  },
+  {
+    "path": "mobile/wechat/pages/inbox/index.json",
+    "bytes": 70,
+    "sha256": "56845b0544b7b2238c63f653d473e9d1887c9fbafe75600433a92a14bfa74129"
+  },
+  {
+    "path": "mobile/wechat/pages/inbox/index.wxml",
+    "bytes": 1620,
+    "sha256": "8231d65489362abf03f17b0ed7a0c0abd24e3f3eb3b84a41432e54304b0d2c05"
+  },
+  {
+    "path": "mobile/wechat/pages/inbox/index.wxss",
+    "bytes": 1145,
+    "sha256": "4d24f4c95a04bfbb52cb8ccfbf92aa308b45328e9cf32a2a7ae86436929e9416"
+  },
+  {
+    "path": "mobile/wechat/pages/member/index.js",
+    "bytes": 8154,
+    "sha256": "138c599122414f527cea14c140bd2e7c2fefc39ed6885baf2752ecd9913e4395"
+  },
+  {
+    "path": "mobile/wechat/pages/member/index.json",
+    "bytes": 76,
+    "sha256": "513e04a3a1fb4eee434742444ae11f2a3f50b7a54b45111acefb97acfc4cdee2"
+  },
+  {
+    "path": "mobile/wechat/pages/member/index.wxml",
+    "bytes": 7459,
+    "sha256": "5cfab61d25a1d0c20c5e6bb873a08f578118e7d2b2cff262f1345323cf795250"
+  },
+  {
+    "path": "mobile/wechat/pages/member/index.wxss",
+    "bytes": 1868,
+    "sha256": "59c844018e7b7b6f2e24ac9a10864bd04794e1f9eff315331c0792e2f6b51146"
+  },
+  {
+    "path": "mobile/wechat/pages/model/index.js",
+    "bytes": 7506,
+    "sha256": "25c628a019c2a930c4a584fe3492348bb736110f50b0973dcb7065b7042671e3"
+  },
+  {
+    "path": "mobile/wechat/pages/model/index.json",
+    "bytes": 131,
+    "sha256": "5b327b617d3855c9a52984ca1cd25490ca14e323ef10f3f43bb9e3f4409d3c73"
+  },
+  {
+    "path": "mobile/wechat/pages/model/index.wxml",
+    "bytes": 2036,
+    "sha256": "1e598812c7976ca35529cd315e4e23cbf73f21451da2bafb9c6f248713fa975d"
+  },
+  {
+    "path": "mobile/wechat/pages/model/index.wxss",
+    "bytes": 308,
+    "sha256": "b98b597e135a7b503cbe3d182c9b76181dbdff1e19bc65c4f17b9593e387778b"
+  },
+  {
+    "path": "mobile/wechat/pages/outfit/index.js",
+    "bytes": 7225,
+    "sha256": "99618eb4d4538026846300a8ecf0a208abb24bde0a424f0abeaad64b1069bf3c"
+  },
+  {
+    "path": "mobile/wechat/pages/outfit/index.json",
+    "bytes": 48,
+    "sha256": "2b905126fefd2b299792eb21777f4cc305bdc76a07efefaf24f066f3f3301ad8"
+  },
+  {
+    "path": "mobile/wechat/pages/outfit/index.wxml",
+    "bytes": 3175,
+    "sha256": "fcba64fd0c0636fe5851bb35fc4fa606930bf93eb1da4b38de78960d9773b26a"
+  },
+  {
+    "path": "mobile/wechat/pages/outfit/index.wxss",
+    "bytes": 56,
+    "sha256": "063285e88bc33ce1e0cd2bdfef9f1464634e3061e7c4caff705ef108566f17b8"
+  },
+  {
+    "path": "mobile/wechat/pages/profile-form/index.js",
+    "bytes": 4558,
+    "sha256": "b9c41755088247572359cb5855731e422a0a84bfbe018959e6bb07be7a6adc1a"
+  },
+  {
+    "path": "mobile/wechat/pages/profile-form/index.json",
+    "bytes": 54,
+    "sha256": "5671f064d6b56163312c7c4e8eff8aaed7df0b8edde0545b924b4332e105f8b3"
+  },
+  {
+    "path": "mobile/wechat/pages/profile-form/index.wxml",
+    "bytes": 2922,
+    "sha256": "c1b28767e3ab69a9c9db4a5e60d6ce0b71f4754267a55f7df38d11b3dd777ca0"
+  },
+  {
+    "path": "mobile/wechat/pages/profile/index.js",
+    "bytes": 4310,
+    "sha256": "e6469e067a7dc54d4523f7956c70914decfc3783494a83627a1fc9d553ac3a39"
+  },
+  {
+    "path": "mobile/wechat/pages/profile/index.json",
+    "bytes": 48,
+    "sha256": "59812949e9d680c0aea7a535bb9ff6e61ae51eec8c5b06575734edef21915f2d"
+  },
+  {
+    "path": "mobile/wechat/pages/profile/index.wxml",
+    "bytes": 2559,
+    "sha256": "ef149cfd2a9e68faf37262076fe60a2e045e6b0ff6163d508c55778b9e0344c6"
+  },
+  {
+    "path": "mobile/wechat/pages/profiles/index.js",
+    "bytes": 2230,
+    "sha256": "6f6eb58ae39c08347da5e42c4d0b571acfb6b64af3afa21cafba835622d305c0"
+  },
+  {
+    "path": "mobile/wechat/pages/profiles/index.json",
+    "bytes": 48,
+    "sha256": "209235f3535072e0789946be819148532340b323da2c10c4f0775b4e337c450d"
+  },
+  {
+    "path": "mobile/wechat/pages/profiles/index.wxml",
+    "bytes": 2223,
+    "sha256": "c08ca42dcfc300a6c7272427bbb78b9a039e15876662f1313ed6e9264b470e23"
+  },
+  {
+    "path": "mobile/wechat/pages/publish/index.js",
+    "bytes": 1966,
+    "sha256": "cc0ae98c0d417275d6ca61a1bae637821c9b96911d04145341bbfa858f95b22c"
+  },
+  {
+    "path": "mobile/wechat/pages/publish/index.json",
+    "bytes": 115,
+    "sha256": "f7e4adf511a365ddedf47ab136e9fcf4b411c2acfa41680c00a6bbdecaa9cd11"
+  },
+  {
+    "path": "mobile/wechat/pages/publish/index.wxml",
+    "bytes": 1092,
+    "sha256": "2e193953628dd9855b8dc0757c112bf23491b335780d797c0f6a00be924f67b4"
+  },
+  {
+    "path": "mobile/wechat/pages/publish/index.wxss",
+    "bytes": 664,
+    "sha256": "2ffdcf53a888e8ed9a4cd9f47cac2fe2c729ce7c856ebe5a90a34ddc2fe5fe73"
+  },
+  {
+    "path": "mobile/wechat/pages/wardrobe/index.js",
+    "bytes": 2736,
+    "sha256": "3e4472460ca9e35c7c266294ca7fceb21c4bf2328236c73df9feb5c907649ab8"
+  },
+  {
+    "path": "mobile/wechat/pages/wardrobe/index.json",
+    "bytes": 42,
+    "sha256": "f58f15f9a9dfaa6d6da9b1e0d95287051ac334611ca6f632eb585e757bbd69f5"
+  },
+  {
+    "path": "mobile/wechat/pages/wardrobe/index.wxml",
+    "bytes": 1241,
+    "sha256": "96a821c0eb191bc2ab7e5ee4b9dabd862199eb631e946403409874a9133b4d1a"
+  },
+  {
+    "path": "mobile/wechat/pages/wardrobe/index.wxss",
+    "bytes": 641,
+    "sha256": "df66b952db8d441f2cd8f1e9f15d8199db2af71e28190768f657b72598cdf4aa"
+  },
+  {
+    "path": "mobile/wechat/pages/website/index.js",
+    "bytes": 826,
+    "sha256": "2e2424e357dfdea86ae3bfebfd5a68b417c21e4db3224d36d3518a76a1cb0b8a"
+  },
+  {
+    "path": "mobile/wechat/pages/website/index.json",
+    "bytes": 3,
+    "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  {
+    "path": "mobile/wechat/pages/website/index.wxml",
+    "bytes": 733,
+    "sha256": "1fafc65b8c2281be520a06a7d8a7692d2f16022eca5b6763b8bad79b7b507971"
+  },
+  {
+    "path": "mobile/wechat/project.config.json",
+    "bytes": 786,
+    "sha256": "6319355bcaf107a43396f27cb30d1cf5554327cf2b7b81ef308c17faac8466f8"
+  },
+  {
+    "path": "mobile/wechat/services/connection.js",
+    "bytes": 7287,
+    "sha256": "a8bf0becac9ffc5d37b374a6db5a60e70ba0378d228be4cdc288800b96c0b1a0"
+  },
+  {
+    "path": "mobile/wechat/services/designs.js",
+    "bytes": 755,
+    "sha256": "e2d049cf8cf2cd38ea1dfd3045156b07a3b4df1888ff0d7d382685dda3a4d199"
+  },
+  {
+    "path": "mobile/wechat/services/dollfit.js",
+    "bytes": 3811,
+    "sha256": "eeea3be79106c5a5590d84467cd23ebc73b5c64501eeb793f64e429dc25b061e"
+  },
+  {
+    "path": "mobile/wechat/services/models.js",
+    "bytes": 6113,
+    "sha256": "eaf11b0415148616a64a618664940bc06c4f7eef6ca31bf2ba00d64559e76359"
+  },
+  {
+    "path": "mobile/wechat/services/photos.js",
+    "bytes": 2775,
+    "sha256": "7aef7e1a6fd26ec1685d6f44b2f3f4500fc5e2f2a3d5a359bdf7e428eb195592"
+  },
+  {
+    "path": "mobile/wechat/services/social.js",
+    "bytes": 8232,
+    "sha256": "b20c91d246f646fab56f80140dfce4d2488c5a1c6da221c63309a973719f77a0"
   },
   {
     "path": "render.production.yaml",
@@ -441,7 +911,7 @@
   },
   {
     "path": "验证报告.json",
-    "bytes": 3716,
-    "sha256": "ab301b03c11d8033402bfc57936b350155981157c16c219a5efef3d95a17ed0c"
+    "bytes": 4305,
+    "sha256": "a820b73f4d4f64cb35c039a4ff86a165ba1e7ab96b526b077d18ca58b5e5624a"
   }
 ]
