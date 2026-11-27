@@ -24,6 +24,7 @@
       <text>我的主页</text><text aria-hidden="true">›</text>
     </button>
   </view>
+  <button wx:if="{{account}}" class="secondary" bindtap="openDiscover">灵感馆 · 收藏穿搭 · 定制 · 活动</button>
   <view wx:if="{{local && available && !contactsAvailable}}" class="card muted">重启社区联调窗口后即可测试主页、好友和拉黑。</view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
   <view wx:if="{{!available || !account}}" class="card">
@@ -66,6 +67,7 @@
             <text class="heart-main">♥</text><text class="heart-left">♥</text><text class="heart-right">♥</text>
           </view>
         </view>
+        <button class="link-button" bindtap="openDiscover" data-id="{{item.id}}">{{item.look.source === "ai" ? "AI 设计稿 · " : ""}}穿搭与收藏</button>
         <button class="link-button" bindtap="reply" data-id="{{item.id}}">评论 {{item.comment_count}}</button>
       </view>
       <template is="post-comments" data="{{post: item, disabled: busy || mutating}}"/>

@@ -476,3 +476,4 @@ body.fit:has(dialog[open]), body.landing:has(dialog[open]) { overflow: hidden; }
   .fit .atelier-dialog [data-notice] { padding: 3px 6px; }
   .fit .outfit-model model-viewer { height: min(31dvh, 240px); }
 }
+.outfit-social-links{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:6px}

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>娃友社区 · 娃衣小筑</title>
-  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261127">
-  <script defer src="community.js?v=20261127"></script>
+  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261127-studio">
+  <script defer src="community.js?v=20261127-studio"></script>
 </head>
 <body>
-  <header><a href="index.html">娃衣小筑</a><nav><a href="workbench.html">我的衣柜</a><button id="logout" hidden>退出登录</button></nav></header>
+  <header><a href="index.html">娃衣小筑</a><nav><a href="atelier.html">灵感与定制</a><a href="workbench.html">我的衣柜</a><button id="logout" hidden>退出登录</button></nav></header>
   <main>
     <div class="intro"><div><p>分享灵感，也认识新的娃友</p><h1>娃友社区</h1></div><span id="identity"></span></div>
     <p id="notice" role="status" hidden></p>
@@ -49,7 +49,7 @@
   <dialog id="group-dialog">
     <div class="dialog-heading"><h2 id="group-title">和好友建群</h2><button data-close="group-dialog" aria-label="关闭群资料">×</button></div>
     <p data-notice role="status" hidden></p>
-    <form id="group-form"><label>群名称<input id="group-name" maxlength="30" required></label><button id="rename-group" type="button" hidden>保存群名称</button><div id="group-members"></div>
+    <form id="group-form"><label>群名称<input id="group-name" maxlength="30" required></label><button id="rename-group" type="button" hidden>保存群名称</button><div id="group-members"></div><a id="group-activities" hidden>这个小群的活动与投票</a>
       <label>选择要邀请的好友<select id="invite-friends" multiple size="5"></select></label><p class="muted">小群最多 50 人。按住 Ctrl 可多选好友。</p><button id="save-group" class="primary">创建小群</button>
     </form><button id="leave-group" hidden>退出这个小群</button>
   </dialog>

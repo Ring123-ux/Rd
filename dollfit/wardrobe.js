@@ -424,6 +424,8 @@ function selectMedia(id, view) {
 }
 
 function renderOutfit(job) {
+  if ($('#share-outfit-link')) $('#share-outfit-link').href='atelier.html?section=looks&action=look&job='+job.id;
+  if ($('#custom-outfit-link')) $('#custom-outfit-link').href='atelier.html?section=makers&profile='+current.id+'&job='+job.id;
   $('#outfit-title').textContent = outfitName(job);
   $('#outfit-doll').textContent = current.name + '的衣柜';
   const stage = $('#outfit-stage');

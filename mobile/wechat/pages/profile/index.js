@@ -89,6 +89,7 @@ Page({
     wx.navigateTo({ url: '/pages/design/index?id=' + encodeURIComponent(this.profileId) });
   },
 
+  publicCard() {wx.navigateTo({url:'/pages/discover/index?action=doll&profile='+this.profileId});},
   openWardrobe() {
     if (!this.data.profile) return;
     wx.navigateTo({ url: '/pages/wardrobe/index?id=' + encodeURIComponent(this.profileId) });

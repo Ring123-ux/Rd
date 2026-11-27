@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>娃友灵感馆 · 娃衣小筑</title>
+    <link rel="stylesheet" href="font-fix.css" />
+    <link rel="stylesheet" href="community.css?v=20261127-studio" />
+    <link rel="stylesheet" href="atelier.css?v=20261127-studio" />
+    <script defer src="studio-ui.js?v=20261127-studio"></script>
+    <script defer src="atelier.js?v=20261127-studio"></script>
+  </head>
+  <body>
+    <header>
+      <a class="studio-brand" href="index.html"
+        ><img src="assets/companion.svg" alt="" />娃衣小筑</a
+      >
+      <nav>
+        <a href="community.html">社区与聊天</a
+        ><a href="workbench.html">我的衣柜</a>
+      </nav>
+    </header>
+    <main>
+      <section class="studio-hero">
+        <div>
+          <p>有同样的热爱，也有各自的小世界</p>
+          <h1>娃友灵感馆</h1>
+          <p>认识同好，收藏穿搭，把喜欢的衣服慢慢做出来。</p>
+        </div>
+        <div class="hero-actions">
+          <button id="new-look" class="primary">分享一套穿搭</button
+          ><button id="new-doll">公开我的娃</button>
+        </div>
+      </section>
+      <p id="studio-notice" role="status" hidden></p>
+      <p id="login-needed" class="card" hidden>
+        登录后可以打开你的娃娃名片和定制记录。<a href="community.html"
+          >去登录</a
+        >
+      </p>
+      <div id="studio-content" hidden>
+        <nav class="tabs studio-tabs" aria-label="灵感馆导航">
+          <button data-section="dolls">娃娃名片</button
+          ><button data-section="looks">穿搭灵感</button
+          ><button data-section="makers">手作工作室</button
+          ><button data-section="requests">我的定制</button
+          ><button data-section="events">一起玩</button>
+        </nav>
+        <form id="studio-filters" class="studio-filters">
+          <label>品牌<input name="brand" placeholder="品牌 / 自制作者" /></label
+          ><label
+            >娃体型号<input name="model" placeholder="型号或特殊体" /></label
+          ><label>风格<input name="style" placeholder="森系、学院风……" /></label
+          ><label id="source-filter"
+            >内容<select name="source">
+              <option value="">全部</option>
+              <option value="real">实物穿搭</option>
+              <option value="ai">AI 设计稿</option>
+            </select></label
+          ><button>筛选</button
+          ><button type="button" id="reset-filters">清除</button>
+        </form>
+        <div class="studio-tools">
+          <label class="compact-check"
+            ><input id="only-following" type="checkbox" />只看关注</label
+          ><label class="compact-check"
+            ><input id="only-saved" type="checkbox" />我的收藏</label
+          ><button id="recommend-dolls">寻找同娃体 / 同风格</button
+          ><button id="section-create"></button
+          ><button id="my-workshop">编辑我的工作室</button>
+        </div>
+        <div id="studio-cards" class="studio-grid"></div>
+        <button id="studio-more" hidden>再看一些</button>
+      </div>
+    </main>
+    <dialog id="studio-detail">
+      <div class="dialog-heading">
+        <h2 id="detail-title"></h2>
+        <button type="button" data-close="studio-detail" aria-label="关闭详情">
+          ×
+        </button>
+      </div>
+      <p class="dialog-notice" role="status" hidden></p>
+      <div id="detail-content"></div>
+    </dialog>
+    <dialog id="studio-editor">
+      <form id="studio-form" novalidate>
+        <div class="dialog-heading">
+          <h2 id="editor-title"></h2>
+          <button
+            type="button"
+            data-close="studio-editor"
+            aria-label="关闭编辑窗口"
+          >
+            ×
+          </button>
+        </div>
+        <p class="dialog-notice" role="status" hidden></p>
+        <div id="editor-fields"></div>
+        <div class="editor-footer">
+          <button type="button" id="editor-prev">上一步</button
+          ><span id="editor-page"></span
+          ><button type="button" id="editor-next">下一步</button
+          ><button id="editor-submit" class="primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

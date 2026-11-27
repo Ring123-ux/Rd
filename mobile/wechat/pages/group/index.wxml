@@ -18,5 +18,6 @@
     <view class="muted" wx:if="{{!friends.length}}">暂无可邀请的好友，可到社区的「好友与申请」添加。</view>
     <button class="primary" bindtap="save" loading="{{busy}}" disabled="{{busy || !selected.length}}">{{group ? '邀请选中的好友' : '创建小群'}}</button>
   </view>
+  <button wx:if="{{group}}" class="secondary" bindtap="activities">小群活动与投票</button>
   <button wx:if="{{group}}" class="secondary leave" bindtap="leave" disabled="{{busy}}">退出小群</button>
 </view>

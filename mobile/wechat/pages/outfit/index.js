@@ -115,6 +115,8 @@ Page({
     this.setData({ taskNumber: event.detail.value });
   },
 
+  shareLook() {wx.navigateTo({url:'/pages/discover/index?section=looks&action=look&job='+this.designId});},
+  customBrief() {if(this.data.design)wx.navigateTo({url:'/pages/discover/index?section=makers&profile='+(this.data.design.profile_id||'')+'&job='+this.designId});},
   openModel() {
     if (!this.data.model?.path) return;
     wx.navigateTo({ url: '/pages/model/index?id=' + encodeURIComponent(this.designId) });

@@ -52,5 +52,6 @@
   </view>
 
   <button wx:if="{{retryable}}" class="secondary" disabled="{{loading || askingForModel}}" bindtap="retryViews">重试未完成角度</button>
+  <view wx:if="{{design}}"><button class="secondary" bindtap="shareLook">分享这套穿搭</button><button class="secondary" bindtap="customBrief">找作者做这套衣服</button></view>
   <button class="secondary" disabled="{{loading || askingForModel}}" bindtap="refresh">刷新进度</button>
 </view>

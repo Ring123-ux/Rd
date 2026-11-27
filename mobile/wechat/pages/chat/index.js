@@ -14,6 +14,7 @@ Page({
     this.api = social.forMode(this.local);
   },
 
+  openBrief(event) {social.navigate('/pages/discover/index?section=requests&id='+event.currentTarget.dataset.id+'&local='+Number(this.local));},
   onShow() {
     this.active = true;
     this.me = null;

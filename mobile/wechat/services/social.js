@@ -20,6 +20,10 @@ function forMode(local) {
       if (!local || !['tailor_alice', 'tailor_bob'].includes(username)) throw new Error('测试账号无效。');
       return client.authenticate(false, { username, local_preview: true });
     },
+    studioRead: (path) => read('studio/' + path),
+    studioWrite: (path, body, key) => write('studio/' + path, body, key),
+    filteredFeed: (params) => read('feed?' + params),
+    publishLook: (body, key) => write('post', body, key),
     feed: (before) => read('feed' + (before ? '?before=' + before : '')),
     publish: (text, photos, key) => write('post', { text, photos }, key),
     deletePost: (id) => write('delete', { post_id: id }),
@@ -28,7 +32,7 @@ function forMode(local) {
     comments: (post, before) => read('comments/' + post + '?before=' + before),
     deleteComment: (post, comment) => write('delete-comment', { post_id: post, comment_id: comment }),
     photo(path) {
-      if (!/^\/api\/social\/(photo\/[1-9][0-9]*\/[0-2]|member-media\/[a-f0-9]{32}\/(avatar|cover)\/[1-9][0-9]*|message-photo\/[1-9][0-9]*|group-photo\/[a-f0-9]{32}\/[1-9][0-9]*)$/.test(path)) {
+      if (!/^\/api\/social\/(photo\/[1-9][0-9]*\/[0-2]|member-media\/[a-f0-9]{32}\/(avatar|cover)\/[1-9][0-9]*|message-photo\/[1-9][0-9]*|group-photo\/[a-f0-9]{32}\/[1-9][0-9]*|studio\/doll-photo\/[a-f0-9]{32}\/[1-9][0-9]*|studio\/event-photo\/[a-f0-9]{32}\/[1-9][0-9]*|studio\/request-photo\/[a-f0-9]{32}\/[0-6]|studio\/progress-photo\/[a-f0-9]{32}\/[1-9][0-9]*)$/.test(path)) {
         return Promise.reject(new Error('社区图片地址无效。'));
       }
       return client.download(path);

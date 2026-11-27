@@ -228,3 +228,9 @@ page {
   margin-bottom: 10rpx;
   border-radius: 8rpx;
 }
+
+/* Shared cream, rose and sage palette for the wardrobe and community. */
+page{background:#fff9f3;color:#715c5b}
+.action,.primary{background:#ac7a8b;border-radius:30rpx}
+.secondary{background:#f1eee3;color:#817462;border-radius:30rpx}
+.card{background:#fffdf8;border-color:#eadbd5;border-radius:28rpx}

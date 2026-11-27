@@ -1,5 +1,5 @@
 {
-  "automated_checks": 32,
+  "automated_checks": 75,
   "actual_http_health_check": true,
   "actual_http_web_pages": true,
   "example_glb_range_response": 206,
@@ -118,5 +118,27 @@
     "new_paid_generations": 0,
     "group_member_limit": 50,
     "joined_members_read_from_join_time": true
+  },
+  "creative_community_release": {
+    "version": "2026.11.27-creative-community",
+    "backend_checks": 42,
+    "web_ui_checks": 28,
+    "miniapp_page_checks": 5,
+    "wechat_wxml_compiler_checks": 22,
+    "wechat_wxss_compiler_checks": 17,
+    "javascript_syntax_files": 34,
+    "json_files_checked": 24,
+    "original_handoff_synced_source_files": 92,
+    "original_handoff_compiler_passed": true,
+    "original_handoff_preview_http_passed": true,
+    "miniapp_real_http_contract_passed": true,
+    "web_gallery_desktop_and_mobile_390x650_checked": true,
+    "private_brief_snapshot_and_quote_revision_checked": true,
+    "group_activity_photo_membership_checked": true,
+    "new_paid_generations": 0,
+    "miniapp_ide_full_simulator_verified": false,
+    "real_device_camera_share_xr_verified": false,
+    "persistent_storage_required_for_runtime_data": true,
+    "private_design_sharing_snapshot_verified": true
   }
 }

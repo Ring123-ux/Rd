@@ -1,0 +1,433 @@
+<view class="page studio">
+  <view wx:if="{{!detail}}">
+    <view class="hero"
+      ><text class="eyebrow">娃衣小筑 · 娃友灵感馆</text
+      ><text class="hero-title">让喜欢，慢慢变成日常。</text
+      ><text class="muted">认识同好，收藏穿搭，为它做一件新衣。</text></view
+    >
+    <view class="section-tabs"
+      ><button
+        wx:for="{{sections}}"
+        wx:key="key"
+        class="{{section === item.key ? 'selected' : ''}}"
+        data-section="{{item.key}}"
+        bindtap="changeSection"
+      >
+        {{item.title}}
+      </button></view
+    >
+    <view
+      wx:if="{{section !== 'requests' && section !== 'events'}}"
+      class="filter-card"
+    >
+      <view class="filter-fields"
+        ><input
+          value="{{brand}}"
+          data-field="brand"
+          bindinput="typeFilter"
+          placeholder="品牌" /><input
+          value="{{model}}"
+          data-field="model"
+          bindinput="typeFilter"
+          placeholder="娃体型号" /><input
+          value="{{style}}"
+          data-field="style"
+          bindinput="typeFilter"
+          placeholder="风格"
+      /></view>
+      <view class="toolbar"
+        ><picker
+          wx:if="{{section === 'looks'}}"
+          range="{{sourceLabels}}"
+          value="{{sourceIndex}}"
+          bindchange="changeSource"
+          ><view class="pill">{{sourceLabels[sourceIndex]}}⌄</view></picker
+        ><button class="pill" bindtap="applyFilters">筛选</button
+        ><button
+          wx:if="{{section === 'dolls' || section === 'looks'}}"
+          class="pill {{following ? 'active' : ''}}"
+          bindtap="toggleFollowing"
+        >
+          只看关注</button
+        ><button
+          wx:if="{{section === 'looks'}}"
+          class="pill {{saved ? 'active' : ''}}"
+          bindtap="toggleSaved"
+        >
+          我的收藏
+        </button></view
+      >
+    </view>
+    <view class="toolbar create-tools"
+      ><button class="primary" bindtap="newContent" disabled="{{busy}}">
+        {{section === 'dolls' ? '＋ 公开娃娃名片' : section === 'looks' ? '＋ 分享穿搭' : section === 'makers' ? '我的手作工作室' : section === 'requests' ? '＋ 发起定制' : '＋ 发起活动'}}</button
+      ><button
+        wx:if="{{section === 'dolls'}}"
+        class="pill"
+        bindtap="recommendations"
+      >
+        同娃体 / 同风格
+      </button></view
+    >
+    <view class="cards"
+      ><view wx:for="{{cards}}" wx:key="id" class="studio-card"
+        ><view
+          class="card-main"
+          bindtap="openDetail"
+          data-kind="{{item.kind}}"
+          data-id="{{item.id}}"
+          ><image
+            wx:if="{{item.coverSrc}}"
+            class="cover"
+            src="{{item.coverSrc}}"
+            mode="aspectFill"
+          /><view wx:else class="cover placeholder"
+            >{{section === 'events' ? '一起玩' : item.title[0]}}</view
+          ><view class="card-copy"
+            ><text class="badge">{{item.badge}}</text
+            ><text class="card-title">{{item.title}}</text
+            ><text class="subtitle">{{item.subtitle}}</text></view
+          ></view
+        ><button
+          wx:if="{{section === 'looks'}}"
+          class="save-button"
+          data-id="{{item.id}}"
+          bindtap="saveLook"
+        >
+          {{item.saved ? '已收藏 ♡' : '收藏 ♡'}}
+        </button></view
+      ></view
+    >
+    <view wx:if="{{!cards.length && !busy}}" class="empty"
+      >还没有相关内容，先分享你的第一份灵感吧。</view
+    ><button
+      wx:if="{{more}}"
+      class="secondary"
+      bindtap="more"
+      disabled="{{busy}}"
+    >
+      再看一些
+    </button>
+  </view>
+  <view wx:else class="detail-card">
+    <view class="detail-heading"
+      ><text class="detail-title">{{detail.title}}</text
+      ><button class="close" bindtap="closeDetail">×</button></view
+    >
+    <view class="detail-photos"
+      ><image
+        wx:for="{{detail.photos}}"
+        wx:key="path"
+        src="{{item.src}}"
+        mode="aspectFit"
+        data-src="{{item.src}}"
+        bindtap="preview"
+    /></view>
+    <view wx:for="{{detail.rows}}" wx:key="label" class="detail-row"
+      ><text class="row-label">{{item.label}}</text
+      ><text selectable>{{item.value}}</text></view
+    >
+    <block wx:if="{{detail.kind === 'doll'}}"
+      ><view class="toolbar"
+        ><button wx:if="{{detail.mine}}" class="primary" bindtap="editDoll">
+          编辑名片</button
+        ><button wx:else class="primary" bindtap="follow" data-kind="doll">
+          {{detail.followed ? '取消关注娃娃' : '关注娃娃'}}</button
+        ><button
+          wx:if="{{!detail.ownerSelf}}"
+          class="secondary"
+          bindtap="follow"
+          data-kind="user"
+        >
+          {{detail.owner_followed ? "取消关注主人" : "关注主人"}}
+        </button></view
+      ><text class="subheading">它的穿搭</text
+      ><button
+        wx:for="{{detail.posts}}"
+        wx:key="id"
+        class="list-link"
+        data-kind="look"
+        data-id="{{item.id}}"
+        bindtap="openDetail"
+      >
+        {{item.look.source === 'ai' ? 'AI 设计稿' : '实物分享'}} · {{item.text || '查看穿搭'}} ›
+      </button></block
+    >
+    <block wx:if="{{detail.kind === 'look'}}"
+      ><view class="toolbar"
+        ><button class="primary" data-id="{{detail.id}}" bindtap="saveLook">
+          {{detail.saved ? '取消收藏' : '收藏穿搭'}}</button
+        ><button
+          wx:if="{{detail.look.allow_reference}}"
+          class="secondary"
+          data-id="{{detail.id}}"
+          bindtap="reference"
+        >
+          为我的娃参考设计</button
+        ><button
+          wx:if="{{detail.look.doll}}"
+          class="secondary"
+          data-kind="doll"
+          data-id="{{detail.look.doll.id}}"
+          bindtap="openDetail"
+        >
+          认识这只娃娃
+        </button></view
+      ></block
+    >
+    <block wx:if="{{detail.kind === 'maker'}}"
+      ><view class="toolbar"
+        ><button wx:if="{{detail.ownMaker}}" class="primary" bindtap="workshop">
+          编辑工作室</button
+        ><button wx:else class="primary" bindtap="consult">
+          向作者咨询定制</button
+        ><button
+          wx:if="{{!detail.ownMaker}}"
+          class="secondary"
+          bindtap="follow"
+          data-kind="user"
+        >
+          {{detail.followed ? '取消关注作者' : '关注作者'}}
+        </button></view
+      ><text class="subheading">作者作品</text
+      ><button
+        wx:for="{{detail.portfolio}}"
+        wx:key="post_id"
+        class="list-link"
+        data-kind="look"
+        data-id="{{item.post_id}}"
+        bindtap="openDetail"
+      >
+        {{item.look.source === 'ai' ? 'AI 设计稿' : '实物作品'}} · 查看详情 ›</button
+      ><text class="subheading">完成后的反馈</text
+      ><view wx:for="{{detail.reviews}}" wx:key="created_at" class="quote"
+        ><text
+          >合身 {{item.fit}} / 做工 {{item.craft}} / 沟通 {{item.communication}}
+          / 交付 {{item.delivery}}</text
+        ><text>{{item.text || '已完成评分'}}</text></view
+      ></block
+    >
+    <block wx:if="{{detail.kind === 'request'}}"
+      ><view wx:if="{{detail.quote}}" class="quote"
+        ><text class="subheading">作者的方案与报价</text
+        ><view wx:for="{{detail.quoteRows}}" wx:key="*this" class="detail-row"
+          ><text class="row-label">{{item[0]}}</text
+          ><text selectable>{{item[1]}}</text></view
+        ></view
+      ><text class="subheading">制作记录</text
+      ><view wx:for="{{detail.timeline}}" wx:key="id" class="timeline"
+        ><text class="row-label">{{item.title}} · {{item.time}}</text
+        ><text>{{item.note}}</text
+        ><image
+          wx:if="{{item.src}}"
+          src="{{item.src}}"
+          mode="widthFix"
+          data-src="{{item.src}}"
+          bindtap="preview" /></view
+      ><view class="toolbar"
+        ><button
+          wx:if="{{!detail.mine && detail.canCancel}}"
+          class="primary"
+          data-form="quote"
+          bindtap="requestForm"
+        >
+          填写报价与方案</button
+        ><button
+          wx:if="{{detail.mine && detail.status === 'quoted'}}"
+          class="primary"
+          data-action="request-confirm"
+          bindtap="requestAction"
+        >
+          确认这版方案与报价</button
+        ><button
+          wx:if="{{!detail.mine && detail.nextStage}}"
+          class="primary"
+          data-form="progress"
+          bindtap="requestForm"
+        >
+          更新为{{stages[detail.nextStage]}}</button
+        ><button
+          wx:if="{{detail.mine && detail.status === 'shipped'}}"
+          class="primary"
+          data-action="request-progress"
+          bindtap="requestAction"
+        >
+          确认收货与完成</button
+        ><button
+          wx:if="{{detail.mine && detail.status === 'completed'}}"
+          class="primary"
+          data-form="review"
+          bindtap="requestForm"
+        >
+          {{detail.review ? '编辑评价' : '评价这次定制'}}</button
+        ><button
+          wx:if="{{detail.mine && detail.canCancel}}"
+          class="secondary"
+          data-action="request-cancel"
+          bindtap="requestAction"
+        >
+          取消需求
+        </button></view
+      ><view wx:if="{{detail.review}}" class="quote"
+        ><text
+          >合身 {{detail.review.fit}} / 做工 {{detail.review.craft}} / 沟通
+          {{detail.review.communication}} / 交付
+          {{detail.review.delivery}}</text
+        ><text>{{detail.review.text}}</text></view
+      ></block
+    >
+    <block wx:if="{{detail.kind === 'event'}}"
+      ><view wx:for="{{detail.entries}}" wx:key="id" class="timeline"
+        ><text class="row-label">{{item.user.display_name}}</text
+        ><text selectable>{{item.text}}</text
+        ><image
+          wx:if="{{item.src}}"
+          src="{{item.src}}"
+          mode="widthFix"
+          data-src="{{item.src}}"
+          bindtap="preview" /></view
+      ><button
+        wx:if="{{!detail.closed}}"
+        class="secondary"
+        bindtap="contribute"
+      >
+        晒作品 / 交流进度</button
+      ><button
+        wx:for="{{detail.choices}}"
+        wx:key="index"
+        class="vote {{detail.choice === item.index ? 'active' : ''}}"
+        data-action="vote"
+        data-choice="{{item.index}}"
+        bindtap="eventAction"
+        disabled="{{detail.closed || busy}}"
+      >
+        {{detail.choice === item.index ? '✓ ' : ''}}{{item.text}} ·
+        {{item.votes}} 票</button
+      ><view class="toolbar"
+        ><button
+          wx:if="{{!detail.closed}}"
+          class="primary"
+          data-action="rsvp"
+          bindtap="eventAction"
+        >
+          {{detail.going ? '取消报名' : '我也参加'}}</button
+        ><button
+          wx:if="{{detail.mine && !detail.closed}}"
+          class="secondary"
+          data-action="event-close"
+          bindtap="eventAction"
+        >
+          结束活动</button
+        ><text wx:if="{{detail.closed}}" class="muted">活动已结束</text></view
+      ></block
+    >
+  </view>
+  <view wx:if="{{error && !editor}}" class="error">{{error}}</view
+  ><view wx:if="{{busy && !editor}}" class="muted loading">正在整理灵感…</view>
+  <view wx:if="{{editor}}" class="modal-mask"
+    ><view class="editor"
+      ><view class="detail-heading"
+        ><text class="detail-title">{{formTitle}}</text
+        ><button class="close" bindtap="closeEditor" disabled="{{busy}}">
+          ×
+        </button></view
+      ><view wx:if="{{error}}" class="error">{{error}}</view
+      ><view class="editor-fields"
+        ><view wx:for="{{pageFields}}" wx:key="key" class="field"
+          ><text class="field-label"
+            >{{item.label}}{{item.required ? ' *' : ''}}</text
+          ><textarea
+            wx:if="{{item.type === 'textarea'}}"
+            value="{{item.value}}"
+            maxlength="{{item.max || 1000}}"
+            placeholder="{{item.placeholder || '选填'}}"
+            data-index="{{item.index}}"
+            bindinput="updateField" /><picker
+            wx:elif="{{item.type === 'select' || item.type === 'rating'}}"
+            range="{{item.optionLabels}}"
+            value="{{item.optionIndex}}"
+            bindchange="updateField"
+            data-index="{{item.index}}"
+            ><view class="picker-value"
+              >{{item.optionLabels[item.optionIndex] || '暂无可选项'}} ⌄</view
+            ></picker
+          ><switch
+            wx:elif="{{item.type === 'switch'}}"
+            checked="{{item.value}}"
+            color="#ac7a8b"
+            bindchange="updateField"
+            data-index="{{item.index}}" /><view
+            wx:elif="{{item.type === 'multi'}}"
+            ><button
+              class="pill"
+              bindtap="chooseWork"
+              data-index="{{item.index}}"
+            >
+              选取作品 · 已选 {{item.value.length}} 条</button
+            ><text wx:if="{{!item.options.length}}" class="muted"
+              >先分享作品，再回来选择。</text
+            ></view
+          ><view
+            wx:elif="{{item.type === 'photo' || item.type === 'photos'}}"
+            class="photo-field"
+            ><view class="previews"
+              ><image
+                wx:for="{{item.previews}}"
+                wx:for-item="src"
+                wx:key="*this"
+                src="{{src}}"
+                mode="aspectFill" /></view
+            ><button
+              class="pill"
+              bindtap="chooseFieldPhoto"
+              data-index="{{item.index}}"
+            >
+              ＋ 选择照片</button
+            ><button
+              wx:if="{{item.previews.length}}"
+              class="pill"
+              bindtap="clearFieldPhoto"
+              data-index="{{item.index}}"
+            >
+              清除所选
+            </button></view
+          ><picker
+            wx:elif="{{item.type === 'date'}}"
+            mode="date"
+            value="{{item.value}}"
+            data-index="{{item.index}}"
+            bindchange="updateField"
+            ><view class="picker-value"
+              >{{item.value || '请选择日期'}} ⌄</view
+            ></picker
+          ><input
+            wx:else
+            value="{{item.value}}"
+            type="{{item.type === 'number' ? 'digit' : 'text'}}"
+            maxlength="{{item.max || 200}}"
+            placeholder="{{item.placeholder || '请输入'}}"
+            data-index="{{item.index}}"
+            bindinput="updateField" /></view></view
+      ><view class="editor-footer"
+        ><button class="pill" wx:if="{{formPage > 0}}" bindtap="previousPage">
+          上一步</button
+        ><text>{{formPage + 1}} / {{formPages}}</text
+        ><button
+          wx:if="{{formPage + 1 < formPages}}"
+          class="primary"
+          bindtap="nextPage"
+        >
+          下一步</button
+        ><button
+          wx:else
+          class="primary"
+          bindtap="submitForm"
+          loading="{{busy}}"
+          disabled="{{busy}}"
+        >
+          保存
+        </button></view
+      ></view
+    ></view
+  >
+</view>

@@ -12,7 +12,7 @@ function loadPage(name, api, wx = {}) {
     groupChatUrl: id => '/pages/chat/index?group=' + id,
   };
   const context = { Page: page => { definition = page; }, wx, console, setTimeout: () => 0, clearTimeout() {},
-    require: module => module.endsWith('/social') ? social : {} };
+    require: module => module.endsWith('/social') ? social : module.endsWith('/studio-ui') ? require('../wechat/services/studio-ui') : {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../wechat/pages', name, 'index.js'), 'utf8'), context);
   const page = { ...definition, data: JSON.parse(JSON.stringify(definition.data)) };
   page.setData = updates => {
@@ -71,4 +71,47 @@ test('creating a group after a network interruption retries the same group reque
   await page.save(); await page.save();
   assert.deepEqual(calls[0], calls[1]);
   assert.equal(routes[0], '/pages/chat/index?group=' + 'c'.repeat(32));
+});
+
+function studioPage(write) {
+  const service = {
+    studioRead: async path => {
+      if (path.startsWith('doll-draft/')) return {name:'草莓',brand:'自制',model:'17cm',profile_id:'p',cover:'/api/social/studio/doll-photo/d/1',visible:true};
+      if (path.startsWith('dolls')) return {dolls:[]};
+      if (path.startsWith('makers')) return {makers:[]};
+      throw Error('Unexpected path '+path);
+    },
+    studioWrite:write,groups:async()=>({groups:[]}),member:async()=>({posts:[]}),
+  };
+  const page=loadPage('discover',service,{showToast(){}});
+  page.account={user:{id:'me'},profiles:[{id:'p',name:'草莓'}]};
+  page.social=service;page.query={};page.local=false;
+  page.openDetail=async()=>{};page.load=async()=>{};
+  return page;
+}
+
+test('native public-card edit keeps the stored cover without sending its URL as an upload',async()=>{
+  const calls=[];
+  const page=studioPage(async(...args)=>{calls.push(args);return {id:'d'};});
+  await page.form('doll',{profile_id:'p'});
+  assert.equal(page.data.fields.find(field=>field.key==='name').value,'草莓');
+  await page.submitForm();
+  assert.equal(page.data.error,'');
+  assert.equal(calls[0][0],'doll-save');
+  assert.ok(!('cover' in calls[0][1]));
+});
+
+test('native activity submission retries the same key and keeps text after an interruption',async()=>{
+  const calls=[];
+  const page=studioPage(async(...args)=>{
+    calls.push(args);if(calls.length===1)throw Error('temporary network error');return {id:'event'};
+  });
+  await page.form('activity',{id:'event'});
+  page.updateField({currentTarget:{dataset:{index:0}},detail:{value:'我的制作进度'}});
+  await page.submitForm();
+  assert.equal(page.data.editor,true);
+  assert.equal(page.data.fields[0].value,'我的制作进度');
+  await page.submitForm();
+  assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);
+  assert.equal(page.data.editor,false);
 });

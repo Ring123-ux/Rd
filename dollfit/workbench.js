@@ -157,6 +157,7 @@ function fillProfileForm(profile){
 function useProfile(profile,{keepDraft=false}={}){
  const changed=current?.id!==profile.id;
  current=profile;
+ if($('#public-doll-link')){$('#public-doll-link').hidden=false;$('#public-doll-link').href='atelier.html?action=doll&profile='+profile.id;}
  profileOwnerId=cloudUser?.id||null;
  localStorage.setItem('dollfit-active-profile',profile.id);
  if(changed){

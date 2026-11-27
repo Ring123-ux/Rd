@@ -31,6 +31,7 @@ Page({
     this.setData({ latestBirthday: todayForPicker() });
   },
 
+  publicDolls() {social.navigate('/pages/discover/index?owner='+this.peer+'&local='+Number(this.local));},
   onShow() { this.refresh(); },
 
   onUnload() { this.photoCache = null; },

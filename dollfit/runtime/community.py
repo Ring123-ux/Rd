@@ -110,6 +110,8 @@ def init():
         """)
         from . import community_groups
         community_groups.init(conn)
+        from . import community_studio
+        community_studio.init(conn)
         message_columns = {row['name'] for row in conn.execute('PRAGMA table_info(community_messages)')}
         if 'photo' not in message_columns:
             conn.execute('ALTER TABLE community_messages ADD COLUMN photo BLOB')
@@ -234,8 +236,13 @@ def post_comments(conn, post_id, poster, viewer, before=LAST_ID):
     }
 
 
-def feed(conn, user, before, author=None):
+def feed(conn, user, before, author=None, filters=None):
+    from . import community_studio as studio
+    filters = filters or {}
     params = {'viewer': user['id'], 'before': before, 'author': author, 'limit': PAGE + 1}
+    params.update({key: filters.get(key, '') for key in ('brand', 'model', 'style', 'source', 'doll')})
+    params['saved'] = filters.get('saved') == '1'
+    params['following'] = filters.get('following') == '1'
     rows = conn.execute(f"""
         WITH hidden(user_id) AS ({HIDDEN_USERS})
         SELECT p.id, p.author_id, p.text, p.created_at, u.name, COALESCE(NULLIF(m.nickname, ''), u.name) AS display_name,
@@ -243,12 +250,22 @@ def feed(conn, user, before, author=None):
             (SELECT COUNT(*) FROM community_likes l WHERE l.post_id=p.id
                 AND l.user_id NOT IN (SELECT user_id FROM hidden)) AS likes,
             EXISTS(SELECT 1 FROM community_likes l WHERE l.post_id=p.id AND l.user_id=:viewer) AS liked,
+            EXISTS(SELECT 1 FROM studio_saves s WHERE s.post_id=p.id AND s.user_id=:viewer) AS saved,
             (SELECT COUNT(*) FROM community_comments c WHERE c.post_id=p.id
                 AND c.author_id NOT IN (SELECT user_id FROM hidden)) AS comment_count
         FROM community_posts p JOIN users u ON u.id=p.author_id
+        LEFT JOIN studio_looks k ON k.post_id=p.id
         LEFT JOIN community_member_profiles m ON m.user_id=u.id
         WHERE p.id < :before AND (:author IS NULL OR p.author_id=:author)
             AND p.author_id NOT IN (SELECT user_id FROM hidden)
+            AND (:brand='' OR instr(lower(COALESCE(json_extract(k.data,'$.brand'),'')),lower(:brand))>0)
+            AND (:model='' OR instr(lower(COALESCE(json_extract(k.data,'$.model'),'')),lower(:model))>0)
+            AND (:style='' OR instr(lower(COALESCE(json_extract(k.data,'$.style'),'')),lower(:style))>0)
+            AND (:source='' OR json_extract(k.data,'$.source')=:source)
+            AND (:doll='' OR k.doll_id=:doll)
+            AND (:saved=0 OR EXISTS(SELECT 1 FROM studio_saves s WHERE s.user_id=:viewer AND s.post_id=p.id))
+            AND (:following=0 OR EXISTS(SELECT 1 FROM studio_follows f WHERE f.user_id=:viewer
+                AND ((f.kind='user' AND f.target_id=p.author_id) OR (f.kind='doll' AND f.target_id=k.doll_id))))
         ORDER BY p.id DESC LIMIT :limit
         """, params).fetchall()
     posts = []
@@ -260,10 +277,10 @@ def feed(conn, user, before, author=None):
         ).fetchall()
         mine = row['author_id'] == user['id']
         posts.append({
-            'id': post_id, 'author': {'id': row['author_id'], 'name': row['name'], 'display_name': row['display_name'],
+            'id': post_id, 'look': studio.look_details(conn, user['id'], post_id), 'author': {'id': row['author_id'], 'name': row['name'], 'display_name': row['display_name'],
                                       'avatar': member_image(row['author_id'], 'avatar', row['avatar_revision'])},
             'text': row['text'], 'created_at': row['created_at'], 'mine': mine,
-            'can_delete': mine or user['admin'], 'liked': bool(row['liked']), 'likes': row['likes'],
+            'saved': bool(row['saved']), 'can_delete': mine or user['admin'], 'liked': bool(row['liked']), 'likes': row['likes'],
             'comment_count': row['comment_count'], **comments,
             'photos': [f"/api/social/photo/{post_id}/{item['position']}" for item in photos],
         })
@@ -275,6 +292,7 @@ def message_data(row, viewer):
         'id': row['id'], 'text': row['text'], 'created_at': row['created_at'],
         'mine': row['sender_id'] == viewer,
         'sender_id': row['sender_id'],
+        'card': {'type': row['card_type'], 'id': row['card_id']} if 'card_type' in row.keys() and row['card_type'] else None,
         'photo': f'/api/social/message-photo/{row["id"]}' if 'has_photo' in row.keys() and row['has_photo'] else '',
     }
 
@@ -318,12 +336,12 @@ def chat_messages(conn, viewer, peer_id, query):
         raise ValueError('消息范围无效。')
     if after:
         rows = conn.execute("""
-            SELECT id, sender_id, text, created_at, photo IS NOT NULL AS has_photo FROM community_messages WHERE first_id=? AND second_id=? AND id>?
+            SELECT id, sender_id, text, created_at, card_type,card_id,photo IS NOT NULL AS has_photo FROM community_messages WHERE first_id=? AND second_id=? AND id>?
             ORDER BY id LIMIT ?
             """, (first, second, number(after), MESSAGES + 1)).fetchall()
     else:
         rows = conn.execute("""
-            SELECT id, sender_id, text, created_at, photo IS NOT NULL AS has_photo FROM community_messages WHERE first_id=? AND second_id=? AND id<?
+            SELECT id, sender_id, text, created_at, card_type,card_id,photo IS NOT NULL AS has_photo FROM community_messages WHERE first_id=? AND second_id=? AND id<?
             ORDER BY id DESC LIMIT ?
             """, (first, second, number(before, default=LAST_ID), MESSAGES + 1)).fetchall()
     messages = rows[:MESSAGES] if after else reversed(rows[:MESSAGES])
@@ -390,8 +408,11 @@ def read(path, user, query):
     from . import community_groups as groups
     with closing(auth.db()) as conn:
         conn.execute('BEGIN')
+        if path.startswith('studio/'):
+            from . import community_studio
+            return community_studio.read(conn, path.removeprefix('studio/'), user, query)
         if path == 'feed':
-            return feed(conn, user, number(query.get('before'), default=LAST_ID))
+            return feed(conn, user, number(query.get('before'), default=LAST_ID), filters=query)
         if path == 'conversations':
             return conversation_list(conn, user)
         if path == 'contacts':
@@ -470,10 +491,12 @@ def request_key(value):
 def publish(user, body, request_id):
     request_key(request_id)
     text = text_value(body, 1000, allow_empty=True)
+    if body.get('look') is not None and not isinstance(body.get('look'), dict):
+        raise ValueError('穿搭信息无效。')
     photos = body.get('photos', [])
     if not isinstance(photos, list) or len(photos) > 3:
         raise ValueError('一条动态最多添加 3 张照片。')
-    if not text and not photos:
+    if not text and not photos and not body.get('job_id'):
         raise ValueError('写点内容或添加照片后再发布。')
     with closing(auth.db()) as conn, conn:
         previous = conn.execute('SELECT id FROM community_posts WHERE author_id=? AND request_id=?',
@@ -481,6 +504,16 @@ def publish(user, body, request_id):
         if previous:
             return {'id': previous['id']}
         photos = [normalize_photo(photo) for photo in photos]
+        if body.get('job_id'):
+            from . import wardrobe_jobs as wardrobe, community_studio as studio
+            job = wardrobe.read_job(studio.record_id(body['job_id']))
+            if job.get('owner_id') != user['id']:
+                raise FileNotFoundError()
+            photos = [(wardrobe.job_path(job['id']) / (view + '_dressed.png')).read_bytes()
+                      for view in ('front', 'left', 'back') if view in job['results']]
+            body = {**body, 'look': {**(body.get('look') or {}), 'source': 'ai'}}
+        if not text and not photos:
+            raise ValueError('试穿图尚未完成，请等待生成后再分享。')
         post_id = conn.execute("""
             INSERT INTO community_posts(author_id, text, created_at, request_id) VALUES(?,?,?,?)
             ON CONFLICT(author_id, request_id) DO NOTHING RETURNING id
@@ -490,6 +523,8 @@ def publish(user, body, request_id):
                                        (user['id'], request_id)).fetchone()['id']}
         conn.executemany('INSERT INTO community_photos VALUES(?,?,?)',
                          [(post_id['id'], position, photo) for position, photo in enumerate(photos)])
+        from . import community_studio
+        community_studio.attach_look(conn, user['id'], post_id['id'], body)
         return {'id': post_id['id']}
 
 
@@ -607,6 +642,9 @@ def write(path, body, user, request_id):
         return save_member(viewer, body)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path.startswith('studio/'):
+            from . import community_studio
+            return community_studio.write(conn, path.removeprefix('studio/'), body, user, request_id)
         if path.startswith('group-'):
             return groups.write(conn, path, body, viewer, request_id)
         if path in ('friend', 'block'):

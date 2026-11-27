@@ -62,6 +62,10 @@ async function main() {
   const a = (await alice.api.authenticate(false, { username: 'previewowner', password: 'DollFit-local-preview-only' })).user;
   const b = (await bob.api.authenticate(false, { username: 'previewfriend', password: 'DollFit-local-preview-only' })).user;
   assert.equal(alice.api.getMeasurementFields().length, 13);
+  if(!(await alice.social.contacts()).friends.some(member=>member.id===b.id)){
+    await alice.social.friend(b.id,'request');
+    await bob.social.friend(a.id,'accept');
+  }
   const group = await alice.social.createGroup('小程序联调群', [b.id], 'mini_group_' + Date.now());
   const sent = await bob.social.sendGroup(group.id, '来自小程序服务层的消息 😊', 'mini_send_' + Date.now(), photo);
   const history = await alice.social.groupMessages(group.id);
@@ -90,11 +94,39 @@ async function main() {
     notes: '定制备注已更新', manual_measurements_cm: { chest: 10.2 }, views: {} });
   const nextExport = await alice.api.downloadTailoring(profile.id);
   assert.ok(fs.readFileSync(nextExport, 'utf8').includes('10.2'), 'A changed tailoring profile is downloaded fresh');
+  const doll = await alice.social.studioWrite('doll-save', {
+    profile_id:profile.id,name:'小草莓',brand:'自制',model:'17cm特体',style:'森系',cover:photo,visible:true
+  });
+  assert.ok(fs.statSync(await bob.social.photo(doll.cover)).size > 0);
+  const look = await alice.social.publishLook({text:'小程序穿搭卡',photos:[photo],look:{
+    doll_id:doll.id,source:'real',style:'森系',fit:'袖口合适',allow_reference:true
+  }},'mini_look_'+Date.now());
+  await bob.social.studioWrite('save-look',{post_id:look.id,saved:true});
+  assert.ok((await bob.social.filteredFeed('saved=1&source=real')).posts.some(row=>row.id===look.id&&row.saved));
+  assert.equal((await bob.social.studioRead('look/'+look.id)).look.fit,'袖口合适');
+  assert.equal((await bob.social.studioRead('reference/'+look.id)).references.length,1);
+  await bob.social.studioWrite('maker-save',{style:'森系',availability:'open',works:[]});
+  let request=await alice.social.studioWrite('request-create',{maker_id:b.id,profile_id:profile.id,title:'小裙子',photos:[photo],
+    extra_sizes:{head:12},dressing:'背部开口'},'mini_brief_'+Date.now());
+  assert.ok(fs.statSync(await bob.social.photo(request.photos[0])).size>0);
+  assert.equal(request.snapshot.measurements_cm.chest,10.2);
+  assert.ok((await bob.social.messages(a.id)).messages.some(message=>message.card?.id===request.id));
+  request=await bob.social.studioWrite('request-quote',{id:request.id,revision:request.revision,
+    price:'150元',material:'棉布',schedule:'两周',confirmed_sizes:'胸围10.2cm + 松量',terms:'一套裙子'});
+  request=await alice.social.studioWrite('request-confirm',{id:request.id,revision:request.revision});
+  assert.equal(request.status,'accepted');
+  const event=await alice.social.studioWrite('event-create',{title:'配色投票',kind:'poll',group_id:group.id,
+    deadline:'2035-01-01',options:['粉白','奶油绿']},'mini_event_'+Date.now());
+  const voted=await bob.social.studioWrite('vote',{id:event.id,choice:1});
+  assert.equal(voted.choices[1].votes,1);
+  const submission=await bob.social.studioWrite('event-submit',{id:event.id,text:'我的小裙子进度',photo},'mini_entry_'+Date.now());
+  assert.ok(fs.statSync(await alice.social.photo(submission.entries[0].photo)).size>0);
+  assert.equal((await bob.social.studioWrite('rsvp',{id:event.id,going:true})).participants,1);
   await alice.social.leaveGroup(group.id);
   await assert.rejects(() => alice.social.groupMessages(group.id));
   await alice.api.logout();
   await assert.rejects(() => alice.social.photo(member.user.avatar));
-  console.log('Mini-program services passed real HTTP account, group, avatar, image cache and tailoring export checks.');
+  console.log('Mini-program services passed real HTTP account, group, avatar, image cache, public dolls, looks, reference permission, custom quotations, activity and tailoring export checks.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -25,6 +25,7 @@ Page({
     this.setData({ devtools, local: devtools });
   },
 
+  openDiscover(event) {social.navigate('/pages/discover/index?local='+Number(this.data.local)+(event?.currentTarget?.dataset?.id?'&section=looks&id='+event.currentTarget.dataset.id:''));},
   openGroups() {
     social.navigate('/pages/groups/index?local=' + Number(this.data.local));
   },

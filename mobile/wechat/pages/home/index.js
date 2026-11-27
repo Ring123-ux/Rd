@@ -3,6 +3,7 @@ Page({
     wx.navigateTo({ url: '/pages/profiles/index' });
   },
 
+  openDiscover() {wx.navigateTo({url:'/pages/discover/index'});},
   openCommunity() {
     wx.navigateTo({ url: '/pages/community/index' });
   },

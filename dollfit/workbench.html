@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>娃衣小筑 · 设计工作台</title><link rel="stylesheet" href="style.css?v=12"><link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="cloud.css?v=20261118-landing"><link rel="stylesheet" href="wardrobe.css?v=20261119-tailoring"><script type="module" src="assets/3d/load-model-viewer.js?v=20261118"></script><script defer src="workbench.js?v=20261119-tailoring"></script><script defer src="wardrobe.js?v=20261119-tailoring"></script><script defer src="auth.js?v=20261118-landing"></script></head>
-<body class="fit"><header><a class="brand" href="index.html"><img class="dragon" src="assets/companion.svg" alt="布偶店长">娃衣小筑</a><nav><a href="index.html">回到小屋</a><a href="community.html">娃友社区</a><a href="#" id="settings-link">接口设置</a></nav><div class="account-actions"><a href="#" id="account-link">登录 / 注册</a><button type="button" id="logout-button" class="text-button" hidden>退出</button></div></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>娃衣小筑 · 设计工作台</title><link rel="stylesheet" href="style.css?v=12"><link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="cloud.css?v=20261118-landing"><link rel="stylesheet" href="wardrobe.css?v=20261127-studio"><script type="module" src="assets/3d/load-model-viewer.js?v=20261118"></script><script defer src="workbench.js?v=20261127-studio"></script><script defer src="wardrobe.js?v=20261127-studio"></script><script defer src="auth.js?v=20261118-landing"></script></head>
+<body class="fit"><header><a class="brand" href="index.html"><img class="dragon" src="assets/companion.svg" alt="布偶店长">娃衣小筑</a><nav><a href="index.html">回到小屋</a><a href="community.html">娃友社区</a><a href="atelier.html">灵感与定制</a><a href="#" id="settings-link">接口设置</a></nav><div class="account-actions"><a href="#" id="account-link">登录 / 注册</a><button type="button" id="logout-button" class="text-button" hidden>退出</button></div></header>
 <main class="fit-main">
   <section class="design-card wardrobe-card" id="design" aria-labelledby="wardrobe-title">
     <div class="wardrobe-banner">
@@ -42,7 +42,7 @@
       <div class="profile-actions">
         <button type="button" id="manual-open" class="secondary" aria-haspopup="dialog">＋ 添加实测尺寸</button>
         <button type="button" id="estimate-open" class="secondary" aria-haspopup="dialog">AI 估测</button>
-        <a id="tailoring-download" download hidden>下载给商家的档案</a>
+        <a id="public-doll-link" href="atelier.html?action=doll" hidden>制作公开名片</a><a id="tailoring-download" download hidden>下载给商家的档案</a>
       </div>
     </div>
     <div id="profile-photos" hidden>
@@ -100,7 +100,7 @@
   </form>
 </dialog>
 <dialog id="outfit-dialog" class="atelier-dialog" aria-labelledby="outfit-title">
-  <div class="dialog-heading"><div><p class="eyebrow" id="outfit-doll"></p><h2 id="outfit-title">试穿详情</h2></div><button type="button" id="outfit-close" class="wardrobe-close" aria-label="关闭试穿详情">×</button></div>
+  <div class="dialog-heading"><div><p class="eyebrow" id="outfit-doll"></p><h2 id="outfit-title">试穿详情</h2><div class="outfit-social-links"><a id="share-outfit-link">分享穿搭</a><a id="custom-outfit-link">找作者做这套衣服</a></div></div><button type="button" id="outfit-close" class="wardrobe-close" aria-label="关闭试穿详情">×</button></div>
   <p data-notice role="status" hidden></p>
   <div class="dialog-tabs outfit-tabs" role="group" aria-label="试穿详情页面">
     <button type="button" data-outfit-page="preview" aria-pressed="true">试穿预览</button>

@@ -1,0 +1,5 @@
+.screen{background:linear-gradient(145deg,#fff9f3,#f6e5e4 50%,#edf0e0);padding-top:80rpx;padding-bottom:80rpx}
+.title{color:#805d6c;font-weight:500;font-size:64rpx}
+.description{color:#9a7f7d;font-size:29rpx;max-width:550rpx}
+.action{box-shadow:0 12rpx 0 #ebd9d8}
+.secondary{border:1rpx solid #e6d4cc;margin-top:22rpx;background:#fffaf3;box-shadow:0 6rpx 0 #e8dcd2}

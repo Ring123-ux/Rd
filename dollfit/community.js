@@ -118,6 +118,8 @@ function renderPosts(container, posts, append = false) {
     if (post.can_delete) actions.append(button('删除', async () => {
       if (confirm('删除这条动态及其评论和图片？')) { await write('delete', { post_id: post.id }); await loadTab(); }
     }));
+    const lookLink=element('a','穿搭详情与收藏');lookLink.href='atelier.html?section=looks&id='+post.id;actions.append(lookLink);
+    if(post.look)card.append(element('p',(post.look.source==='ai'?'AI 设计稿':'实物穿搭')+' · '+[post.look.model,post.look.style,post.look.clothing_author].filter(Boolean).join(' · '),'muted'));
     card.append(actions);
     const comments = element('div');
     function showComments(items, before = false) {
@@ -209,6 +211,7 @@ function renderMessages() {
     const line = element('div', undefined, 'chat-line' + (message.mine ? ' mine' : ''));
     line.append(element('span', message.sender?.display_name || (message.mine ? '我' : thread.title), 'muted'));
     if (message.text) line.append(element('div', message.text, 'bubble'));
+    if(message.card?.type==='tailoring'){const link=element('a','打开定制需求与进度','bubble');link.href='atelier.html?section=requests&id='+message.card.id;line.append(link);}
     if (message.photo) line.append(image(message.photo, '聊天图片', 'chat-image'));
     box.append(line);
   }
@@ -242,6 +245,7 @@ async function openGroup(id = '') {
   $('#group-name').disabled = Boolean(group && group.owner_id !== state.user.id);
   $('#rename-group').hidden = !group || group.owner_id !== state.user.id;
   $('#leave-group').hidden = !group; $('#save-group').textContent = group ? '邀请选中好友' : '创建小群';
+  $('#group-activities').hidden=!group;if(group)$('#group-activities').href='atelier.html?section=events&group_id='+group.id;
   $('#group-members').textContent = group ? '群成员　' + group.members.map(member => member.display_name).join('、') : '';
   const existing = new Set(group?.members.map(member => member.id) || []);
   $('#invite-friends').replaceChildren();

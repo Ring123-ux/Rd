@@ -22,6 +22,7 @@ Page({
     } catch (error) { this.setData({ error: error.message }); }
     finally { this.setData({ busy: false }); }
   },
+  activities() {social.navigate('/pages/discover/index?section=events&group_id='+this.id+'&local='+Number(this.local));},
   input(event) { this.setData({ title: event.detail.value }); },
   select(event) { this.setData({ selected: event.detail.value }); },
   async save() {

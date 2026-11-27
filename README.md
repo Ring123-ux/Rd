@@ -11,3 +11,5 @@ The full Chinese deployment instructions are in [dollfit/README.md](dollfit/READ
 - Measurement model binary parts are all at most 20,000,000 bytes, below GitHub's web upload per-file limit. Upload `dollfit/bundled/` in batches if the browser cannot handle a whole folder at once.
 - The exported model uses the same floating-point trained weights, height + gender, no weight input. BJD accuracy remains unvalidated.
 - Seller-service tasks offer 500,000, 1,000,000, or 1,500,000 faces, defaulting to 1,500,000. The clothing editor independently allows low, medium, or high quality at `1024x1536`.
+
+- New creative community: atelier.html plus native mobile/wechat/pages/discover; public doll cards, look bookmarks/references, maker portfolios, versioned custom briefs/quotes, production stages/reviews, and scoped group activities. See dollfit/README.md for storage and deployment details.

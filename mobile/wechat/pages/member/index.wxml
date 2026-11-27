@@ -1,5 +1,6 @@
 <import src="../community/comments.wxml"/>
 <view class="content">
+  <button class="secondary" bindtap="publicDolls">看看 TA 的公开娃娃</button>
   <view wx:if="{{error}}" class="error">{{error}}</view>
   <view wx:if="{{busy && !member}}" class="card muted">正在加载主页…</view>
   <block wx:if="{{member}}">

@@ -9,6 +9,7 @@
       <view class="detail-line">已上传 {{views}}</view>
       <view wx:if="{{profile.notes}}" class="detail-line">{{profile.notes}}</view>
       <button class="secondary" disabled="{{measuring}}" bindtap="edit">编辑档案</button>
+      <button class="secondary" bindtap="publicCard">为它制作公开娃娃名片</button>
       <button class="secondary" disabled="{{exporting}}" loading="{{exporting}}" bindtap="exportTailoring">把实测尺寸和备注发给商家</button>
     </view>
 

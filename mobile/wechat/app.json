@@ -17,7 +17,8 @@
     "pages/model/index",
     "pages/groups/index",
     "pages/group/index",
-    "pages/import/index"
+    "pages/import/index",
+    "pages/discover/index"
   ],
   "lazyCodeLoading": "requiredComponents",
   "window": {
