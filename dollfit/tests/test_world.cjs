@@ -1,0 +1,333 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+const map = require("../world-map");
+const root = path.join(__dirname, "..");
+const owner = "a".repeat(32);
+
+async function page(signed = false) {
+  const dom = new JSDOM(
+    fs.readFileSync(path.join(root, "world.html"), "utf8"),
+    {
+      url: "https://local.invalid/world.html",
+      runScripts: "outside-only",
+      pretendToBeVisual: true,
+    },
+  );
+  const w = dom.window,
+    calls = [],
+    timers = [];
+  let logged = signed,
+    expiry = false,
+    joined = false;
+  const home = {
+    owner: { id: owner, display_name: "本机测试" },
+    mine: true,
+    title: "测试小家",
+    access: "friends",
+    show_wardrobe: false,
+    palette: "rose",
+    outfit: "sage",
+    hair: "brown",
+    skin: "peach",
+    lot: 0,
+    neighborhood: 0,
+    welcome: "",
+  };
+  let state = {
+    room: "home:" + owner,
+    x: 11,
+    y: 14,
+    home,
+    visiting: home,
+    houses: [home],
+    neighborhood: 0,
+    neighborhoods: 1,
+    players: [
+      {
+        user: home.owner,
+        x: 11,
+        y: 14,
+        outfit: "sage",
+        hair: "brown",
+        skin: "peach",
+      },
+    ],
+  };
+  w.HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  w.HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+    this.dispatchEvent(new w.Event("close"));
+  };
+  w.HTMLCanvasElement.prototype.getContext = () => ({ setTransform() {} });
+  w.HTMLElement.prototype.setPointerCapture = function () {};
+  w.requestAnimationFrame = () => 1;
+  w.cancelAnimationFrame = () => {};
+  w.setInterval = (callback, ms) => {
+    timers.push({ callback, ms });
+    return timers.length;
+  };
+  w.clearInterval = () => {};
+  w.matchMedia = () => ({ matches: true });
+  w.fetch = async (url, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : undefined;
+    calls.push({ url, body });
+    let result = {},
+      status = 200;
+    if (url === "/api/bootstrap")
+      result = {
+        user: logged ? { id: owner, name: "local_owner", admin: false } : null,
+        token: "test-token",
+        profiles: [],
+        ephemeral_storage: true,
+        features: { pixel_world: true },
+      };
+    else if (url === "/api/auth/login") logged = true;
+    else if (url === "/api/social/world/bootstrap")
+      result = { enrolled: joined };
+    else if (url === "/api/social/world/join") {
+      joined = true;
+      result = state;
+    } else if (url === "/api/social/world/move") {
+      if (expiry) {
+        status = 401;
+        result = { error: "请先登录。" };
+      } else {
+        [state.x, state.y] = body.steps.at(-1);
+        state.players[0] = { ...state.players[0], x: state.x, y: state.y };
+        result = state;
+      }
+    } else if (url === "/api/social/world/heartbeat") result = state;
+    else if (url === "/api/social/world/enter") {
+      state = {
+        ...state,
+        room: body.room,
+        x: body.room === "city" ? 21 : 11,
+        y: body.room === "city" ? 32 : 14,
+      };
+      state.players[0] = { ...state.players[0], x: state.x, y: state.y };
+      result = state;
+    } else if (url === "/api/social/world/settings") {
+      Object.assign(home, body);
+      result = home;
+    } else if (url === "/api/social/conversations")
+      result = { conversations: [] };
+    else throw Error("Unexpected request " + url);
+    return {
+      ok: status === 200,
+      status,
+      json: async () => JSON.parse(JSON.stringify(result)),
+    };
+  };
+  w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world.js"), "utf8"));
+  const settle = async () => {
+    for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
+  };
+  await settle();
+  const click = (id) => w.document.querySelector(id).click();
+  return {
+    w,
+    calls,
+    timers,
+    click,
+    settle,
+    expire() {
+      expiry = true;
+      logged = false;
+    },
+    close() {
+      dom.window.close();
+    },
+  };
+}
+
+test("pathfinder routes around houses, furniture and fountain without diagonal teleporting", () => {
+  for (const [room, start, end] of [
+    ["city", [21, 32], [6, 7]],
+    ["home:x", [11, 14], [18, 5]],
+  ]) {
+    const result = map.path(room, start, end);
+    assert.ok(result.length);
+    let previous = start;
+    for (const point of result) {
+      assert.ok(map.walkable(room, ...point));
+      assert.equal(
+        Math.abs(point[0] - previous[0]) + Math.abs(point[1] - previous[1]),
+        1,
+      );
+      previous = point;
+    }
+    assert.deepEqual(previous, end);
+  }
+  assert.deepEqual(map.path("home:x", [11, 14], [18, 3]), []);
+  assert.equal(map.walkable("city", 21, 27), false);
+});
+
+test("web and native town share the exact map and pixel renderer", () => {
+  assert.equal(
+    fs.readFileSync(path.join(root, "world-map.js"), "utf8"),
+    fs.readFileSync(
+      path.join(root, "../mobile/wechat/services/world-map.js"),
+      "utf8",
+    ),
+  );
+});
+
+test("guest preview never enrolls users or claims fabricated online players", async () => {
+  const p = await page();
+  try {
+    assert.equal(p.w.document.querySelector("#intro").hidden, false);
+    p.click("#preview");
+    p.click("#go-home");
+    await p.settle();
+    assert.equal(
+      p.w.document.querySelector("#scene-name").textContent,
+      "示意小家",
+    );
+    assert.match(
+      p.w.document.querySelector("#presence").textContent,
+      /示意.*未联网/,
+    );
+    assert.equal(p.w.document.querySelector("#storage-warning").hidden, true);
+    assert.ok(!p.calls.some((c) => c.url.includes("/world/join")));
+  } finally {
+    p.close();
+  }
+});
+
+test("logging in from wardrobe resumes the same-origin embedded workbench", async () => {
+  const p = await page();
+  try {
+    p.click("#my-wardrobe");
+    assert.equal(p.w.document.querySelector("#world-auth").open, true);
+    p.w.document.querySelector("#auth-name").value = "local_owner";
+    p.w.document.querySelector("#auth-password").value = "local-password-long";
+    p.w.document
+      .querySelector("#auth-form")
+      .dispatchEvent(
+        new p.w.Event("submit", { bubbles: true, cancelable: true }),
+      );
+    await p.settle();
+    assert.equal(p.w.document.querySelector("#world-tools").open, true);
+    assert.equal(
+      p.w.document.querySelector("#tools-frame").getAttribute("src"),
+      "workbench.html?entry=studio",
+    );
+    assert.equal(
+      p.calls.filter((c) => c.url === "/api/social/world/join").length,
+      1,
+    );
+    assert.equal(p.w.document.querySelector("#auth-password").value, "");
+  } finally {
+    p.close();
+  }
+});
+
+test("a quick pointer tap moves immediately and does not get lost between polling ticks", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    const b = p.w.document.querySelector('[data-move="up"]');
+    b.dispatchEvent(
+      new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
+    await p.settle();
+    const calls = p.calls.filter((c) => c.url === "/api/social/world/move");
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].body.steps, [[11, 13]]);
+  } finally {
+    p.close();
+  }
+});
+
+test("settings persist actual privacy flags and palette rather than only changing local graphics", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    p.click("#settings");
+    await p.settle();
+    p.w.document.querySelector('[name="title"]').value = "新的测试小家";
+    p.w.document.querySelector('[name="access"]').value = "private";
+    p.w.document.querySelector('[name="show_wardrobe"]').checked = false;
+    p.w.document
+      .querySelector(".settings-form")
+      .dispatchEvent(new p.w.Event("submit", { cancelable: true }));
+    await p.settle();
+    const request = p.calls.find((c) => c.url === "/api/social/world/settings");
+    assert.equal(request.body.title, "新的测试小家");
+    assert.equal(request.body.access, "private");
+    assert.equal(request.body.show_wardrobe, false);
+  } finally {
+    p.close();
+  }
+});
+
+test("expired sessions clear private frames and presence before asking for sign-in", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    p.click("#my-wardrobe");
+    await p.settle();
+    p.w.document.querySelector("#world-tools").close();
+    p.expire();
+    const b = p.w.document.querySelector('[data-move="up"]');
+    b.dispatchEvent(
+      new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
+    await p.settle();
+    assert.equal(
+      p.w.document.querySelector("#tools-frame").getAttribute("src"),
+      null,
+    );
+    assert.equal(p.w.document.querySelector("#world-auth").open, true);
+    assert.match(p.w.document.querySelector("#presence").textContent, /示意/);
+  } finally {
+    p.close();
+  }
+});
+
+test("closing workbench after its logout clears the previous owners town state", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    p.click("#my-wardrobe");
+    await p.settle();
+    p.expire();
+    p.w.document.querySelector("#world-tools").close();
+    await p.settle();
+    assert.equal(
+      p.w.document.querySelector("#tools-frame").getAttribute("src"),
+      null,
+    );
+    assert.equal(p.w.document.querySelector("#intro").hidden, false);
+    assert.match(p.w.document.querySelector("#presence").textContent, /示意/);
+  } finally {
+    p.close();
+  }
+});
+
+test("restoring the page from browser cache resumes the town sync loop", async () => {
+  const p = await page(true);
+  try {
+    p.w.dispatchEvent(new p.w.Event("pagehide"));
+    const count = p.timers.length;
+    const show = new p.w.Event("pageshow");
+    Object.defineProperty(show, "persisted", { value: true });
+    p.w.dispatchEvent(show);
+    assert.equal(p.timers.length, count + 1);
+    assert.equal(p.timers.at(-1).ms, 420);
+  } finally {
+    p.close();
+  }
+});

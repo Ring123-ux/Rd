@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from PIL import Image, ImageOps
 
-from . import auth, community, tripo_api as tripo, wardrobe_jobs as wardrobe
+from . import auth, community, community_world, tripo_api as tripo, wardrobe_jobs as wardrobe
 from . import tripo_inputs
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.11.27-creative-community'
+VERSION = '2026.11.28-pixel-world'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -277,6 +277,7 @@ def run_design(jid):
 def startup():
     auth.init()
     community.init()
+    community_world.init()
     for path in wardrobe.JOBS.glob('*/job.json'):
         job = wardrobe.read_json(path)
         if job.get('status') in ('queued', 'running'):
@@ -366,7 +367,7 @@ def bootstrap(request: Request):
         'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'cloud': True, 'version': VERSION,
         'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
-                     'social_groups': True, 'social_image_messages': True, 'social_studio': True}})
+                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
     return response
@@ -378,7 +379,8 @@ def get_social(path: str, request: Request):
     if not user:
         return fail('请先登录。', 401)
     try:
-        result = community.read(path, user, request.query_params)
+        result = (community_world.read(path.removeprefix('world/'), user, request.query_params)
+                  if path.startswith('world/') else community.read(path, user, request.query_params))
     except FileNotFoundError:
         return fail('记录或账号不存在。', 404)
     except PermissionError as error:
@@ -690,6 +692,8 @@ async def api_post(path: str, request: Request):
             return response
         request_id = request.headers.get('Idempotency-Key', '')
         if path.startswith('social/'):
+            if path.startswith('social/world/'):
+                return await run_in_threadpool(community_world.write, path.removeprefix('social/world/'), body, user, request_id)
             return await run_in_threadpool(community.write, path.removeprefix('social/'), body, user, request_id)
         if path in ('design', 'tripo', 'retry-design') and not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', request_id):
             raise ValueError('请求编号缺失，请刷新后重试。')

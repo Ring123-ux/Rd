@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#fffdf9" />
+    <meta name="dollfit-frontend-version" content="2026.11.28-pixel-world" />
+    <title>小衣镇 · 娃衣小筑</title>
+    <link rel="stylesheet" href="world.css?v=20261128-world" />
+    <script defer src="world-map.js?v=20261128-world"></script>
+    <script defer src="world.js?v=20261128-world"></script>
+  </head>
+  <body>
+    <header class="world-header">
+      <a class="brand" href="index.html"
+        ><span class="brand-mark" aria-hidden="true">✿</span
+        ><span>娃衣小筑<small>小衣镇 · LITTLE THREAD TOWN</small></span></a
+      >
+      <nav aria-label="小世界导航">
+        <button id="neighbors">街坊</button
+        ><button id="open-mail">信箱<span id="mail-count"></span></button
+        ><button id="help" aria-label="操作说明与安全设置">指南</button
+        ><button id="account">登录 / 注册</button>
+      </nav>
+    </header>
+    <main id="game" aria-label="像素小世界">
+      <canvas
+        id="town"
+        tabindex="0"
+        aria-label="小衣镇地图。点击地面行走，方向键或 WASD 移动，E 互动。也可用下方快捷按钮和街坊列表完成操作。"
+      ></canvas>
+      <div class="scene-badge">
+        <span class="scene-flower" aria-hidden="true">✦</span
+        ><span
+          ><strong id="scene-name">欢迎来到小衣镇</strong
+          ><small id="scene-detail">先来逛逛，把喜欢装进生活里。</small></span
+        >
+      </div>
+      <div class="presence-pill" id="presence" role="status">地图预览</div>
+      <div id="intro" class="welcome-card">
+        <p class="eyebrow">一座因为喜欢而相遇的小镇</p>
+        <h1>把小衣裳，<br />收进自己的小世界。</h1>
+        <p>
+          推开家门遇见娃友，回到家里设计新衣。<br />一间小家，一柜喜欢，一点慢生活。
+        </p>
+        <div class="welcome-actions">
+          <button class="primary" id="join">登录并领取小家</button
+          ><button id="preview">先逛示意小镇</button>
+        </div>
+        <small
+          >领取后显示昵称门牌；默认仅好友可进家，衣柜默认关闭。<br />预览没有真实在线玩家，不会创建账号或公开资料。</small
+        >
+      </div>
+      <div id="connection" class="connection" role="status" hidden>
+        <span id="connection-text"></span
+        ><button id="reconnect">重新连接</button>
+      </div>
+      <div id="storage-warning" class="storage-warning" hidden>
+        <span
+          >当前为临时存储，小家设置、聊天与作品可能随服务重启丢失。请先备份重要资料。</span
+        ><button id="storage-dismiss" type="button">知道了</button>
+      </div>
+      <div class="move-pad" aria-label="移动方向">
+        <button data-move="up" aria-label="向上走">▲</button
+        ><button data-move="left" aria-label="向左走">◀</button
+        ><button data-move="down" aria-label="向下走">▼</button
+        ><button data-move="right" aria-label="向右走">▶</button>
+      </div>
+      <button class="interact" id="interact" hidden>
+        <kbd>E</kbd><span>互动</span>
+      </button>
+      <div class="map-caption" id="map-caption">
+        原创像素小镇 · 点击地面行走
+      </div>
+    </main>
+    <footer class="world-dock" aria-label="小世界快捷操作">
+      <button id="go-home"><span aria-hidden="true">⌂</span>回小家</button
+      ><button id="go-city"><span aria-hidden="true">♧</span>逛小镇</button
+      ><button id="my-wardrobe">
+        <span aria-hidden="true">▥</span>我的衣柜</button
+      ><button id="my-design"><span aria-hidden="true">✎</span>设计新衣</button
+      ><button id="settings"><span aria-hidden="true">✿</span>小家装扮</button>
+    </footer>
+    <dialog id="world-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow" id="dialog-subtitle">小衣镇</p>
+          <h2 id="dialog-title"></h2>
+        </div>
+        <button data-close="world-dialog" class="close" aria-label="关闭窗口">
+          ×
+        </button>
+      </div>
+      <p class="dialog-error" role="alert" hidden></p>
+      <div id="dialog-body"></div>
+    </dialog>
+    <dialog id="world-auth" aria-labelledby="auth-title">
+      <div class="dialog-head">
+        <h2 id="auth-title">登录小衣镇</h2>
+        <button data-close="world-auth" class="close" aria-label="关闭登录">
+          ×
+        </button>
+      </div>
+      <p id="auth-context">登录后回到小镇，继续刚才的操作。</p>
+      <div class="auth-tabs">
+        <button data-auth="login" aria-pressed="true">登录</button
+        ><button data-auth="register" aria-pressed="false">注册</button>
+      </div>
+      <form id="auth-form">
+        <label
+          >用户名<input
+            id="auth-name"
+            required
+            pattern="[A-Za-z0-9_-]{3,32}"
+            maxlength="32"
+            autocomplete="username"
+            placeholder="3–32 位英文、数字或下划线" /></label
+        ><label
+          >密码<input
+            id="auth-password"
+            required
+            type="password"
+            maxlength="128"
+            autocomplete="current-password" /></label
+        ><label id="invite-label" hidden
+          >邀请码<input id="auth-invite" maxlength="128"
+        /></label>
+        <p id="invite-help" hidden>
+          邀请码请向邀请你的站长或网站管理员索取，没有邀请码也可先逛示意小镇。
+        </p>
+        <p id="auth-error" class="dialog-error" role="alert" hidden></p>
+        <button class="primary" id="auth-submit">登录并返回小镇</button>
+      </form>
+    </dialog>
+    <dialog id="world-tools" class="tools-dialog" aria-labelledby="tools-title">
+      <div class="dialog-head">
+        <h2 id="tools-title">我的娃娃衣柜</h2>
+        <button data-close="world-tools" class="close" aria-label="回到小世界">
+          ×
+        </button>
+      </div>
+      <iframe id="tools-frame" title="娃娃档案、服装设计与衣柜"></iframe>
+    </dialog>
+    <dialog id="world-chat" aria-labelledby="chat-title">
+      <div class="dialog-head">
+        <h2 id="chat-title">聊天</h2>
+        <button data-close="world-chat" class="close" aria-label="关闭聊天">
+          ×
+        </button>
+      </div>
+      <p class="dialog-error" role="alert" hidden></p>
+      <button id="earlier" hidden>更早的消息</button>
+      <div
+        id="chat-messages"
+        aria-live="polite"
+        aria-relevant="additions"
+      ></div>
+      <form id="chat-form">
+        <label class="sr-only" for="chat-text">聊天消息</label
+        ><input
+          id="chat-text"
+          maxlength="1000"
+          required
+          placeholder="打个招呼吧…"
+          autocomplete="off"
+        /><button class="primary">发送</button>
+      </form>
+    </dialog>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <noscript
+      >小世界需要 JavaScript。你也可以打开<a href="community.html">社区</a>或<a
+        href="workbench.html"
+        >衣柜工作台</a
+      >。</noscript
+    >
+  </body>
+</html>

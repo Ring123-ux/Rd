@@ -40,6 +40,11 @@
     "sha256": "2d94c456a3b63e05fb9fe48d59d1148d44df1b70049aae34c50436eaa8e16a28"
   },
   {
+    "path": "dollfit/PIXEL_WORLD_README.md",
+    "bytes": 5898,
+    "sha256": "9a44e38c9ebfa1dc0ec4ed9dad807f86c1e6b0d18ca96187bd16abcc2a814e66"
+  },
+  {
     "path": "dollfit/README.md",
     "bytes": 16967,
     "sha256": "92ccccf1e15d198ce990f9f05dd086c50076968e2dbb31196f816aadd2f1c671"
@@ -211,8 +216,8 @@
   },
   {
     "path": "dollfit/atelier.html",
-    "bytes": 15601,
-    "sha256": "70b2d5f5e751f14b6f7b19aa42be1e3c5c1700ae2186e8d2fa23bf84077159b7"
+    "bytes": 15657,
+    "sha256": "d333974cdbc34fdae81c3ed8fba6be95b0775f3083032b2f98929f013749d8a8"
   },
   {
     "path": "dollfit/atelier.js",
@@ -296,8 +301,8 @@
   },
   {
     "path": "dollfit/community.html",
-    "bytes": 4884,
-    "sha256": "7bd588377ff577ee9392a5ea598b04a3620a4fab5ec5b10e14243cbb31751235"
+    "bytes": 4918,
+    "sha256": "a78ea4c2945af5926c0afa064c07889020a1757cfbeb572710083110a7ea4f19"
   },
   {
     "path": "dollfit/community.js",
@@ -341,8 +346,8 @@
   },
   {
     "path": "dollfit/index.html",
-    "bytes": 2320,
-    "sha256": "50d338a0eebc99137e49932ee44f4ed3196e13024ef95a2b571d00940400d9cc"
+    "bytes": 2397,
+    "sha256": "f1c81bb7d6e2724b085e2cb24e632e224c043cc024080f6c66f81fafa8fff953"
   },
   {
     "path": "dollfit/landing.css",
@@ -406,8 +411,8 @@
   },
   {
     "path": "dollfit/runtime/cloud_app.py",
-    "bytes": 40717,
-    "sha256": "aa97e58de0ef30f61032cbb6d9d4315ab2a7727bf2496d51dad9c8055bd05d07"
+    "bytes": 41086,
+    "sha256": "91e2a775bc34175da48d54dd472fb05f8ecf230332f11b126052d3678d318190"
   },
   {
     "path": "dollfit/runtime/cloud_measure.py",
@@ -433,6 +438,11 @@
     "path": "dollfit/runtime/community_studio.py",
     "bytes": 18529,
     "sha256": "3c926fe98b15be952d8e63e94d30929b062a62d8ae4d51624607070992cec0fb"
+  },
+  {
+    "path": "dollfit/runtime/community_world.py",
+    "bytes": 14141,
+    "sha256": "69165b502f8f31f9d2002293ef012ad3ef5e6e05a27aa7bbab2a02548efabb09"
   },
   {
     "path": "dollfit/runtime/scale_policy.py",
@@ -486,8 +496,8 @@
   },
   {
     "path": "dollfit/tests/package.json",
-    "bytes": 271,
-    "sha256": "8140aeb9ef57da5a92e35f36a62e1b260ce1f63d583daa0397abf3bf460b8d8f"
+    "bytes": 286,
+    "sha256": "528c73568a71365fbbb12281a00cf61e39236f0d2a8e60823566a2b65b35ae61"
   },
   {
     "path": "dollfit/tests/test_atelier_ux.cjs",
@@ -518,6 +528,16 @@
     "path": "dollfit/tests/test_workbench.cjs",
     "bytes": 24348,
     "sha256": "1275690f413b04436eb28bda3baa011b815b1e8e1dca1337a385ca13746c61dd"
+  },
+  {
+    "path": "dollfit/tests/test_world.cjs",
+    "bytes": 10270,
+    "sha256": "2382ff9a338bc46861996d6659e735ab031dae2cc3f3d867d924610c6ca0e1a8"
+  },
+  {
+    "path": "dollfit/tests/test_world.py",
+    "bytes": 9300,
+    "sha256": "80ba07fd0b18b87340af56e00b8af5dac98500a660da6bde94f4c00484c4ec9f"
   },
   {
     "path": "dollfit/tools/build_atelier_font.py",
@@ -560,6 +580,26 @@
     "sha256": "bb577c514bfc3ce4d27ed72dd89fbdab268e2062f95838de630a9d95e1895ddb"
   },
   {
+    "path": "dollfit/world-map.js",
+    "bytes": 13648,
+    "sha256": "896a773a75cb62d17a8d24624936d71fe643e70c0058c9ba83b04e70e37eccc3"
+  },
+  {
+    "path": "dollfit/world.css",
+    "bytes": 16958,
+    "sha256": "8038f1627fe1e8343311c89a555d3218307abf848a15b05734e86599f3a5d54c"
+  },
+  {
+    "path": "dollfit/world.html",
+    "bytes": 7474,
+    "sha256": "29aa146f0fd7d2c44a70c5a0b84f8792cced1ba063048f9e988a937200a08a5f"
+  },
+  {
+    "path": "dollfit/world.js",
+    "bytes": 46777,
+    "sha256": "4a56063210fafb9436762a3a0ef694d70902b22d65defb82e73f96ff5968198e"
+  },
+  {
     "path": "mobile/tests/pages.cjs",
     "bytes": 5116,
     "sha256": "d571f7567df67a81325c0073bc327d7d0b1d49e347d36c69fdb00fca58e32703"
@@ -568,6 +608,11 @@
     "path": "mobile/tests/social_contract.cjs",
     "bytes": 8700,
     "sha256": "eaf844fa7b40a0f7fd80ce11d0ab08344dd80d40d097e086358cccb14d71c4a1"
+  },
+  {
+    "path": "mobile/tests/world.cjs",
+    "bytes": 3917,
+    "sha256": "3b8de9cb61854de3ee71bff7be324e7cdc06a0e9eb4f88acc432543a53266129"
   },
   {
     "path": "mobile/wechat/README.md",
@@ -581,8 +626,8 @@
   },
   {
     "path": "mobile/wechat/app.json",
-    "bytes": 784,
-    "sha256": "84f329aea9dea4c84d6d647d981427088aec17fee9990cb1597a31658d5ad844"
+    "bytes": 810,
+    "sha256": "22a9b2277961645fda1d4b31df8746b29842465560c1459ff0373741c71d1065"
   },
   {
     "path": "mobile/wechat/app.wxss",
@@ -771,8 +816,8 @@
   },
   {
     "path": "mobile/wechat/pages/home/index.js",
-    "bytes": 405,
-    "sha256": "89256d3518451cd0faae0da5af64d969f767fbf839ac14830d655ab3094bd40e"
+    "bytes": 471,
+    "sha256": "5f36e9f42e54ef158a71eb20a0eebf07957bf797f531632f618bb17a73adec61"
   },
   {
     "path": "mobile/wechat/pages/home/index.json",
@@ -781,8 +826,8 @@
   },
   {
     "path": "mobile/wechat/pages/home/index.wxml",
-    "bytes": 591,
-    "sha256": "46cfb6a88e1a162a7d7a3f91396fa1ce8ebc9ab6442235ea3e84a6ce3dadffa9"
+    "bytes": 678,
+    "sha256": "70c780a6d9ee6cacf034d3bb3062984ce5f5b77b420f7e6c74476877f4a28685"
   },
   {
     "path": "mobile/wechat/pages/home/index.wxss",
@@ -990,6 +1035,26 @@
     "sha256": "1fafc65b8c2281be520a06a7d8a7692d2f16022eca5b6763b8bad79b7b507971"
   },
   {
+    "path": "mobile/wechat/pages/world/index.js",
+    "bytes": 18164,
+    "sha256": "bc5407fc529e9f894fbc761f8eece91bf799c206a3892c6100f4dca0087d6069"
+  },
+  {
+    "path": "mobile/wechat/pages/world/index.json",
+    "bytes": 120,
+    "sha256": "cb9ebfa3f22be71ed094f200626a17ad4e559a6c88c728efb76e979f2fdc6efc"
+  },
+  {
+    "path": "mobile/wechat/pages/world/index.wxml",
+    "bytes": 5556,
+    "sha256": "72417d60ec3fc8331717766de14b5e480fe4dda14042fb395265f88d5205fc4c"
+  },
+  {
+    "path": "mobile/wechat/pages/world/index.wxss",
+    "bytes": 5347,
+    "sha256": "7aacbf5fce8c0363319c26a0ea8bcfae63eb2460095f54c7195ad671ed1024f2"
+  },
+  {
     "path": "mobile/wechat/project.config.json",
     "bytes": 786,
     "sha256": "6319355bcaf107a43396f27cb30d1cf5554327cf2b7b81ef308c17faac8466f8"
@@ -1021,13 +1086,18 @@
   },
   {
     "path": "mobile/wechat/services/social.js",
-    "bytes": 8658,
-    "sha256": "ad7c01d43eaaee7a051359463a888a19d1ab63d6a8af6219e2d0a7f7819fd698"
+    "bytes": 8780,
+    "sha256": "5e00b29f2cd1227c9154746a832c0f81812418f9e0163afec57d4a093207b712"
   },
   {
     "path": "mobile/wechat/services/studio-ui.js",
     "bytes": 8841,
     "sha256": "cb3122a3e2794df31e9e43cab01ae58ed936a9d65670261b79dc71b6ac351418"
+  },
+  {
+    "path": "mobile/wechat/services/world-map.js",
+    "bytes": 13648,
+    "sha256": "896a773a75cb62d17a8d24624936d71fe643e70c0058c9ba83b04e70e37eccc3"
   },
   {
     "path": "render.production.yaml",
@@ -1041,7 +1111,7 @@
   },
   {
     "path": "验证报告.json",
-    "bytes": 6760,
-    "sha256": "c9321afca53a35b8418c4a91fff46dd8f3b8027b2f1d8933ffeaf50c22e855f7"
+    "bytes": 8276,
+    "sha256": "eef96c22c0c34a5f04c50597f1e52d90e619adf68bb959df640d6dddacaf41a8"
   }
 ]

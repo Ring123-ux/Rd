@@ -15,6 +15,8 @@ function forMode(local) {
   const read = (path) => client.read('social/' + path);
   const write = (path, body, requestId) => client.write('social/' + path, body, requestId);
   return {
+    worldRead: (path) => read('world/' + path),
+    worldWrite: (path, body, key) => write('world/' + path, body, key),
     bootstrap: client.bootstrap,
     async previewLogin(username) {
       if (!local || !['tailor_alice', 'tailor_bob'].includes(username)) throw new Error('测试账号无效。');

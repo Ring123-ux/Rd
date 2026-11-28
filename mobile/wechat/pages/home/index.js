@@ -1,4 +1,5 @@
 Page({
+  openWorld() { wx.navigateTo({ url: '/pages/world/index' }); },
   openProfiles() {
     wx.navigateTo({ url: '/pages/profiles/index' });
   },

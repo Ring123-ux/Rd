@@ -1,0 +1,25 @@
+<view class="town-screen">
+  <canvas type="2d" id="town" class="town-canvas" bindtouchstart="touchStart" bindtouchend="tapMap"></canvas>
+  <view class="town-badge"><text>{{scene}}</text><text class="town-small">{{presence}}</text></view>
+  <button class="town-neighbors" bindtap="showNeighbors">街坊</button>
+  <view wx:if="{{error}}" class="town-error"><text>{{error}}</text><button bindtap="join" loading="{{busy}}">重新进入</button></view>
+  <view wx:if="{{intro}}" class="town-intro"><text class="town-kicker">娃衣小筑 · 小衣镇</text><text class="town-title">把小衣裳，收进自己的小世界。</text><text>推开家门遇见娃友，回到家里设计新衣。</text><button class="town-primary" bindtap="join" loading="{{busy}}">登录并领取小家</button><button bindtap="startPreview">先逛示意小镇</button><text class="town-small">门牌显示昵称，默认仅好友可进家，衣柜默认关闭。预览没有真实在线玩家。</text></view>
+  <view class="town-pad"><button class="pad-up" data-direction="up" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">▲</button><button class="pad-left" data-direction="left" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">◀</button><button class="pad-down" data-direction="down" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">▼</button><button class="pad-right" data-direction="right" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">▶</button></view>
+  <button wx:if="{{near && !intro}}" class="town-interact" bindtap="useNear">{{near}}</button>
+  <view class="town-dock"><button bindtap="goHome">回家</button><button bindtap="goCity">逛小镇</button><button bindtap="wardrobe">衣柜/设计</button><button bindtap="inbox">信箱</button><button bindtap="openSettings">装扮</button></view>
+  <view wx:if="{{sheet}}" class="town-mask" catchtouchmove="stopMove">
+    <view class="town-sheet"><view class="town-heading"><text>{{sheet === 'settings' ? '装扮我的小家' : sheet === 'wardrobe' ? '展示衣柜' : '这一条街的邻居'}}</text><button bindtap="closeSheet" aria-label="关闭窗口">×</button></view>
+      <scroll-view scroll-y class="town-sheet-body">
+        <view wx:if="{{sheet === 'neighbors'}}"><view wx:for="{{houses}}" wx:key="key" class="town-row"><view><text>{{item.title}}</text><text class="town-small">{{item.owner.display_name}} · {{item.accessLabel}}</text></view><button data-id="{{item.owner.id}}" bindtap="visitHouse">{{item.can_visit ? '拜访' : '查看'}}</button></view><view class="town-pages"><button bindtap="previous" disabled="{{page === 1}}">上一街区</button><text>{{page}} / {{pages}}</text><button bindtap="next" disabled="{{page === pages}}">下一街区</button></view><text wx:if="{{!live}}" class="town-small">预览仅为示意，登录后才会显示真实玩家门牌。</text></view>
+        <view wx:if="{{sheet === 'wardrobe'}}"><text class="town-small">{{ownerName}} · 仅收录主人主动发布的穿搭</text><view class="town-outfits"><view wx:for="{{posts}}" wx:key="id"><image wx:if="{{item.photoSrc}}" src="{{item.photoSrc}}" mode="aspectFit"/><text>{{item.text || '一套小衣裳'}}</text></view></view><text wx:if="{{!posts.length}}" class="town-small">主人还没有发布穿搭。</text><button wx:if="{{more}}" bindtap="moreWardrobe">更多穿搭</button></view>
+        <form wx:if="{{sheet === 'settings'}}" bindsubmit="saveSettings">
+          <view class="town-setting-tabs"><button data-tab="home" bindtap="changeSettingTab" aria-pressed="{{!decorTab}}">家门与留言</button><button data-tab="style" bindtap="changeSettingTab" aria-pressed="{{decorTab}}">人物与配色</button></view>
+          <view hidden="{{decorTab}}"><label>小家名称<input name="title" value="{{settings.title}}" maxlength="24"/></label><label>欢迎留言<input name="welcome" value="{{settings.welcome}}" maxlength="160"/></label><picker class="town-access" range="{{accessLabels}}" value="{{access}}" data-field="access" bindchange="changeOption"><view>谁能进家 · {{accessLabels[access]}}</view></picker>
+          <checkbox-group name="wardrobe"><label class="town-check"><checkbox value="open" checked="{{settings.show_wardrobe}}" color="#995e79"/>允许访客打开展示衣柜</label></checkbox-group><text class="town-small">仅展示主动发布的穿搭，私人原图、尺寸、试穿与 3D 不会公开。{{ephemeral ? '临时存储，请备份资料。' : ''}}</text></view>
+          <view hidden="{{!decorTab}}"><view class="town-options"><picker range="{{colorLabels}}" value="{{palette}}" data-field="palette" bindchange="changeOption"><view>屋顶家具 · {{colorLabels[palette]}}</view></picker><picker range="{{colorLabels}}" value="{{outfit}}" data-field="outfit" bindchange="changeOption"><view>人物服装 · {{colorLabels[outfit]}}</view></picker><picker range="{{hairLabels}}" value="{{hair}}" data-field="hair" bindchange="changeOption"><view>发色 · {{hairLabels[hair]}}</view></picker><picker range="{{skinLabels}}" value="{{skin}}" data-field="skin" bindchange="changeOption"><view>肤色 · {{skinLabels[skin]}}</view></picker></view></view>
+          <button class="town-primary" form-type="submit" loading="{{busy}}" disabled="{{busy}}">保存装扮与权限</button>
+        </form>
+      </scroll-view><button class="town-guide" bindtap="help">小镇生活指南</button>
+    </view>
+  </view>
+</view>

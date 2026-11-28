@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/home/index",
+    "pages/world/index",
     "pages/community/index",
     "pages/member/index",
     "pages/contacts/index",

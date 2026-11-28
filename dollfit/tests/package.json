@@ -2,7 +2,7 @@
   "name": "dollfit-workbench-flow-tests",
   "private": true,
   "scripts": {
-    "test": "node --test test_workbench.cjs test_studio.cjs test_atelier_ux.cjs"
+    "test": "node --test test_workbench.cjs test_studio.cjs test_atelier_ux.cjs test_world.cjs"
   },
   "devDependencies": {
     "jsdom": "31.0.1"

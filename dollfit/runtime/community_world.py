@@ -1,0 +1,263 @@
+"""Opt-in pixel town. Persistent homes, short-lived presence, existing social ACLs."""
+from contextlib import closing
+import re
+import time
+
+from . import auth, community as social
+
+WIDTH, HEIGHT = 44, 36
+HOME_WIDTH, HOME_HEIGHT = 24, 18
+LOTS = [(x, y) for y in (3, 11, 19) for x in (4, 14, 24, 34)]
+SHOPS = [(x, 27, 6, 4) for x in (4, 14, 24, 34)]
+FURNITURE = [(3, 3, 4, 4), (16, 2, 5, 3), (10, 3, 3, 2), (3, 11, 4, 3), (18, 11, 2, 2)]
+TTL = 25
+PALETTES = ('rose', 'sage', 'sky', 'honey')
+HAIR = ('brown', 'black', 'cream')
+SKIN = ('peach', 'tan', 'cocoa')
+
+
+def init():
+    with closing(auth.db()) as conn, conn:
+        conn.executescript('''
+            CREATE TABLE IF NOT EXISTS world_homes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner_id TEXT UNIQUE NOT NULL REFERENCES users(id),
+                title TEXT NOT NULL, welcome TEXT NOT NULL DEFAULT '',
+                access TEXT NOT NULL DEFAULT 'friends',
+                show_wardrobe INTEGER NOT NULL DEFAULT 0,
+                palette TEXT NOT NULL DEFAULT 'rose',
+                outfit TEXT NOT NULL DEFAULT 'rose',
+                hair TEXT NOT NULL DEFAULT 'brown', skin TEXT NOT NULL DEFAULT 'peach'
+            );
+            CREATE TABLE IF NOT EXISTS world_presence(
+                user_id TEXT PRIMARY KEY REFERENCES users(id),
+                client_id TEXT NOT NULL, room TEXT NOT NULL,
+                neighborhood INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
+                direction TEXT NOT NULL DEFAULT 'down', seen REAL NOT NULL, moved REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS world_presence_room ON world_presence(room,neighborhood,seen);
+            CREATE TABLE IF NOT EXISTS world_reports(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reporter TEXT NOT NULL REFERENCES users(id), peer TEXT NOT NULL REFERENCES users(id),
+                reason TEXT NOT NULL, created INTEGER NOT NULL,
+                resolved INTEGER NOT NULL DEFAULT 0, request_id TEXT NOT NULL,
+                UNIQUE(reporter,request_id)
+            );
+        ''')
+
+
+def integer(value, low, high):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError('地图位置或街区编号无效。')
+    return value
+
+
+def text(body, key, limit, empty=True):
+    value = body.get(key, '')
+    if not isinstance(value, str) or len(value.strip()) > limit or (not empty and not value.strip()):
+        raise ValueError(f'请检查填写内容，最多 {limit} 字。')
+    return value.strip()
+
+
+def inside(x, y, rect):
+    a, b, w, h = rect
+    return a <= x < a + w and b <= y < b + h
+
+
+def walkable(room, x, y):
+    if type(x) is not int or type(y) is not int:
+        return False
+    if room == 'city':
+        return (1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1
+                and not any(inside(x, y, (a, b, 6, 4)) for a, b in LOTS)
+                and not any(inside(x, y, r) for r in SHOPS + [(20, 26, 3, 3)]))
+    return (1 <= x < HOME_WIDTH - 1 and 1 <= y < HOME_HEIGHT - 1
+            and not any(inside(x, y, r) for r in FURNITURE))
+
+
+def home(conn, owner):
+    row = conn.execute('SELECT * FROM world_homes WHERE owner_id=?', (owner,)).fetchone()
+    if not row:
+        raise FileNotFoundError()
+    return row
+
+
+def can_visit(conn, viewer, row):
+    if viewer == row['owner_id']:
+        return True
+    if social.blocks(conn, viewer, row['owner_id']):
+        return False
+    friendship = social.friendship(conn, viewer, row['owner_id'])
+    return row['access'] == 'public' or (row['access'] == 'friends' and friendship and friendship['accepted'])
+
+
+def describe(conn, viewer, row, details=False):
+    result = {key: row[key] for key in ('title', 'access', 'palette', 'outfit', 'hair', 'skin')}
+    result.update(owner=social.find_user(conn, viewer, row['owner_id'], allow_self=True),
+                  mine=viewer == row['owner_id'], can_visit=bool(can_visit(conn, viewer, row)),
+                  lot=(row['id'] - 1) % 12, neighborhood=(row['id'] - 1) // 12)
+    if details and result['can_visit']:
+        result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']))
+    return result
+
+
+def current(conn, viewer, client_id):
+    if not isinstance(client_id, str) or not re.fullmatch('[a-f0-9]{32}', client_id):
+        raise ValueError('请重新进入小世界。')
+    row = conn.execute('SELECT * FROM world_presence WHERE user_id=?', (viewer,)).fetchone()
+    if not row or row['client_id'] != client_id:
+        raise ValueError('小世界已在其他窗口打开，请点击重新进入。')
+    return row
+
+
+def relocate(conn, viewer, room, neighborhood=0):
+    if room == 'city':
+        neighborhood = integer(neighborhood, 0, 100000)
+        maximum = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
+        if neighborhood > (maximum - 1) // 12:
+            raise ValueError('这个街区尚未开放。')
+        x, y = 21, 32
+    else:
+        match = re.fullmatch('home:([a-f0-9]{32})', room)
+        if not match:
+            raise ValueError('房间无效。')
+        target = home(conn, match[1])
+        if not can_visit(conn, viewer, target):
+            raise PermissionError('这扇家门暂未对你开放，可先发送好友申请。')
+        neighborhood = (target['id'] - 1) // 12
+        x, y = 11, 14
+    conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=? WHERE user_id=?',
+                 (room, neighborhood, x, y, time.time(), time.time(), viewer))
+
+
+def snapshot(conn, user, client_id):
+    viewer = user['id']
+    me = current(conn, viewer, client_id)
+    own = home(conn, viewer)
+    ejected = False
+    if me['room'] != 'city':
+        target = home(conn, me['room'][5:])
+        if not can_visit(conn, viewer, target):
+            relocate(conn, viewer, 'city', me['neighborhood'])
+            me = current(conn, viewer, client_id)
+            ejected = True
+    start = me['neighborhood'] * 12 + 1
+    rows = conn.execute('SELECT * FROM world_homes WHERE id>=? AND id<? ORDER BY id', (start, start + 12)).fetchall()
+    houses = [describe(conn, viewer, r) for r in rows if not social.blocks(conn, viewer, r['owner_id'])]
+    players = []
+    for p in conn.execute('''SELECT p.*,h.outfit,h.hair,h.skin FROM world_presence p
+        JOIN world_homes h ON h.owner_id=p.user_id
+        WHERE p.room=? AND p.neighborhood=? AND p.seen>?
+        ORDER BY (p.user_id=?) DESC,p.user_id LIMIT 80''',
+                          (me['room'], me['neighborhood'], time.time() - TTL, viewer)):
+        if p['user_id'] != viewer and social.blocks(conn, viewer, p['user_id']):
+            continue
+        players.append({**{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin')},
+                        'user': social.find_user(conn, viewer, p['user_id'], allow_self=True)})
+    count = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
+    return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': (count - 1) // 12 + 1,
+            'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
+            'home': describe(conn, viewer, own, True), 'ejected': ejected,
+            'visiting': describe(conn, viewer, home(conn, me['room'][5:]), True) if me['room'] != 'city' else None,
+            'presence_ttl': TTL, 'sync_mode': 'polling'}
+
+
+def read(path, user, query):
+    with closing(auth.db()) as conn, conn:
+        conn.execute('BEGIN')
+        if path == 'bootstrap':
+            row = conn.execute('SELECT * FROM world_homes WHERE owner_id=?', (user['id'],)).fetchone()
+            return {'enrolled': bool(row), 'home': describe(conn, user['id'], row, True) if row else None}
+        if path == 'state':
+            return snapshot(conn, user, query.get('client_id'))
+        if path.startswith('wardrobe/'):
+            owner = path.removeprefix('wardrobe/')
+            row = home(conn, owner)
+            if not can_visit(conn, user['id'], row) or (owner != user['id'] and not row['show_wardrobe']):
+                raise PermissionError('主人还没有开放衣柜。私人试穿图和尺寸档案不会对访客开放。')
+            page = social.feed(conn, user, social.number(query.get('before'), default=social.LAST_ID), author=owner)
+            return {'posts': [p for p in page['posts'] if p['look']], 'next': page['next'], 'title': row['title']}
+        if path == 'reports' and user['admin']:
+            rows = conn.execute('SELECT * FROM world_reports WHERE resolved=0 ORDER BY id DESC LIMIT 50').fetchall()
+            return {'reports': [{**dict(r), 'reporter_name': social.find_user(conn, user['id'], r['reporter'], allow_self=True)['display_name'],
+                                 'peer_name': social.find_user(conn, user['id'], r['peer'], allow_self=True)['display_name']} for r in rows]}
+    raise FileNotFoundError()
+
+
+def write(path, body, user, request_id):
+    viewer = user['id']
+    with closing(auth.db()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        if path == 'join':
+            client_id = body.get('client_id')
+            if not isinstance(client_id, str) or not re.fullmatch('[a-f0-9]{32}', client_id):
+                raise ValueError('进入凭证无效。')
+            # Only an explicit Join creates a public doorplate, never a passive page visit.
+            if not conn.execute('SELECT 1 FROM world_homes WHERE owner_id=?', (viewer,)).fetchone():
+                conn.execute('INSERT INTO world_homes(owner_id,title) VALUES(?,?)', (viewer, '我的小衣之家'))
+            own = home(conn, viewer)
+            conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
+                VALUES(?,?,?, ?,11,14,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
+                room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved''',
+                         (viewer, client_id, 'home:' + viewer, (own['id'] - 1) // 12, time.time(), time.time()))
+            return snapshot(conn, user, client_id)
+        if path == 'settings':
+            own = home(conn, viewer)
+            access = body.get('access', own['access'])
+            if access not in ('friends', 'public', 'private') or type(body.get('show_wardrobe')) is not bool:
+                raise ValueError('请选择家门与衣柜的开放权限。')
+            for key, choices in (('palette', PALETTES), ('outfit', PALETTES), ('hair', HAIR), ('skin', SKIN)):
+                if body.get(key, own[key]) not in choices:
+                    raise ValueError('外观选项无效。')
+            conn.execute('''UPDATE world_homes SET title=?,welcome=?,access=?,show_wardrobe=?,palette=?,outfit=?,hair=?,skin=?
+                WHERE owner_id=?''', (text(body, 'title', 24, False), text(body, 'welcome', 160), access,
+                                     body['show_wardrobe'], *[body.get(k, own[k]) for k in ('palette', 'outfit', 'hair', 'skin')], viewer))
+            return describe(conn, viewer, home(conn, viewer), True)
+        if path == 'report':
+            peer = social.find_user(conn, viewer, body.get('peer_id'))['id']
+            key = social.request_key(request_id)
+            previous = conn.execute('SELECT id FROM world_reports WHERE reporter=? AND request_id=?', (viewer, key)).fetchone()
+            if previous:
+                return {'id': previous['id']}
+            count = conn.execute('SELECT COUNT(*) FROM world_reports WHERE reporter=? AND created>?', (viewer, time.time()-86400)).fetchone()[0]
+            if count >= 5:
+                raise ValueError('今日举报次数已达上限，请耐心等待管理员处理。')
+            result = conn.execute('INSERT INTO world_reports(reporter,peer,reason,created,request_id) VALUES(?,?,?,?,?)',
+                                 (viewer, peer, text(body, 'reason', 300, False), int(time.time()), key))
+            return {'id': result.lastrowid}
+        if path == 'report-resolve' and user['admin']:
+            conn.execute('UPDATE world_reports SET resolved=1 WHERE id=?', (integer(body.get('id'), 1, social.LAST_ID),))
+            return {'ok': True}
+        client_id = body.get('client_id')
+        me = current(conn, viewer, client_id)
+        if path == 'leave':
+            conn.execute('DELETE FROM world_presence WHERE user_id=? AND client_id=?', (viewer, client_id))
+            return {'ok': True}
+        if path == 'enter':
+            room = body.get('room')
+            if not isinstance(room, str):
+                raise ValueError('房间无效。')
+            relocate(conn, viewer, room, body.get('neighborhood', me['neighborhood']))
+        elif path == 'move':
+            steps = body.get('steps')
+            if not isinstance(steps, list) or not 1 <= len(steps) <= 4:
+                raise ValueError('一次最多移动四格。')
+            now = time.time()
+            budget = min(4, 1 + int(max(0, now - me['moved']) * 8))
+            if len(steps) > budget:
+                raise ValueError('走得太快了，稍等一下再走。')
+            x, y, direction = me['x'], me['y'], me['direction']
+            for point in steps:
+                if not isinstance(point, list) or len(point) != 2:
+                    raise ValueError('行走路径无效。')
+                a, b = point
+                if not walkable(me['room'], a, b) or abs(a - x) + abs(b - y) != 1:
+                    raise ValueError('不能穿过墙壁或家具，请重新选择路线。')
+                direction = 'right' if a > x else 'left' if a < x else 'down' if b > y else 'up'
+                x, y = a, b
+            conn.execute('UPDATE world_presence SET x=?,y=?,direction=?,moved=? WHERE user_id=?', (x, y, direction, now, viewer))
+        elif path != 'heartbeat':
+            raise FileNotFoundError()
+        conn.execute('UPDATE world_presence SET seen=? WHERE user_id=?', (time.time(), viewer))
+        conn.execute('DELETE FROM world_presence WHERE seen<?', (time.time() - 86400,))
+        return snapshot(conn, user, client_id)

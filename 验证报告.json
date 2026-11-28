@@ -177,5 +177,46 @@
     "actual_60fps_profiled": false,
     "new_paid_generations": 0,
     "render_new_release_verified": false
+  },
+  "pixel_world_release": {
+    "version": "2026.11.28-pixel-world",
+    "backend_checks_passed": 52,
+    "new_backend_world_checks": 10,
+    "web_checks_passed": 51,
+    "native_page_checks_passed": 9,
+    "new_web_world_checks": 9,
+    "new_native_world_checks": 4,
+    "wxml_compiler_files": 23,
+    "wxss_compiler_files": 18,
+    "wxml_and_wxss_compiler_passed": true,
+    "original_handoff_source_files_synced": 9,
+    "local_browser_viewports": [
+      "1280x800",
+      "390x650",
+      "320x568"
+    ],
+    "browser_login_and_resume_workbench_verified": true,
+    "browser_click_wardrobe_walk_then_open_verified": true,
+    "browser_short_direction_tap_verified": true,
+    "browser_offline_neighbor_visit_verified": true,
+    "browser_closed_wardrobe_denied_verified": true,
+    "browser_mobile_320_settings_page_heights_px": [
+      465,
+      359
+    ],
+    "browser_mobile_320_settings_no_scroll_verified": true,
+    "new_tables": [
+      "world_homes",
+      "world_presence",
+      "world_reports"
+    ],
+    "position_sync": "authoritative adjacent steps; polling; 25s presence expiry",
+    "rooms_access": "friends by default; wardrobe separately closed by default",
+    "private_measurements_and_unpublished_media_shared": false,
+    "new_paid_generations": 0,
+    "miniapp_full_ide_simulator_verified": false,
+    "miniapp_real_device_canvas_verified": false,
+    "long_duration_multiplayer_load_tested": false,
+    "render_new_release_verified": false
   }
 }

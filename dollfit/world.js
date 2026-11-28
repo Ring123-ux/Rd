@@ -1,0 +1,1474 @@
+"use strict";
+(function () {
+  const map = DollTown,
+    $ = (s) => document.querySelector(s),
+    canvas = $("#town"),
+    ctx = canvas.getContext("2d");
+  const uuid = () =>
+    window.crypto?.randomUUID
+      ? crypto.randomUUID().replace(/-/g, "")
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join("");
+  const key = () => "world_" + uuid();
+  let account = { user: null, token: "" },
+    mode = "preview",
+    active = false,
+    enrolled = false,
+    clientId = uuid();
+  let state = previewState(),
+    path = [],
+    destination = null,
+    pendingPoint = null,
+    held = "",
+    geometry,
+    lastFrame = 0,
+    sceneEpoch = 0;
+  let syncing = false,
+    lastSync = 0,
+    lastMail = 0,
+    frameId = 0,
+    command = Promise.resolve(),
+    toastTimer,
+    authResume,
+    authMode = "login";
+  let visuals = new Map(),
+    chat = null,
+    chatRows = [],
+    chatMore = false,
+    chatLoading = false,
+    sendAttempt,
+    night = false;
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)") || {
+    matches: false,
+  };
+  const storageAcknowledged = new Set();
+  const moveVectors = {
+    up: [0, -1],
+    left: [-1, 0],
+    down: [0, 1],
+    right: [1, 0],
+  };
+  function node(tag, text, className) {
+    const n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (className) n.className = className;
+    return n;
+  }
+  function button(title, fn, primary = false) {
+    const b = node("button", title, primary ? "primary" : "");
+    b.type = "button";
+    b.onclick = () => run(b, fn);
+    return b;
+  }
+  function image(src, alt, cls) {
+    const i = node("img", undefined, cls);
+    i.src = src;
+    i.alt = alt;
+    i.loading = "lazy";
+    i.decoding = "async";
+    i.onerror = () => {
+      i.hidden = true;
+    };
+    return i;
+  }
+  function toast(text) {
+    clearTimeout(toastTimer);
+    document.querySelectorAll(".modal-toast").forEach((n) => n.remove());
+    const open = [...document.querySelectorAll("dialog[open]")].at(-1),
+      n = open ? node("div", text, "modal-toast") : $("#toast");
+    n.setAttribute("role", "status");
+    n.textContent = text;
+    n.hidden = false;
+    if (open) open.append(n);
+    toastTimer = setTimeout(
+      () => (open ? n.remove() : (n.hidden = true)),
+      3500,
+    );
+  }
+  function connection(text) {
+    $("#connection").hidden = !text;
+    $("#connection-text").textContent = text || "";
+  }
+  async function api(endpoint, body, id) {
+    const controller = new AbortController(),
+      timer = setTimeout(
+        () => controller.abort(),
+        endpoint === "bootstrap" ? 75000 : 18000,
+      );
+    try {
+      const response = await fetch("/api/" + endpoint, {
+        method: body === undefined ? "GET" : "POST",
+        credentials: "same-origin",
+        signal: controller.signal,
+        headers:
+          body === undefined
+            ? {}
+            : {
+                "Content-Type": "application/json",
+                "X-DollFit-Token": account.token,
+                ...(id ? { "Idempotency-Key": id } : {}),
+              },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      let value;
+      try {
+        value = await response.json();
+      } catch (_) {
+        throw Error("服务器正在连接中，请稍后重试。");
+      }
+      if (!response.ok) {
+        const error = Error(value.error || "操作暂时没有完成。");
+        error.status = response.status;
+        throw error;
+      }
+      return value;
+    } catch (e) {
+      if (e.name === "AbortError")
+        throw Error("连接等待较久，请点击重新连接。");
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const read = (endpoint) => api("social/" + endpoint),
+    write = (endpoint, body, id) => api("social/" + endpoint, body, id);
+  function worldCall(endpoint, body = {}) {
+    const ownClient = clientId;
+    const task = command
+      .catch(() => {})
+      .then(() =>
+        write("world/" + endpoint, { ...body, client_id: ownClient }),
+      );
+    command = task;
+    return task;
+  }
+  function clearPrivate() {
+    active = false;
+    mode = "preview";
+    path = [];
+    held = "";
+    pendingPoint = null;
+    chat = null;
+    chatRows = [];
+    visuals.clear();
+    state = previewState();
+    sceneEpoch++;
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    $("#tools-frame").removeAttribute("src");
+    $("#chat-messages").replaceChildren();
+    $("#dialog-body").replaceChildren();
+    $("#intro").hidden = false;
+    $("#storage-warning").hidden = true;
+    $("#join").textContent = "登录并领取小家";
+    $("#account").textContent = "登录 / 注册";
+    updateScene();
+  }
+  async function run(b, fn) {
+    if (b?.disabled) return;
+    if (b) {
+      b.disabled = true;
+      b.setAttribute("aria-busy", "true");
+    }
+    try {
+      await fn();
+    } catch (e) {
+      if (e.status === 401) {
+        account.user = null;
+        clearPrivate();
+        openAuth(() => join(), "登录已过期，请重新登录后回到小镇。");
+      } else {
+        const output = [
+          ...document.querySelectorAll("dialog[open] .dialog-error"),
+        ].at(-1);
+        if (output) {
+          output.hidden = false;
+          output.textContent = e.message;
+        } else toast(e.message);
+      }
+    } finally {
+      if (b) {
+        b.disabled = false;
+        b.removeAttribute("aria-busy");
+      }
+    }
+  }
+  function previewState() {
+    const user = { id: "preview", display_name: "旅行者" },
+      home = {
+        owner: user,
+        mine: true,
+        can_visit: true,
+        title: "示意小家",
+        access: "private",
+        show_wardrobe: false,
+        palette: "rose",
+        outfit: "rose",
+        hair: "brown",
+        skin: "peach",
+        lot: 5,
+        neighborhood: 0,
+        welcome: "这是示意空间，登录后可以领取自己的小家。",
+      };
+    return {
+      room: "city",
+      neighborhood: 0,
+      neighborhoods: 1,
+      x: 21,
+      y: 32,
+      home,
+      houses: [home],
+      players: [
+        {
+          user,
+          x: 21,
+          y: 32,
+          outfit: "rose",
+          hair: "brown",
+          skin: "peach",
+          direction: "down",
+        },
+      ],
+      visiting: null,
+    };
+  }
+  const myId = () => (mode === "live" ? account.user?.id : "preview");
+  function useState(next) {
+    if (!next) return;
+    const changed =
+        state.room !== next.room || state.neighborhood !== next.neighborhood,
+      now = performance.now();
+    if (changed) {
+      path = [];
+      destination = null;
+      pendingPoint = null;
+      visuals.clear();
+      sceneEpoch++;
+    }
+    for (const p of next.players) {
+      const old = visuals.get(p.user.id);
+      const from = old ? interpolate(old, now) : p;
+      visuals.set(p.user.id, {
+        fromX: from.x,
+        fromY: from.y,
+        x: p.x,
+        y: p.y,
+        at: now,
+      });
+    }
+    const ids = new Set(next.players.map((p) => p.user.id));
+    for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
+    state = next;
+    updateScene();
+    if (next.ejected) {
+      toast("主人调整了家门权限，你已回到小镇。");
+      if ($("#world-dialog").open) $("#world-dialog").close();
+    }
+  }
+  function interpolate(p, now) {
+    const f = reduced.matches ? 1 : Math.min(1, (now - p.at) / 340);
+    return {
+      x: p.fromX + (p.x - p.fromX) * f,
+      y: p.fromY + (p.y - p.fromY) * f,
+    };
+  }
+  function updateScene() {
+    const own = state.room === "home:" + myId();
+    $("#scene-name").textContent =
+      state.room === "city"
+        ? "小衣镇 · 第 " + (state.neighborhood + 1) + " 街区"
+        : state.visiting?.title || "我的小家";
+    $("#scene-detail").textContent =
+      state.room === "city"
+        ? "点击门牌拜访，也可以在街坊列表里找到朋友。"
+        : state.visiting?.welcome ||
+          (own
+            ? "衣柜、相册、书桌和信箱，都在手边。"
+            : "欢迎做客 · 仅展示主人开放的内容");
+    const others = state.players.filter((p) => p.user.id !== myId()).length;
+    $("#presence").textContent =
+      mode === "live"
+        ? others
+          ? "附近 " + others + " 位娃友"
+          : "附近暂时只有你"
+        : "示意游览 · 未联网";
+    $("#map-caption").textContent =
+      mode === "live"
+        ? "点击行走 · 方向键 / WASD · E 互动"
+        : "示意地图 · 不展示虚构在线玩家";
+    const near = active ? map.nearest(state) : null;
+    $("#interact").hidden = !near;
+    $("#interact span").textContent = near ? near.title : "互动";
+  }
+  async function bootstrap() {
+    account = await api("bootstrap");
+    $("#account").textContent = account.user?.name || "登录 / 注册";
+    $("#storage-warning").hidden =
+      !account.ephemeral_storage ||
+      mode !== "live" ||
+      storageAcknowledged.has(account.user?.id);
+    if (account.user) {
+      const result = await read("world/bootstrap");
+      enrolled = result.enrolled;
+      $("#join").textContent = enrolled ? "回到我的小家" : "领取我的小家";
+    }
+    connection("");
+    return account;
+  }
+  async function verifyIdentity() {
+    const expected = account.user?.id,
+      epoch = sceneEpoch,
+      latest = await api("bootstrap");
+    if (epoch !== sceneEpoch) return false;
+    if (expected !== latest.user?.id) {
+      account = latest;
+      clearPrivate();
+      $("#account").textContent = account.user?.name || "登录 / 注册";
+      toast("账号状态已变化，请重新进入小世界。");
+      return false;
+    }
+    account = latest;
+    return true;
+  }
+  async function join() {
+    if (!account.user) {
+      openAuth(join);
+      return;
+    }
+    if (account.features?.pixel_world === false)
+      throw Error("服务器的小世界版本尚未更新，请等待部署完成。");
+    path = [];
+    pendingPoint = null;
+    clientId = uuid();
+    const next = await worldCall("join");
+    mode = "live";
+    active = true;
+    enrolled = true;
+    $("#intro").hidden = true;
+    $("#storage-warning").hidden =
+      !account.ephemeral_storage || storageAcknowledged.has(account.user?.id);
+    useState(next);
+    connection("");
+    lastSync = Date.now();
+    canvas.focus();
+  }
+  async function ensure(fn) {
+    if (!account.user) {
+      openAuth(async () => {
+        await join();
+        await fn();
+      });
+      return;
+    }
+    if (mode !== "live" || !active) await join();
+    await fn();
+  }
+  function openAuth(resume, context = "登录后回到小镇，继续刚才的操作。") {
+    authResume = resume;
+    $("#auth-context").textContent = context;
+    setAuth("login");
+    $("#auth-error").hidden = true;
+    $("#world-auth").showModal();
+  }
+  function setAuth(value) {
+    authMode = value;
+    const reg = value === "register";
+    $("#auth-title").textContent = reg ? "加入小衣镇" : "登录小衣镇";
+    $("#invite-label").hidden = !reg;
+    $("#invite-help").hidden = !reg;
+    $("#auth-invite").required = reg;
+    $("#auth-password").minLength = reg ? 10 : 1;
+    $("#auth-password").autocomplete = reg
+      ? "new-password"
+      : "current-password";
+    $("#auth-submit").textContent = reg ? "注册并返回小镇" : "登录并返回小镇";
+    document
+      .querySelectorAll("[data-auth]")
+      .forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.auth === value)),
+      );
+  }
+  $("#auth-form").onsubmit = (e) => {
+    e.preventDefault();
+    run($("#auth-submit"), async () => {
+      $("#auth-error").hidden = true;
+      await api("auth/" + authMode, {
+        username: $("#auth-name").value,
+        password: $("#auth-password").value,
+        invite_code: $("#auth-invite").value,
+      });
+      $("#auth-password").value = "";
+      $("#world-auth").close();
+      await bootstrap();
+      const next = authResume;
+      authResume = null;
+      if (next) await next();
+    });
+  };
+  document
+    .querySelectorAll("[data-auth]")
+    .forEach((b) => (b.onclick = () => setAuth(b.dataset.auth)));
+  $("#world-auth").addEventListener("close", () => {
+    $("#auth-password").value = "";
+  });
+  function open(title, subtitle = "小衣镇") {
+    $("#world-dialog").classList.remove("house-settings");
+    held = "";
+    path = [];
+    pendingPoint = null;
+    $("#dialog-title").textContent = title;
+    $("#dialog-subtitle").textContent = subtitle;
+    $("#world-dialog .dialog-error").hidden = true;
+    $("#dialog-body").replaceChildren();
+    if (!$("#world-dialog").open) $("#world-dialog").showModal();
+    return $("#dialog-body");
+  }
+  function controls(box, items) {
+    const actions = node("div", undefined, "dialog-actions");
+    items.forEach(([title, fn, primary]) =>
+      actions.append(button(title, fn, primary)),
+    );
+    box.append(actions);
+    return actions;
+  }
+  function tools(entry = "studio") {
+    return ensure(async () => {
+      held = "";
+      path = [];
+      const frame = $("#tools-frame");
+      $("#tools-title").textContent =
+        entry === "profile" ? "娃娃档案与尺寸" : "我的娃娃衣柜 · 设计与 3D";
+      if (frame.getAttribute("src"))
+        frame.contentWindow.postMessage(
+          { type: "dollfit:entry", entry },
+          location.origin,
+        );
+      else frame.src = "workbench.html?entry=" + entry;
+      $("#world-tools").showModal();
+    });
+  }
+  window.addEventListener("message", (e) => {
+    if (
+      e.origin === location.origin &&
+      e.source === $("#tools-frame").contentWindow &&
+      e.data?.type === "dollfit:close"
+    )
+      $("#world-tools").close();
+  });
+  $("#tools-frame").addEventListener("load", () => {
+    const doc = $("#tools-frame").contentDocument;
+    if (doc)
+      for (const a of doc.querySelectorAll('header a[href$=".html"]'))
+        a.target = "_top";
+  });
+  $("#world-tools").addEventListener("close", () => {
+    if (mode === "live" && account.user) run(null, verifyIdentity);
+  });
+  async function enter(room, neighborhood = state.neighborhood) {
+    path = [];
+    held = "";
+    pendingPoint = null;
+    destination = null;
+    if (mode === "preview") {
+      const next = {
+        ...state,
+        room,
+        neighborhood: 0,
+        x: room === "city" ? 21 : 11,
+        y: room === "city" ? 32 : 14,
+        visiting: room === "city" ? null : state.home,
+      };
+      next.players = [{ ...state.players[0], x: next.x, y: next.y }];
+      useState(next);
+      return;
+    }
+    useState(await worldCall("enter", { room, neighborhood }));
+    connection("");
+  }
+  function route(to, point) {
+    const next = map.path(state.room, [state.x, state.y], to);
+    if (!next.length && (state.x !== to[0] || state.y !== to[1])) {
+      toast("那里走不过去，请选择空地或使用街坊列表。");
+      return;
+    }
+    path = next;
+    destination = to;
+    pendingPoint = point || null;
+    if (!path.length && point) {
+      pendingPoint = null;
+      run(null, () => interact(point));
+    }
+  }
+  async function interact(point) {
+    if (!point) return;
+    path = [];
+    if (point.kind === "house") {
+      if (!point.home) {
+        toast("这间小家还没有入住。邀请朋友来做邻居吧。");
+        return;
+      }
+      if (mode === "live" && !point.home.can_visit) {
+        await person(point.home.owner.id);
+        return;
+      }
+      await enter("home:" + point.home.owner.id, point.home.neighborhood);
+      return;
+    }
+    if (point.kind === "exit") {
+      await enter("city");
+      return;
+    }
+    if (point.kind === "wardrobe") {
+      if (state.room === "home:" + myId()) await tools();
+      else await publicWardrobe(state.visiting.owner.id);
+      return;
+    }
+    if (point.kind === "album") {
+      if (state.room === "home:" + myId()) await tools("profile");
+      else await person(state.visiting.owner.id);
+      return;
+    }
+    if (point.kind === "design") {
+      if (state.room !== "home:" + myId()) {
+        toast("这是主人的书桌。可以回到自己家设计新衣。");
+        return;
+      }
+      await tools();
+      return;
+    }
+    if (point.kind === "mail") {
+      await mail();
+      return;
+    }
+    if (point.kind === "inspiration") {
+      const box = open("灵感花房", "看看今天的小衣裳");
+      box.append(
+        node(
+          "p",
+          "这里通往娃友灵感馆：穿搭、娃娃名片和手作活动都在那里。",
+          "muted",
+        ),
+      );
+      const link = node("a", "进入灵感馆");
+      link.href = "atelier.html";
+      box.append(link);
+      return;
+    }
+    if (point.kind === "tailor") {
+      const box = open("裁缝小铺", "带着尺寸和喜欢的样子来");
+      box.append(
+        node(
+          "p",
+          "在家里整理娃娃档案、生成试穿图，再到手作工作室和作者确认松量、材料、报价与制作进度。",
+          "muted",
+        ),
+      );
+      const link = node("a", "查看手作工作室");
+      link.href = "atelier.html?section=makers";
+      box.append(link);
+      controls(box, [["打开我的设计书桌", () => tools(), true]]);
+      return;
+    }
+    help();
+  }
+  async function neighbors() {
+    if (!active) {
+      $("#intro").hidden = true;
+      active = true;
+    }
+    const box = open(
+      "这一条街的邻居",
+      "第 " + (state.neighborhood + 1) + " 街区 · 每区 12 间小家",
+    );
+    const grid = node("div", undefined, "world-list");
+    for (const h of state.houses) {
+      const card = node("article", undefined, "list-card");
+      card.append(
+        node("h3", h.title),
+        node("p", h.owner.display_name + (h.mine ? " · 我的小家" : "")),
+        node(
+          "p",
+          { public: "开放拜访", friends: "好友可进", private: "暂不接待" }[
+            h.access
+          ],
+        ),
+      );
+      card.append(
+        button(h.can_visit ? "拜访小家" : "看看主人", async () => {
+          if (h.can_visit) {
+            $("#world-dialog").close();
+            await enter("home:" + h.owner.id, h.neighborhood);
+          } else await person(h.owner.id);
+        }),
+      );
+      grid.append(card);
+    }
+    if (!state.houses.length)
+      box.append(node("p", "这一条街还没有可显示的邻居。", "muted"));
+    box.append(grid);
+    const page = node("div", undefined, "pagination"),
+      previous = button("上一街区", async () => {
+        await enter("city", state.neighborhood - 1);
+        await neighbors();
+      }),
+      next = button("下一街区", async () => {
+        await enter("city", state.neighborhood + 1);
+        await neighbors();
+      });
+    previous.disabled = state.neighborhood === 0;
+    next.disabled = state.neighborhood + 1 >= state.neighborhoods;
+    page.append(
+      previous,
+      node("span", state.neighborhood + 1 + " / " + state.neighborhoods),
+      next,
+    );
+    box.append(page);
+    if (mode === "preview")
+      box.append(
+        node(
+          "p",
+          "这是示意门牌；登录后领取你自己的小家，才会进入真实玩家街区。",
+          "muted",
+        ),
+      );
+    controls(box, [["小镇生活指南", help]]);
+  }
+  async function person(id) {
+    return ensure(async () => {
+      const data = await read("member/" + id),
+        box = open(data.user.display_name, "遇见一位同样喜欢娃娃的人");
+      if (data.user.avatar)
+        box.append(
+          image(data.user.avatar, data.user.display_name + "的头像", "avatar"),
+        );
+      if (data.user.signature) box.append(node("p", data.user.signature));
+      const labels = {
+        friend: "你们已经是好友",
+        incoming: "对方向你发来了好友申请",
+        outgoing: "已发送好友申请",
+        none: "还不是好友",
+        self: "这是你的主页",
+        blocked: "你已将对方拉黑",
+      };
+      box.append(node("p", labels[data.relationship] || "娃友主页", "muted"));
+      if (data.relationship === "self") {
+        controls(box, [
+          ["装扮我的小家", settings],
+          ["我的衣柜", () => tools(), true],
+        ]);
+        return;
+      }
+      if (data.relationship === "blocked") {
+        controls(box, [
+          [
+            "解除拉黑",
+            async () => {
+              await write("block", { peer_id: id, blocked: false });
+              await person(id);
+            },
+          ],
+        ]);
+        return;
+      }
+      const actions = [
+        ["发消息", () => openChat(id, data.user.display_name), true],
+      ];
+      if (data.relationship === "incoming")
+        actions.push([
+          "同意好友",
+          async () => {
+            await write("friend", { peer_id: id, action: "accept" });
+            toast("你们已经成为好友。");
+            await person(id);
+          },
+        ]);
+      if (data.relationship === "none")
+        actions.push([
+          "添加好友",
+          async () => {
+            await write("friend", { peer_id: id, action: "request" });
+            await person(id);
+            toast("好友申请已发送。");
+          },
+        ]);
+      if (data.relationship === "outgoing")
+        actions.push([
+          "撤回申请",
+          async () => {
+            await write("friend", { peer_id: id, action: "cancel" });
+            await person(id);
+          },
+        ]);
+      actions.push([
+        "拜访小家",
+        async () => {
+          $("#world-dialog").close();
+          await enter("home:" + id);
+        },
+      ]);
+      controls(box, actions);
+      controls(box, [
+        ["拉黑与屏蔽", () => blockConfirm(id, data.user.display_name)],
+        ["举报问题", () => report(id, data.user.display_name)],
+      ]);
+    });
+  }
+  function blockConfirm(id, name) {
+    const box = open("屏蔽这位玩家");
+    box.append(
+      node(
+        "p",
+        "拉黑 " +
+          name +
+          " 后，你们不会在附近玩家列表中互相显示，也无法私聊或互访。以后可以在社区好友页解除。",
+        "muted",
+      ),
+    );
+    controls(box, [
+      [
+        "确认拉黑",
+        async () => {
+          await write("block", { peer_id: id, blocked: true });
+          $("#world-dialog").close();
+          useState(await worldCall("heartbeat"));
+          toast("已屏蔽这位玩家。");
+        },
+        true,
+      ],
+    ]);
+  }
+  function report(id, name) {
+    const box = open("向管理员反馈", "关于 " + name),
+      form = node("form", undefined, "settings-form"),
+      label = node("label", "说明遇到的问题"),
+      input = node("textarea");
+    input.required = true;
+    input.maxLength = 300;
+    input.rows = 3;
+    label.append(input);
+    form.append(label);
+    const send = node("button", "提交反馈", "primary");
+    form.append(send);
+    const request = key();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      run(send, async () => {
+        await write(
+          "world/report",
+          { peer_id: id, reason: input.value },
+          request,
+        );
+        $("#world-dialog").close();
+        toast("反馈已保存，等待管理员处理。");
+      });
+    };
+    box.append(form);
+  }
+  async function mail(kind = "messages", page = 0) {
+    return ensure(async () => {
+      const [messages, contacts] = await Promise.all([
+          read("conversations"),
+          read("contacts"),
+        ]),
+        box = open("小镇信箱", "私聊与好友 · 和原社区同步");
+      controls(box, [
+        ["消息", () => mail("messages")],
+        ["好友与申请", () => mail("friends")],
+      ]);
+      const rows =
+        kind === "messages"
+          ? messages.conversations
+          : contacts.requests
+              .map((p) => ({ ...p, incoming: true }))
+              .concat(contacts.friends);
+      if (!rows.length)
+        box.append(
+          node(
+            "p",
+            kind === "messages"
+              ? "还没有来信。出门遇见娃友，先打个招呼吧。"
+              : "还没有好友，可以在城里点玩家发送申请。",
+            "muted",
+          ),
+        );
+      for (const p of rows.slice(page * 8, page * 8 + 8)) {
+        const row = node("div", undefined, "list-row"),
+          copy = node("div");
+        copy.append(
+          node("strong", p.display_name),
+          node(
+            "small",
+            kind === "messages"
+              ? (p.unread ? p.unread + " 条未读 · " : "") +
+                  (p.text || "图片消息")
+              : p.incoming
+                ? "好友申请"
+                : "已是好友",
+          ),
+        );
+        row.append(
+          copy,
+          button(kind === "messages" ? "打开" : "查看", () =>
+            kind === "messages"
+              ? openChat(p.peer_id, p.display_name)
+              : person(p.id),
+          ),
+        );
+        box.append(row);
+      }
+      const pages = Math.ceil(rows.length / 8);
+      if (pages > 1) {
+        const nav = node("div", undefined, "pagination");
+        if (page) nav.append(button("上一页", () => mail(kind, page - 1)));
+        nav.append(node("span", page + 1 + " / " + pages));
+        if (page + 1 < pages)
+          nav.append(button("下一页", () => mail(kind, page + 1)));
+        box.append(nav);
+      }
+      const link = node("a", "前往社区管理小群与头像");
+      link.href = "community.html";
+      box.append(link);
+      updateMailCount(messages);
+    });
+  }
+  function updateMailCount(data) {
+    const total = data.conversations.reduce((n, p) => n + (p.unread || 0), 0);
+    $("#mail-count").textContent = total ? (total > 99 ? "99+" : total) : "";
+  }
+  async function openChat(id, name) {
+    held = "";
+    path = [];
+    chat = { id, name };
+    chatRows = [];
+    sendAttempt = null;
+    $("#chat-title").textContent = "和 " + name + " 聊天";
+    $("#chat-messages").replaceChildren();
+    $("#world-chat .dialog-error").hidden = true;
+    $("#world-chat").showModal();
+    await loadChat();
+  }
+  async function loadChat(earlier = false) {
+    if (chatLoading || !chat) return;
+    chatLoading = true;
+    const selected = chat;
+    try {
+      const cursor = earlier ? chatRows[0]?.id : chatRows.at(-1)?.id;
+      const result = await read(
+        "messages/" +
+          selected.id +
+          (cursor ? (earlier ? "?before=" : "?after=") + cursor : ""),
+      );
+      if (chat !== selected) return;
+      if (earlier || !cursor) chatMore = result.more;
+      if (result.messages.length) {
+        const seen = new Set(chatRows.map((r) => r.id)),
+          rows = result.messages.filter((r) => !seen.has(r.id));
+        chatRows = earlier ? rows.concat(chatRows) : chatRows.concat(rows);
+        renderChat(!earlier);
+      }
+      $("#earlier").hidden = !chatMore;
+      if (!earlier && chatRows.length)
+        await write("read", {
+          peer_id: selected.id,
+          message_id: chatRows.at(-1).id,
+        });
+    } finally {
+      chatLoading = false;
+    }
+  }
+  function renderChat(bottom) {
+    const box = $("#chat-messages"),
+      oldHeight = box.scrollHeight,
+      oldTop = box.scrollTop;
+    box.replaceChildren();
+    for (const m of chatRows) {
+      const line = node(
+        "div",
+        undefined,
+        "chat-line" + (m.mine ? " mine" : ""),
+      );
+      line.append(node("small", m.mine ? "我" : chat.name));
+      if (m.text) line.append(node("span", m.text));
+      if (m.photo) line.append(image(m.photo, "聊天图片"));
+      if (m.card?.type === "tailoring") {
+        const link = node("a", "查看定制进度");
+        link.href = "atelier.html?section=requests&id=" + m.card.id;
+        line.append(link);
+      }
+      box.append(line);
+    }
+    box.scrollTop = bottom
+      ? box.scrollHeight
+      : oldTop + box.scrollHeight - oldHeight;
+  }
+  $("#chat-form").onsubmit = (e) => {
+    e.preventDefault();
+    run($("#chat-form button"), async () => {
+      if (!chat) return;
+      const selected = chat,
+        text = $("#chat-text").value.trim();
+      if (!text) return;
+      if (sendAttempt?.text !== text || sendAttempt?.id !== selected.id)
+        sendAttempt = { id: selected.id, text, key: key() };
+      await write("send", { peer_id: selected.id, text }, sendAttempt.key);
+      sendAttempt = null;
+      if (chat === selected && $("#chat-text").value.trim() === text)
+        $("#chat-text").value = "";
+      await loadChat();
+    });
+  };
+  $("#earlier").onclick = () => run($("#earlier"), () => loadChat(true));
+  $("#world-chat").addEventListener("close", () => {
+    chat = null;
+    chatRows = [];
+    $("#chat-text").value = "";
+  });
+  async function publicWardrobe(owner, before, previous = []) {
+    return ensure(async () => {
+      const result = await read(
+          "world/wardrobe/" + owner + (before ? "?before=" + before : ""),
+        ),
+        box = open(
+          result.title + " · 衣柜",
+          "只展示已发布的社区穿搭，私人试穿与尺寸不会公开",
+        ),
+        posts = previous.concat(result.posts),
+        grid = node("div", undefined, "world-list");
+      if (!posts.length)
+        box.append(
+          node(
+            "p",
+            "主人还没有发布穿搭。可以发消息交流一下喜欢的风格。",
+            "muted",
+          ),
+        );
+      for (const p of posts) {
+        const card = node("article", undefined, "list-card");
+        if (p.photos[0])
+          card.append(
+            image(
+              p.photos[0],
+              p.author.display_name +
+                "的穿搭：" +
+                (p.text || p.look.style || "服装展示"),
+            ),
+          );
+        card.append(
+          node("h3", p.text || p.look.style || "一套小衣裳"),
+          node("p", p.look.source === "ai" ? "AI 设计参考" : "实物穿搭"),
+        );
+        card.append(
+          button(p.saved ? "取消收藏" : "收藏这套", async () => {
+            await write("studio/save-look", { post_id: p.id, saved: !p.saved });
+            p.saved = !p.saved;
+            await publicWardrobe(owner, undefined, []);
+            toast("收藏已更新。");
+          }),
+        );
+        grid.append(card);
+      }
+      box.append(grid);
+      if (result.next)
+        controls(box, [
+          ["更多穿搭", () => publicWardrobe(owner, result.next, posts)],
+        ]);
+      controls(box, [["和主人聊天", () => person(owner)]]);
+    });
+  }
+  async function settings() {
+    return ensure(async () => {
+      const h = state.home,
+        box = open("装扮我的小家", "家门权限与角色外观会自动保存到你的账号"),
+        form = node("form", undefined, "settings-form");
+      $("#world-dialog").classList.add("house-settings");
+      function input(label, name, value, limit) {
+        const l = node("label", label),
+          i = node("input");
+        i.name = name;
+        i.value = value || "";
+        i.maxLength = limit;
+        l.append(i);
+        form.append(l);
+        return i;
+      }
+      input("小家名称", "title", h.title, 24).required = true;
+      input("欢迎留言", "welcome", h.welcome, 160);
+      const grid = node("div", undefined, "settings-grid");
+      function select(label, name, value, choices) {
+        const l = node("label", label),
+          s = node("select");
+        s.name = name;
+        for (const [v, t] of choices) {
+          const o = node("option", t);
+          o.value = v;
+          s.append(o);
+        }
+        s.value = value;
+        l.append(s);
+        grid.append(l);
+      }
+      select("谁能进家", "access", h.access, [
+        ["friends", "仅好友"],
+        ["public", "所有登录玩家"],
+        ["private", "仅自己"],
+      ]);
+      const palettes = [
+        ["rose", "莓果粉"],
+        ["sage", "鼠尾草绿"],
+        ["sky", "晴空蓝"],
+        ["honey", "蜂蜜棕"],
+      ];
+      select("屋顶与家具", "palette", h.palette, palettes);
+      select("人物服装", "outfit", h.outfit, palettes);
+      select("发色", "hair", h.hair, [
+        ["brown", "栗棕"],
+        ["black", "墨黑"],
+        ["cream", "奶金"],
+      ]);
+      select("肤色", "skin", h.skin, [
+        ["peach", "暖桃"],
+        ["tan", "麦棕"],
+        ["cocoa", "可可"],
+      ]);
+      form.append(grid);
+      const l = node("label", "允许访客打开我的展示衣柜", "check"),
+        check = node("input");
+      check.type = "checkbox";
+      check.name = "show_wardrobe";
+      check.checked = h.show_wardrobe;
+      l.prepend(check);
+      form.append(
+        l,
+        node(
+          "p",
+          "展示衣柜只收录你主动发布到社区的穿搭。原始身体图、尺寸、私人试穿和 3D 均不会自动公开。",
+          "muted",
+        ),
+      );
+      const save = node("button", "保存装扮与权限", "primary");
+      form.append(save);
+      const homePage = node("div", undefined, "settings-page"),
+        homeGrid = node("div", undefined, "settings-grid");
+      homeGrid.append(
+        form.querySelector('[name="title"]').parentElement,
+        form.querySelector('[name="access"]').parentElement,
+      );
+      homePage.append(
+        homeGrid,
+        form.querySelector('[name="welcome"]').parentElement,
+        l,
+        form.querySelector(".muted"),
+      );
+      const tabs = node("div", undefined, "settings-tabs");
+      const homeTab = button("家门与留言", () => showPage(false)),
+        styleTab = button("人物与配色", () => showPage(true));
+      function showPage(style) {
+        homePage.hidden = style;
+        grid.hidden = !style;
+        homeTab.setAttribute("aria-pressed", String(!style));
+        styleTab.setAttribute("aria-pressed", String(style));
+      }
+      tabs.append(homeTab, styleTab);
+      tabs.setAttribute("role", "group");
+      tabs.setAttribute("aria-label", "小家设置内容");
+      form.replaceChildren(tabs, homePage, grid, save);
+      showPage(false);
+      form.addEventListener(
+        "invalid",
+        (event) => showPage(!homePage.contains(event.target)),
+        true,
+      );
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        run(save, async () => {
+          const data = Object.fromEntries(new FormData(form));
+          data.show_wardrobe = check.checked;
+          await write("world/settings", data);
+          useState(await worldCall("heartbeat"));
+          $("#world-dialog").close();
+          toast("小家装扮已保存。");
+        });
+      };
+      box.append(form);
+    });
+  }
+  function help() {
+    const box = open("小镇生活指南", "慢慢走，也要好好保护自己的小世界");
+    const tips = [
+      [
+        "走动与互动",
+        "点空地自动绕开建筑和家具；点击门牌会走到门前。方向键、WASD 或屏幕方向键走动，E 打开附近物品，Esc 停止行走。",
+      ],
+      [
+        "衣柜与书桌",
+        "自己的衣柜打开原工作台，档案、四视图、3D 和设计功能都保留。别人的衣柜只展示其主动公开的穿搭。",
+      ],
+      [
+        "相遇与隐私",
+        "附近列表只显示实际连接的玩家；离开约 25 秒后会消失。好友权限调整、拉黑后，访客会被移出你的家。",
+      ],
+      [
+        "聊天与反馈",
+        "私聊、好友与社区共用同一账号和记录。遇到打扰可点玩家拉黑或举报；群聊和头像编辑仍在社区里。",
+      ],
+      [
+        "保存与联网",
+        "小家装扮保存在服务器账号中；人物位置是临时在线状态。当前采用轻量轮询同步，断线会停止行走，不会伪装成实时在线。",
+      ],
+    ];
+    for (const [title, content] of tips) {
+      box.append(node("h3", title), node("p", content, "muted"));
+    }
+    controls(box, [
+      [
+        "切换" + (night ? "白天" : "夜景"),
+        () => {
+          night = !night;
+          toast("已切换小镇光线。");
+        },
+      ],
+      [
+        "回到我家（解除卡住）",
+        () =>
+          ensure(async () => {
+            $("#world-dialog").close();
+            await enter("home:" + account.user.id);
+          }),
+      ],
+    ]);
+    if (account.user?.admin) controls(box, [["处理玩家反馈", reports]]);
+  }
+  async function reports() {
+    const data = await read("world/reports"),
+      box = open("玩家反馈", "仅管理员可见");
+    if (!data.reports.length)
+      box.append(node("p", "目前没有待处理反馈。", "muted"));
+    for (const r of data.reports) {
+      const row = node("article", undefined, "list-card");
+      row.append(
+        node("h3", r.reporter_name + " → " + r.peer_name),
+        node("p", r.reason),
+        button("标为已处理", async () => {
+          await write("world/report-resolve", { id: r.id });
+          await reports();
+        }),
+      );
+      box.append(row);
+    }
+  }
+  $("#join").onclick = () => run($("#join"), join);
+  $("#preview").onclick = () => {
+    $("#intro").hidden = true;
+    active = true;
+    canvas.focus();
+  };
+  $("#account").onclick = () =>
+    run($("#account"), async () => {
+      if (!account.user) {
+        openAuth(join);
+        return;
+      }
+      const box = open("我的小镇账号", account.user.name);
+      controls(box, [
+        [
+          "进入我的小家",
+          () =>
+            ensure(async () => {
+              $("#world-dialog").close();
+              await enter("home:" + account.user.id);
+            }),
+          true,
+        ],
+        ["小家装扮", settings],
+        [
+          "退出登录",
+          async () => {
+            if (mode === "live") await worldCall("leave");
+            await api("auth/logout", {});
+            account.user = null;
+            clearPrivate();
+            toast("已退出登录。");
+          },
+        ],
+      ]);
+    });
+  $("#go-home").onclick = () =>
+    run($("#go-home"), () => {
+      if (mode === "preview" && active) return enter("home:preview");
+      return ensure(() => enter("home:" + account.user.id));
+    });
+  $("#go-city").onclick = () =>
+    run($("#go-city"), async () => {
+      if (!active) {
+        $("#intro").hidden = true;
+        active = true;
+      }
+      await enter("city");
+    });
+  $("#my-wardrobe").onclick = () => run($("#my-wardrobe"), () => tools());
+  $("#my-design").onclick = () => run($("#my-design"), () => tools());
+  $("#settings").onclick = () => run($("#settings"), settings);
+  $("#storage-dismiss").onclick = () => {
+    storageAcknowledged.add(account.user?.id);
+    $("#storage-warning").hidden = true;
+  };
+  $("#neighbors").onclick = () => run($("#neighbors"), neighbors);
+  $("#open-mail").onclick = () => run($("#open-mail"), mail);
+  $("#help").onclick = help;
+  $("#interact").onclick = () =>
+    run($("#interact"), () => interact(map.nearest(state)));
+  $("#reconnect").onclick = () =>
+    run($("#reconnect"), async () => {
+      await bootstrap();
+      if (account.user) await join();
+      else connection("登录后可以进入真实小镇；示意地图仍可游览。");
+    });
+  document
+    .querySelectorAll("[data-close]")
+    .forEach((b) => (b.onclick = () => $("#" + b.dataset.close).close()));
+  for (const d of document.querySelectorAll("dialog"))
+    d.addEventListener("close", () => {
+      held = "";
+      if (!document.querySelector("dialog[open]"))
+        canvas.focus({ preventScroll: true });
+    });
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!active || document.querySelector("dialog[open]")) return;
+    const r = canvas.getBoundingClientRect(),
+      [x, y] = geometry.at(e.clientX - r.left, e.clientY - r.top);
+    const player = state.players.find(
+      (p) =>
+        p.user.id !== myId() &&
+        Math.abs(p.x - x) <= 0.75 &&
+        Math.abs(p.y - y) <= 1.2,
+    );
+    if (player) {
+      run(null, () => person(player.user.id));
+      return;
+    }
+    const point = map
+      .points(state)
+      .find(
+        (p) =>
+          x >= p.rect[0] &&
+          y >= p.rect[1] &&
+          x < p.rect[0] + p.rect[2] &&
+          y < p.rect[1] + p.rect[3],
+      );
+    route(point ? [point.x, point.y] : [x, y], point);
+    canvas.focus({ preventScroll: true });
+  });
+  const directions = {
+    ArrowUp: "up",
+    ArrowDown: "down",
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    w: "up",
+    s: "down",
+    a: "left",
+    d: "right",
+  };
+  function beginDirection(direction) {
+    held = direction;
+    pendingPoint = null;
+    destination = null;
+    const [x, y] = moveVectors[direction];
+    path = map.walkable(state.room, state.x + x, state.y + y)
+      ? [[state.x + x, state.y + y]]
+      : [];
+    tick();
+  }
+  window.addEventListener("keydown", (e) => {
+    if (
+      !active ||
+      document.querySelector("dialog[open]") ||
+      /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
+    )
+      return;
+    const direction = directions[e.key] || directions[e.key.toLowerCase()];
+    if (direction) {
+      e.preventDefault();
+      if (!e.repeat) beginDirection(direction);
+    } else if (e.key.toLowerCase() === "e") {
+      e.preventDefault();
+      if (!e.repeat) run(null, () => interact(map.nearest(state)));
+    } else if (e.key === "Escape") {
+      path = [];
+      held = "";
+      pendingPoint = null;
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (directions[e.key] || directions[e.key.toLowerCase()]) held = "";
+  });
+  window.addEventListener("blur", () => {
+    held = "";
+    path = [];
+  });
+  document.querySelectorAll("[data-move]").forEach((b) => {
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (!active || document.querySelector("dialog[open]")) return;
+      beginDirection(b.dataset.move);
+      b.setPointerCapture?.(e.pointerId);
+    });
+    for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+      b.addEventListener(event, () => {
+        held = "";
+      });
+    b.addEventListener("click", (e) => {
+      if (e.detail === 0 && active) {
+        const [a, b] = moveVectors[e.currentTarget.dataset.move];
+        route([state.x + a, state.y + b]);
+      }
+    });
+  });
+  function resize() {
+    const r = canvas.getBoundingClientRect(),
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  function frame(now) {
+    frameId = 0;
+    if (document.hidden) return;
+    if (now - lastFrame > 30) {
+      lastFrame = now;
+      const r = canvas.getBoundingClientRect(),
+        players = state.players.map((p) => {
+          const v = visuals.get(p.user.id);
+          if (!v) return p;
+          const at = interpolate(v, now);
+          return {
+            ...p,
+            drawX: at.x,
+            drawY: at.y,
+            moving: Math.abs(at.x - v.x) + Math.abs(at.y - v.y) > 0.02,
+          };
+        });
+      geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
+        myId: myId(),
+        tile: r.width < 760 ? 29 : 35,
+        time: reduced.matches ? 0 : now,
+        target: destination,
+        night,
+      });
+    }
+    frameId = requestAnimationFrame(frame);
+  }
+  frameId = requestAnimationFrame(frame);
+  async function tick() {
+    if (document.hidden || !active || syncing) return;
+    syncing = true;
+    try {
+      const modal = Boolean(document.querySelector("dialog[open]"));
+      if (held && !modal && !path.length) {
+        const [dx, dy] = moveVectors[held],
+          steps = [];
+        let [x, y] = [state.x, state.y];
+        for (let i = 0; i < 3; i++) {
+          if (!map.walkable(state.room, x + dx, y + dy)) break;
+          x += dx;
+          y += dy;
+          steps.push([x, y]);
+        }
+        path = steps;
+      }
+      if (path.length && !modal) {
+        const steps = path.splice(0, 3);
+        if (mode === "live") useState(await worldCall("move", { steps }));
+        else {
+          const [x, y] = steps.at(-1);
+          useState({
+            ...state,
+            x,
+            y,
+            players: [
+              {
+                ...state.players[0],
+                x,
+                y,
+                direction:
+                  x > state.x
+                    ? "right"
+                    : x < state.x
+                      ? "left"
+                      : y > state.y
+                        ? "down"
+                        : "up",
+              },
+            ],
+          });
+        }
+        lastSync = Date.now();
+        if (!path.length && pendingPoint) {
+          const point = pendingPoint;
+          pendingPoint = null;
+          destination = null;
+          await run(null, () => interact(point));
+        }
+      } else if (mode === "live" && Date.now() - lastSync > 2800) {
+        useState(await worldCall("heartbeat"));
+        lastSync = Date.now();
+        connection("");
+      }
+      if (mode === "live" && Date.now() - lastMail > 12000) {
+        lastMail = Date.now();
+        read("conversations")
+          .then(updateMailCount)
+          .catch(() => {});
+      }
+      if (chat && Date.now() - lastChatPoll > 2800) {
+        lastChatPoll = Date.now();
+        await loadChat();
+      }
+    } catch (e) {
+      path = [];
+      held = "";
+      pendingPoint = null;
+      if (e.status === 401) {
+        account.user = null;
+        clearPrivate();
+        openAuth(join, "登录已过期，请重新登录。");
+      } else if (/其他窗口/.test(e.message)) {
+        active = false;
+        connection(e.message);
+      } else {
+        connection(e.message);
+      }
+    } finally {
+      syncing = false;
+    }
+  }
+  let lastChatPoll = 0,
+    timer = setInterval(tick, 420);
+  document.addEventListener("visibilitychange", () => {
+    held = "";
+    path = [];
+    if (!document.hidden) {
+      lastSync = 0;
+      if (!frameId) frameId = requestAnimationFrame(frame);
+    } else {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+    clearInterval(timer);
+    held = "";
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      timer = setInterval(tick, 420);
+      lastSync = 0;
+      if (!frameId) frameId = requestAnimationFrame(frame);
+    }
+  });
+  updateScene();
+  bootstrap().catch((e) => connection(e.message + " 示意地图仍可游览。"));
+})();

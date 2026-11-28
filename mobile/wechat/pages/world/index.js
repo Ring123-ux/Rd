@@ -1,0 +1,630 @@
+const map = require("../../services/world-map");
+const social = require("../../services/social");
+const vectors = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
+const colors = ["rose", "sage", "sky", "honey"];
+function preview() {
+  const user = { id: "preview", display_name: "旅行者" },
+    home = {
+      owner: user,
+      mine: true,
+      title: "示意小家",
+      can_visit: true,
+      access: "private",
+      show_wardrobe: false,
+      palette: "rose",
+      outfit: "rose",
+      hair: "brown",
+      skin: "peach",
+      welcome: "",
+      lot: 5,
+      neighborhood: 0,
+    };
+  return {
+    room: "city",
+    x: 21,
+    y: 32,
+    players: [
+      { user, x: 21, y: 32, outfit: "rose", hair: "brown", skin: "peach" },
+    ],
+    houses: [home],
+    home,
+    neighborhood: 0,
+    neighborhoods: 1,
+  };
+}
+Page({
+  data: {
+    live: false,
+    ready: false,
+    busy: false,
+    intro: true,
+    error: "",
+    scene: "欢迎来到小衣镇",
+    presence: "示意游览 · 未联网",
+    near: "",
+    sheet: "",
+    houses: [],
+    page: 1,
+    pages: 1,
+    ownerName: "",
+    settings: {},
+    decorTab: false,
+    accessLabels: ["仅好友", "所有登录玩家", "仅自己"],
+    colorLabels: ["莓果粉", "鼠尾草绿", "晴空蓝", "蜂蜜棕"],
+    hairLabels: ["栗棕", "墨黑", "奶金"],
+    skinLabels: ["暖桃", "麦棕", "可可"],
+    access: 0,
+    palette: 0,
+    outfit: 0,
+    hair: 0,
+    skin: 0,
+    posts: [],
+    more: null,
+    ephemeral: false,
+  },
+  onLoad() {
+    this.api = social.forMode(false);
+    this.scene = preview();
+    this.path = [];
+    this.visuals = new Map();
+    this.epoch = 0;
+    this.command = Promise.resolve();
+  },
+  onReady() {
+    wx.createSelectorQuery()
+      .in(this)
+      .select("#town")
+      .fields({ node: true, size: true })
+      .exec((rows) => {
+        const r = rows[0];
+        if (!r || !r.node) {
+          this.setData({ error: "当前微信版本不支持像素画布，请更新微信。" });
+          return;
+        }
+        this.canvas = r.node;
+        this.ctx = r.node.getContext("2d");
+        this.width = r.width;
+        this.height = r.height;
+        const info = wx.getWindowInfo
+            ? wx.getWindowInfo()
+            : wx.getSystemInfoSync(),
+          dpr = Math.min(2, info.pixelRatio || 1);
+        this.canvas.width = r.width * dpr;
+        this.canvas.height = r.height * dpr;
+        this.ctx.scale(dpr, dpr);
+        this.paint(0);
+        this.setData({ ready: true });
+        this.animate();
+      });
+  },
+  onShow() {
+    this.visible = true;
+    this.setData({ busy: false });
+    const epoch = ++this.epoch;
+    this.refresh(epoch);
+    if (this.canvas) this.animate();
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.tick(), 420);
+  },
+  onHide() {
+    this.stop();
+  },
+  onUnload() {
+    this.stop();
+  },
+  stop() {
+    this.visible = false;
+    this.epoch++;
+    this.held = "";
+    this.path = [];
+    clearInterval(this.timer);
+    if (this.canvas && this.frame) this.canvas.cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  },
+  async refresh(epoch) {
+    try {
+      const account = await this.api.bootstrap();
+      if (!this.visible || epoch !== this.epoch) return;
+      this.account = account;
+      this.setData({ ephemeral: account.ephemeral_storage });
+      if (!account.user) {
+        this.live = false;
+        this.scene = preview();
+        this.setData({ live: false, intro: true });
+        this.update();
+        return;
+      }
+      if (this.live || this.pendingJoin) {
+        this.pendingJoin = false;
+        await this.join();
+      }
+    } catch (e) {
+      if (this.visible && epoch === this.epoch) this.fail(e);
+    }
+  },
+  async world(path, body = {}) {
+    const token = this.clientId;
+    const task = this.command
+      .catch(() => {})
+      .then(() => this.api.worldWrite(path, { ...body, client_id: token }));
+    this.command = task;
+    return task;
+  },
+  async join() {
+    if (this.data.busy) return;
+    this.setData({ busy: true, error: "" });
+    const epoch = this.epoch;
+    try {
+      if (!this.account?.user) {
+        this.pendingJoin = true;
+        wx.navigateTo({ url: "/pages/profiles/index" });
+        return;
+      }
+      this.clientId = Array.from({ length: 32 }, () =>
+        Math.floor(Math.random() * 16).toString(16),
+      ).join("");
+      const state = await this.world("join");
+      if (!this.visible || epoch !== this.epoch) return;
+      this.live = true;
+      this.apply(state);
+      this.lastSync = Date.now();
+      this.setData({ live: true, intro: false });
+    } catch (e) {
+      if (this.visible && epoch === this.epoch) this.fail(e);
+    } finally {
+      if (this.visible && epoch === this.epoch) this.setData({ busy: false });
+    }
+  },
+  startPreview() {
+    this.setData({ intro: false });
+  },
+  update() {
+    const s = this.scene,
+      me = this.live ? this.account.user.id : "preview",
+      near = map.nearest(s);
+    this.setData({
+      scene:
+        s.room === "city"
+          ? "小衣镇 · 第 " + (s.neighborhood + 1) + " 街区"
+          : s.visiting?.title || "我的小家",
+      presence: this.live
+        ? "附近 " + s.players.filter((p) => p.user.id !== me).length + " 位娃友"
+        : "示意游览 · 未联网",
+      near: near?.title || "",
+      houses: s.houses.map((h) => ({
+        ...h,
+        key: h.owner.id,
+        accessLabel: {
+          public: "开放拜访",
+          friends: "好友可进",
+          private: "暂不接待",
+        }[h.access],
+      })),
+      page: s.neighborhood + 1,
+      pages: s.neighborhoods,
+    });
+  },
+  apply(next) {
+    if (
+      next.room !== this.scene.room ||
+      next.neighborhood !== this.scene.neighborhood
+    ) {
+      this.path = [];
+      this.point = null;
+      this.visuals.clear();
+    }
+    const now = Date.now();
+    for (const p of next.players) {
+      const old = this.visuals.get(p.user.id);
+      let x = p.x,
+        y = p.y;
+      if (old) {
+        const f = Math.min(1, (now - old.time) / 340);
+        x = old.fromX + (old.x - old.fromX) * f;
+        y = old.fromY + (old.y - old.fromY) * f;
+      }
+      this.visuals.set(p.user.id, {
+        fromX: x,
+        fromY: y,
+        x: p.x,
+        y: p.y,
+        time: now,
+      });
+    }
+    const ids = new Set(next.players.map((p) => p.user.id));
+    for (const id of this.visuals.keys())
+      if (!ids.has(id)) this.visuals.delete(id);
+    this.scene = next;
+    this.update();
+    if (next.ejected) {
+      this.setData({ sheet: "", posts: [] });
+      wx.showToast({ title: "家门权限已调整，已回小镇", icon: "none" });
+    }
+  },
+  paint(time) {
+    if (!this.ctx) return;
+    const now = Date.now(),
+      players = this.scene.players.map((p) => {
+        const v = this.visuals.get(p.user.id);
+        if (!v) return p;
+        const f = Math.min(1, (now - v.time) / 340);
+        return {
+          ...p,
+          drawX: v.fromX + (v.x - v.fromX) * f,
+          drawY: v.fromY + (v.y - v.fromY) * f,
+          moving: f < 1,
+        };
+      });
+    this.geometry = map.draw(
+      this.ctx,
+      { ...this.scene, players },
+      this.width,
+      this.height,
+      {
+        myId: this.live ? this.account.user.id : "preview",
+        tile: 29,
+        time,
+        target: this.target,
+      },
+    );
+  },
+  animate() {
+    if (!this.visible || !this.canvas || this.frame) return;
+    const loop = (time) => {
+      this.frame = 0;
+      if (!this.visible) return;
+      if (!this.lastPaint || time - this.lastPaint > 32) {
+        this.lastPaint = time;
+        this.paint(time);
+      }
+      this.frame = this.canvas.requestAnimationFrame(loop);
+    };
+    this.frame = this.canvas.requestAnimationFrame(loop);
+  },
+  touchStart(e) {
+    this.touch = e.touches[0];
+  },
+  tapMap(e) {
+    if (this.data.intro || this.data.sheet || !this.geometry) return;
+    const t = e.changedTouches[0];
+    if (this.touch && Math.hypot(t.x - this.touch.x, t.y - this.touch.y) > 12)
+      return;
+    const [x, y] = this.geometry.at(t.x, t.y),
+      me = this.live ? this.account.user.id : "preview";
+    const peer = this.scene.players.find(
+      (p) =>
+        p.user.id !== me && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1.5,
+    );
+    if (peer) {
+      this.player(peer.user);
+      return;
+    }
+    const point = map
+      .points(this.scene)
+      .find(
+        (p) =>
+          x >= p.rect[0] &&
+          y >= p.rect[1] &&
+          x < p.rect[0] + p.rect[2] &&
+          y < p.rect[1] + p.rect[3],
+      );
+    this.route(point ? [point.x, point.y] : [x, y], point);
+  },
+  route(target, point) {
+    const path = map.path(
+      this.scene.room,
+      [this.scene.x, this.scene.y],
+      target,
+    );
+    if (
+      !path.length &&
+      (target[0] !== this.scene.x || target[1] !== this.scene.y)
+    ) {
+      wx.showToast({ title: "那里走不过去", icon: "none" });
+      return;
+    }
+    this.path = path;
+    this.target = target;
+    this.point = point;
+    if (!path.length && point) {
+      this.point = null;
+      this.interact(point);
+    }
+  },
+  startMove(e) {
+    this.held = e.currentTarget.dataset.direction;
+    this.point = null;
+    const [x, y] = vectors[this.held];
+    this.path = map.walkable(
+      this.scene.room,
+      this.scene.x + x,
+      this.scene.y + y,
+    )
+      ? [[this.scene.x + x, this.scene.y + y]]
+      : [];
+    this.tick();
+  },
+  stopMove() {
+    this.held = "";
+  },
+  async tick() {
+    if (!this.visible || this.data.intro || this.syncing || this.data.busy)
+      return;
+    this.syncing = true;
+    const epoch = this.epoch;
+    try {
+      if (this.held && !this.data.sheet && !this.path.length) {
+        const [dx, dy] = vectors[this.held],
+          steps = [];
+        let x = this.scene.x,
+          y = this.scene.y;
+        for (let n = 0; n < 3; n++) {
+          if (!map.walkable(this.scene.room, x + dx, y + dy)) break;
+          x += dx;
+          y += dy;
+          steps.push([x, y]);
+        }
+        this.path = steps;
+      }
+      if (this.path.length && !this.data.sheet) {
+        const steps = this.path.splice(0, 3);
+        let next;
+        if (this.live) next = await this.world("move", { steps });
+        else {
+          const [x, y] = steps[steps.length - 1];
+          next = {
+            ...this.scene,
+            x,
+            y,
+            players: [{ ...this.scene.players[0], x, y }],
+          };
+        }
+        if (!this.visible || epoch !== this.epoch) return;
+        this.apply(next);
+        this.lastSync = Date.now();
+        if (!this.path.length && this.point) {
+          const p = this.point;
+          this.point = null;
+          this.target = null;
+          await this.interact(p);
+        }
+      } else if (this.live && Date.now() - this.lastSync > 2800) {
+        const next = await this.world("heartbeat");
+        if (this.visible && epoch === this.epoch) {
+          this.apply(next);
+          this.lastSync = Date.now();
+        }
+      }
+    } catch (e) {
+      if (this.visible && epoch === this.epoch) {
+        this.path = [];
+        this.held = "";
+        this.fail(e);
+      }
+    } finally {
+      this.syncing = false;
+    }
+  },
+  fail(error) {
+    this.setData({ error: error.message });
+    if (error.status === 401) {
+      this.live = false;
+      this.scene = preview();
+      this.setData({ live: false, intro: true, sheet: "", posts: [] });
+    }
+    if (/其他窗口/.test(error.message)) {
+      this.live = false;
+      this.setData({ live: false, intro: true });
+    }
+  },
+  async enter(room, neighborhood = this.scene.neighborhood) {
+    this.path = [];
+    this.point = null;
+    this.held = "";
+    this.setData({ sheet: "", error: "" });
+    const epoch = this.epoch;
+    try {
+      if (!this.live) {
+        const next = {
+          ...this.scene,
+          room,
+          neighborhood: 0,
+          x: room === "city" ? 21 : 11,
+          y: room === "city" ? 32 : 14,
+          visiting: room === "city" ? null : this.scene.home,
+        };
+        next.players = [{ ...next.players[0], x: next.x, y: next.y }];
+        this.apply(next);
+        return;
+      }
+      const next = await this.world("enter", { room, neighborhood });
+      if (this.visible && epoch === this.epoch) this.apply(next);
+    } catch (e) {
+      if (this.visible && epoch === this.epoch) this.fail(e);
+    }
+  },
+  goHome() {
+    if (!this.live) return this.enter("home:preview");
+    return this.enter("home:" + this.account.user.id);
+  },
+  goCity() {
+    this.setData({ intro: false });
+    return this.enter("city");
+  },
+  useNear() {
+    return this.interact(map.nearest(this.scene));
+  },
+  async interact(p) {
+    if (!p) return;
+    try {
+      if (p.kind === "house") {
+        if (!p.home) {
+          wx.showToast({ title: "小家还没有入住", icon: "none" });
+          return;
+        }
+        if (!p.home.can_visit) {
+          this.player(p.home.owner);
+          return;
+        }
+        return await this.enter("home:" + p.home.owner.id, p.home.neighborhood);
+      }
+      if (p.kind === "exit") return await this.goCity();
+      if (p.kind === "wardrobe") {
+        if (
+          this.scene.room ===
+          "home:" + (this.live ? this.account.user.id : "preview")
+        )
+          return this.wardrobe();
+        return await this.visitWardrobe();
+      }
+      if (p.kind === "album") return this.profiles();
+      if (p.kind === "design") return this.wardrobe();
+      if (p.kind === "mail") return this.inbox();
+      if (p.kind === "inspiration" || p.kind === "tailor")
+        return wx.navigateTo({
+          url:
+            "/pages/discover/index?section=" +
+            (p.kind === "tailor" ? "makers" : "looks"),
+        });
+      this.help();
+    } catch (e) {
+      this.fail(e);
+    }
+  },
+  profiles() {
+    wx.navigateTo({ url: "/pages/profiles/index" });
+  },
+  wardrobe() {
+    if (!this.account?.user) {
+      this.pendingJoin = true;
+      return this.profiles();
+    }
+    wx.navigateTo({ url: "/pages/profiles/index" });
+  },
+  inbox() {
+    if (!this.account?.user) return this.profiles();
+    wx.navigateTo({ url: "/pages/inbox/index" });
+  },
+  showNeighbors() {
+    this.path = [];
+    this.setData({ sheet: "neighbors" });
+  },
+  closeSheet() {
+    this.setData({ sheet: "", posts: [] });
+  },
+  visitHouse(e) {
+    const h = this.scene.houses.find(
+      (h) => h.owner.id === e.currentTarget.dataset.id,
+    );
+    if (h?.can_visit) return this.enter("home:" + h.owner.id, h.neighborhood);
+    if (h) this.player(h.owner);
+  },
+  previous() {
+    if (this.scene.neighborhood > 0)
+      return this.enter("city", this.scene.neighborhood - 1);
+  },
+  next() {
+    if (this.scene.neighborhood + 1 < this.scene.neighborhoods)
+      return this.enter("city", this.scene.neighborhood + 1);
+  },
+  player(user) {
+    if (!this.live) {
+      this.join();
+      return;
+    }
+    wx.showActionSheet({
+      itemList: ["发消息", "好友 / 头像 / 屏蔽", "拜访小家"],
+      success: async (r) => {
+        if (r.tapIndex === 0) social.navigate(social.chatUrl(user.id, false));
+        if (r.tapIndex === 1) social.navigate(social.memberUrl(user.id, false));
+        if (r.tapIndex === 2) await this.enter("home:" + user.id);
+      },
+    });
+  },
+  async visitWardrobe(before) {
+    if (!this.live) return this.join();
+    const owner = this.scene.visiting.owner.id,
+      epoch = this.epoch;
+    const result = await this.api.worldRead(
+      "wardrobe/" + owner + (before ? "?before=" + before : ""),
+    );
+    const posts = await Promise.all(
+      result.posts.map(async (p) => ({
+        ...p,
+        photoSrc: p.photos[0] ? await this.api.photo(p.photos[0]) : "",
+      })),
+    );
+    if (!this.visible || epoch !== this.epoch) return;
+    this.setData({
+      sheet: "wardrobe",
+      posts,
+      more: result.next,
+      ownerName: result.title,
+    });
+  },
+  async moreWardrobe() {
+    try {
+      await this.visitWardrobe(this.data.more);
+    } catch (e) {
+      this.fail(e);
+    }
+  },
+  openSettings() {
+    if (!this.live) return this.join();
+    const h = this.scene.home;
+    this.path = [];
+    this.setData({
+      sheet: "settings",
+      decorTab: false,
+      settings: h,
+      access: ["friends", "public", "private"].indexOf(h.access),
+      palette: colors.indexOf(h.palette),
+      outfit: colors.indexOf(h.outfit),
+      hair: ["brown", "black", "cream"].indexOf(h.hair),
+      skin: ["peach", "tan", "cocoa"].indexOf(h.skin),
+    });
+  },
+  changeSettingTab(e) {
+    this.setData({ decorTab: e.currentTarget.dataset.tab === "style" });
+  },
+  changeOption(e) {
+    this.setData({ [e.currentTarget.dataset.field]: Number(e.detail.value) });
+  },
+  async saveSettings(e) {
+    if (this.data.busy) return;
+    this.setData({ busy: true, error: "" });
+    const epoch = this.epoch;
+    try {
+      const d = this.data,
+        v = e.detail.value;
+      await this.api.worldWrite("settings", {
+        title: v.title,
+        welcome: v.welcome,
+        access: ["friends", "public", "private"][d.access],
+        show_wardrobe: v.wardrobe.includes("open"),
+        palette: colors[d.palette],
+        outfit: colors[d.outfit],
+        hair: ["brown", "black", "cream"][d.hair],
+        skin: ["peach", "tan", "cocoa"][d.skin],
+      });
+      const next = await this.world("heartbeat");
+      if (this.visible && epoch === this.epoch) {
+        this.apply(next);
+        this.closeSheet();
+        wx.showToast({ title: "小家装扮已保存", icon: "none" });
+      }
+    } catch (e) {
+      if (this.visible && epoch === this.epoch) this.fail(e);
+    } finally {
+      if (this.visible && epoch === this.epoch) this.setData({ busy: false });
+    }
+  },
+  help() {
+    wx.showModal({
+      title: "小镇生活指南",
+      content:
+        "点空地寻路，点家具互动。家门默认仅好友可进，衣柜只展示主动发布的社区穿搭；原图、尺寸、私人试穿与 3D 不会公开。附近玩家离线约 25 秒消失。点玩家可聊天、加好友或拉黑。卡住时点“回家”。",
+      showCancel: false,
+    });
+  },
+});
