@@ -2,78 +2,282 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <meta name="dollfit-frontend-version" content="2026.11.28-atelier-ux" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#fffdf9" />
+    <meta
+      name="description"
+      content="在娃衣小筑认识娃友、发现穿搭灵感，收藏喜欢的设计，为自己的娃娃定制一件小衣裳。"
+    />
     <title>娃友灵感馆 · 娃衣小筑</title>
-    <link rel="stylesheet" href="font-fix.css" />
+    <link
+      rel="preload"
+      href="assets/fonts/atelier-ui.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="community.css?v=20261127-studio" />
-    <link rel="stylesheet" href="atelier.css?v=20261127-studio" />
+    <link rel="stylesheet" href="atelier.css?v=20261128-ux" />
     <script defer src="studio-ui.js?v=20261127-studio"></script>
-    <script defer src="atelier.js?v=20261127-studio"></script>
+    <script defer src="atelier-preview.js?v=20261128-ux"></script>
+    <script defer src="atelier.js?v=20261128-ux"></script>
+    <script defer src="atelier-motion.js?v=20261128-ux"></script>
   </head>
-  <body>
-    <header>
-      <a class="studio-brand" href="index.html"
-        ><img src="assets/companion.svg" alt="" />娃衣小筑</a
-      >
-      <nav>
-        <a href="community.html">社区与聊天</a
-        ><a href="workbench.html">我的衣柜</a>
-      </nav>
+  <body class="atelier-page" id="studio-top">
+    <a class="skip-link" href="#studio-content">跳到灵感内容</a>
+    <header class="studio-header" id="studio-header">
+      <div class="header-bar">
+        <a class="studio-brand" href="index.html"
+          ><img
+            src="assets/companion.svg"
+            width="32"
+            height="32"
+            alt=""
+          />娃衣小筑</a
+        >
+        <nav class="site-nav" aria-label="主导航">
+          <div class="nav-disclosure" id="explore-nav">
+            <div class="nav-current">
+              <a href="atelier.html" aria-current="page">灵感馆</a
+              ><button
+                id="explore-toggle"
+                aria-label="展开灵感馆板块"
+                aria-controls="explore-menu"
+                aria-expanded="false"
+                type="button"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m2 4 4 4 4-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div id="explore-menu" class="nav-menu" hidden>
+              <p>今天想逛哪里？</p>
+              <a href="#studio-content" data-section="dolls"
+                >娃娃名片<span>认识同娃体的朋友</span></a
+              >
+              <a href="#studio-content" data-section="looks"
+                >穿搭灵感<span>收藏一件心动小衣裳</span></a
+              >
+              <a href="#studio-content" data-section="makers"
+                >手作工作室<span>发现适合你的作者</span></a
+              >
+              <a href="#studio-content" data-section="requests"
+                >我的定制<span>看看小衣裳做到哪了</span></a
+              >
+              <a href="#studio-content" data-section="events"
+                >一起玩<span>晒娃、投票与手作交流</span></a
+              >
+            </div>
+          </div>
+          <a href="community.html" class="community-nav">社区与聊天</a
+          ><a href="workbench.html">我的衣柜</a>
+        </nav>
+        <button id="header-account" class="account-button" type="button">
+          登录 / 注册
+        </button>
+      </div>
     </header>
     <main>
-      <section class="studio-hero">
-        <div>
-          <p>有同样的热爱，也有各自的小世界</p>
-          <h1>娃友灵感馆</h1>
-          <p>认识同好，收藏穿搭，把喜欢的衣服慢慢做出来。</p>
+      <section class="studio-hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">有同样的热爱，也有各自的小世界</p>
+          <h1 id="hero-title">让喜欢，<span>有一件小衣裳。</span></h1>
+          <p class="hero-description">
+            <span class="description-long"
+              >认识同好，收藏穿搭，把想象中的衣服慢慢做出来。</span
+            ><span class="description-compact"
+              >认识娃友，发现穿搭与手作灵感。</span
+            >
+          </p>
+          <p class="hero-stats" id="hero-stats">精选风格示例，先逛逛再加入。</p>
         </div>
         <div class="hero-actions">
-          <button id="new-look" class="primary">分享一套穿搭</button
-          ><button id="new-doll">公开我的娃</button>
+          <span class="magnetic-shell"
+            ><button
+              id="new-look"
+              aria-describedby="hero-action-hint"
+              class="primary"
+              type="button"
+            >
+              分享一套穿搭
+            </button></span
+          ><button
+            id="new-doll"
+            aria-describedby="hero-action-hint"
+            type="button"
+          >
+            公开我的娃
+          </button>
+          <p id="hero-action-hint">随时浏览，登录后分享与收藏。</p>
         </div>
-      </section>
-      <p id="studio-notice" role="status" hidden></p>
-      <p id="login-needed" class="card" hidden>
-        登录后可以打开你的娃娃名片和定制记录。<a href="community.html"
-          >去登录</a
+        <svg
+          class="hero-flower"
+          width="90"
+          height="90"
+          viewBox="0 0 90 90"
+          aria-hidden="true"
         >
-      </p>
-      <div id="studio-content" hidden>
+          <g fill="none" stroke="currentColor" stroke-width="1.2">
+            <path
+              d="M45 68c-9-5-28-9-27-23 0-11 11-11 15-7-9-10-4-24 6-23 9 1 10 13 9 19 2-16 15-20 20-11 5 10-4 18-13 21 14-4 24 4 18 14-5 9-17 6-28 10Z"
+            />
+            <path d="M44 45c0 14 3 25 8 34" />
+          </g>
+        </svg>
+      </section>
+      <div id="connection-state" class="connection-state" role="status">
+        <span class="brand-loader" aria-hidden="true">✿</span
+        ><span id="connection-copy">风格示例已就绪，正在连接娃友的小世界…</span>
+      </div>
+      <div id="studio-notice" role="alert" class="feedback-card" hidden>
+        <span id="studio-notice-text"></span
+        ><button id="studio-retry" type="button">重试</button>
+      </div>
+      <aside id="storage-note" class="storage-note" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <circle
+            cx="12"
+            cy="12"
+            r="9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+          <path d="M12 7v6m0 3v1" stroke="currentColor" stroke-width="1.8" />
+        </svg>
+        <p>
+          临时存储：重启或重新部署后数据可能丢失。重要作品请及时<a
+            href="workbench.html"
+            >下载保存</a
+          >。
+        </p>
+      </aside>
+      <section id="studio-content" aria-labelledby="section-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">DOLLFIT · INSPIRATION</p>
+            <h2 id="section-title">娃娃名片</h2>
+          </div>
+          <p id="section-description">从一张小名片，认识它的主人。</p>
+        </div>
         <nav class="tabs studio-tabs" aria-label="灵感馆导航">
-          <button data-section="dolls">娃娃名片</button
-          ><button data-section="looks">穿搭灵感</button
-          ><button data-section="makers">手作工作室</button
-          ><button data-section="requests">我的定制</button
-          ><button data-section="events">一起玩</button>
+          <button type="button" data-section="dolls" aria-pressed="true">
+            娃娃名片</button
+          ><button type="button" data-section="looks" aria-pressed="false">
+            穿搭灵感</button
+          ><button type="button" data-section="makers" aria-pressed="false">
+            手作工作室</button
+          ><button type="button" data-section="requests" aria-pressed="false">
+            我的定制</button
+          ><button type="button" data-section="events" aria-pressed="false">
+            一起玩
+          </button>
         </nav>
-        <form id="studio-filters" class="studio-filters">
+        <form id="studio-filters" class="studio-filters" hidden>
           <label>品牌<input name="brand" placeholder="品牌 / 自制作者" /></label
           ><label
             >娃体型号<input name="model" placeholder="型号或特殊体" /></label
-          ><label>风格<input name="style" placeholder="森系、学院风……" /></label
-          ><label id="source-filter"
+          ><label>风格<input name="style" placeholder="森系、学院风…" /></label
+          ><label id="source-filter" hidden
             >内容<select name="source">
               <option value="">全部</option>
               <option value="real">实物穿搭</option>
               <option value="ai">AI 设计稿</option>
             </select></label
-          ><button>筛选</button
-          ><button type="button" id="reset-filters">清除</button>
+          >
+          <div class="filter-actions">
+            <button class="primary" type="submit">筛选</button
+            ><button type="button" id="reset-filters">清除</button>
+          </div>
         </form>
         <div class="studio-tools">
-          <label class="compact-check"
-            ><input id="only-following" type="checkbox" />只看关注</label
-          ><label class="compact-check"
-            ><input id="only-saved" type="checkbox" />我的收藏</label
-          ><button id="recommend-dolls">寻找同娃体 / 同风格</button
-          ><button id="section-create"></button
-          ><button id="my-workshop">编辑我的工作室</button>
+          <div class="view-options">
+            <button
+              id="toggle-filters"
+              type="button"
+              aria-controls="studio-filters"
+              aria-expanded="false"
+            >
+              筛选与关注</button
+            ><label class="compact-check"
+              ><input id="only-following" type="checkbox" />只看关注</label
+            ><label class="compact-check" hidden
+              ><input id="only-saved" type="checkbox" />我的收藏</label
+            >
+          </div>
+          <div class="creation-options">
+            <button id="recommend-dolls" type="button">
+              寻找同娃体 / 同风格</button
+            ><button id="section-create" type="button">＋ 公开娃娃名片</button
+            ><button id="my-workshop" type="button" hidden>
+              编辑我的工作室
+            </button>
+          </div>
         </div>
-        <div id="studio-cards" class="studio-grid"></div>
-        <button id="studio-more" hidden>再看一些</button>
-      </div>
+        <p id="content-source" class="source-note" role="status">
+          以下为风格示例，不是用户真实作品、真实档案或全站统计。
+        </p>
+        <div
+          id="studio-cards"
+          class="studio-grid"
+          aria-label="内容列表"
+          aria-busy="true"
+        >
+          <div class="skeleton-tile" aria-hidden="true">
+            <div class="skeleton-cover"></div>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+          </div>
+          <div class="skeleton-tile" aria-hidden="true">
+            <div class="skeleton-cover"></div>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+          </div>
+          <div class="skeleton-tile" aria-hidden="true">
+            <div class="skeleton-cover"></div>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+          </div>
+        </div>
+        <button id="studio-more" class="more-button" type="button" hidden>
+          再看一些
+        </button>
+      </section>
+      <aside id="login-needed" class="login-card" hidden>
+        <span class="login-icon" aria-hidden="true">♡</span>
+        <div>
+          <h2>先认识一下，再一起玩。</h2>
+          <p>现在可看风格示例；登录后查看娃友作品、收藏穿搭和咨询定制。</p>
+        </div>
+        <button class="primary" id="login-entry" type="button">
+          登录 / 注册
+        </button>
+      </aside>
+      <footer class="studio-footer">
+        <span>娃衣小筑 · 把喜欢慢慢做出来</span
+        ><span>分享之前，也记得尊重每位作者的心意。</span>
+      </footer>
+      <noscript
+        ><p class="feedback-card">
+          互动功能需要 JavaScript。你仍可<a href="assets/atelier/garden.svg"
+            >查看森系风格示意</a
+          >，或前往<a href="community.html">社区登录页</a>。
+        </p></noscript
+      >
     </main>
-    <dialog id="studio-detail">
+    <dialog id="studio-detail" aria-labelledby="detail-title">
       <div class="dialog-heading">
         <h2 id="detail-title"></h2>
         <button type="button" data-close="studio-detail" aria-label="关闭详情">
@@ -83,7 +287,7 @@
       <p class="dialog-notice" role="status" hidden></p>
       <div id="detail-content"></div>
     </dialog>
-    <dialog id="studio-editor">
+    <dialog id="studio-editor" aria-labelledby="editor-title">
       <form id="studio-form" novalidate>
         <div class="dialog-heading">
           <h2 id="editor-title"></h2>
@@ -99,11 +303,99 @@
         <div id="editor-fields"></div>
         <div class="editor-footer">
           <button type="button" id="editor-prev">上一步</button
-          ><span id="editor-page"></span
+          ><span id="editor-page" aria-live="polite"></span
           ><button type="button" id="editor-next">下一步</button
           ><button id="editor-submit" class="primary">保存</button>
         </div>
       </form>
     </dialog>
+    <dialog
+      id="studio-auth"
+      aria-labelledby="auth-title"
+      aria-describedby="auth-context"
+    >
+      <form id="auth-form">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">欢迎回到小筑</p>
+            <h2 id="auth-title">登录后，把喜欢留下来。</h2>
+          </div>
+          <button
+            type="button"
+            data-close="studio-auth"
+            aria-label="关闭登录窗口"
+          >
+            ×
+          </button>
+        </div>
+        <p id="auth-context">登录后会留在当前页面。</p>
+        <div class="auth-modes" role="group" aria-label="登录方式">
+          <button type="button" data-auth-mode="login" aria-pressed="true">
+            登录</button
+          ><button type="button" data-auth-mode="register" aria-pressed="false">
+            注册
+          </button>
+        </div>
+        <p id="auth-error" role="alert" hidden></p>
+        <label
+          >用户名<input
+            id="auth-username"
+            required
+            autocomplete="username"
+            maxlength="32"
+            placeholder="3–32 位英文、数字或下划线" /></label
+        ><label
+          >密码<input
+            id="auth-password"
+            required
+            type="password"
+            autocomplete="current-password"
+            maxlength="128" /></label
+        ><label id="auth-invite-label" hidden
+          >邀请码<input
+            id="auth-invite"
+            maxlength="128"
+            autocomplete="off"
+            aria-describedby="invite-help"
+        /></label>
+        <p id="invite-help" class="auth-help" hidden>
+          目前采用邀请制注册。请向邀请你的站长或网站管理员索取邀请码；暂时没有邀请码，也可以先浏览风格示例。
+        </p>
+        <button id="auth-submit" class="primary" type="submit">
+          登录并返回灵感馆
+        </button>
+        <p class="auth-help">
+          使用原网站账号即可，登录成功会刷新状态并继续刚才的操作。
+        </p>
+      </form>
+    </dialog>
+    <div
+      id="studio-toast"
+      class="toast"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      hidden
+    ></div>
+    <button
+      id="back-to-top"
+      class="back-to-top"
+      type="button"
+      aria-label="回到顶部"
+      aria-hidden="true"
+      tabindex="-1"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="m6 14 6-6 6 6M12 8v12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+    <div id="studio-cursor" class="studio-cursor" aria-hidden="true"></div>
   </body>
 </html>

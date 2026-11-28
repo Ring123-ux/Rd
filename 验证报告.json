@@ -140,5 +140,42 @@
     "real_device_camera_share_xr_verified": false,
     "persistent_storage_required_for_runtime_data": true,
     "private_design_sharing_snapshot_verified": true
+  },
+  "atelier_ux_release": {
+    "version": "2026.11.28-atelier-ux",
+    "frontend_checks_passed": 42,
+    "new_ux_checks": 14,
+    "existing_studio_and_workbench_checks": 28,
+    "backend_runtime_changed": false,
+    "backend_tests_rerun": false,
+    "miniapp_changed": false,
+    "shared_studio_ui_and_community_css_changed": false,
+    "local_browser_viewports_verified": [
+      "desktop",
+      "760x800",
+      "390x650",
+      "320x568"
+    ],
+    "browser_login_resumes_share_form": true,
+    "keyboard_menu_escape_and_back_to_top_verified": true,
+    "narrow_viewport_horizontal_overflow": false,
+    "first_guest_card_top_at_390x650_px": 543.156,
+    "actual_cover_dimensions_px": [
+      168,
+      224
+    ],
+    "woff2_bytes": 104336,
+    "browser_document_fonts_check": true,
+    "static_assets_http_smoke_passed": true,
+    "bootstrap_http_status": 200,
+    "unauthenticated_studio_dolls_http_status": 401,
+    "guest_content": "Explicitly labelled, self-authored static editorial examples; no private records or invented global totals.",
+    "browser_api_transport": "Existing same-origin /api routes. No direct browser requests to tripo_base.",
+    "ephemeral_storage": "Conditional risk notice only; no backend or object-storage configuration changed.",
+    "reduced_motion_and_touch_logic_checked": true,
+    "real_touch_device_verified": false,
+    "actual_60fps_profiled": false,
+    "new_paid_generations": 0,
+    "render_new_release_verified": false
   }
 }

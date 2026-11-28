@@ -35,6 +35,11 @@
     "sha256": "f01d748a75eb195e6fd73201279bfb23f09036ddd360eb3e9ff40ef042acbc8a"
   },
   {
+    "path": "dollfit/ATELIER_UX_CHANGELOG.md",
+    "bytes": 7514,
+    "sha256": "2d94c456a3b63e05fb9fe48d59d1148d44df1b70049aae34c50436eaa8e16a28"
+  },
+  {
     "path": "dollfit/README.md",
     "bytes": 16967,
     "sha256": "92ccccf1e15d198ce990f9f05dd086c50076968e2dbb31196f816aadd2f1c671"
@@ -110,6 +115,26 @@
     "sha256": "83be3ee7824487a2cc9be36c2fe58c10c8f62e5ee13aaf05966c339498b11eb4"
   },
   {
+    "path": "dollfit/assets/atelier/empty.svg",
+    "bytes": 507,
+    "sha256": "1c03962cd3c83ac7c79a5045e2142870e65257782c1d6e3df37c9017e159fea0"
+  },
+  {
+    "path": "dollfit/assets/atelier/garden.svg",
+    "bytes": 3332,
+    "sha256": "d1264f844e564b94c45709c6d915f94ff532cdaf716d408831ac3b8698c72b8d"
+  },
+  {
+    "path": "dollfit/assets/atelier/moon.svg",
+    "bytes": 3050,
+    "sha256": "66d71084350aa4d84e9b466bc940474ba4f7e66dd1e85a9756c3e262d6f3fc61"
+  },
+  {
+    "path": "dollfit/assets/atelier/school.svg",
+    "bytes": 3332,
+    "sha256": "744f90e55b25485a1c30b2deb32348a88fb2cfdf93363581dc34b83dc18a9fdc"
+  },
+  {
     "path": "dollfit/assets/companion.svg",
     "bytes": 2783,
     "sha256": "5b9b2cecc909c6deb2865ae36ca017d692fce0b301862c30e7d3ce335565d83c"
@@ -128,6 +153,16 @@
     "path": "dollfit/assets/dragon.svg",
     "bytes": 1485,
     "sha256": "04c6c6eee5183a4e83a3989443bbaa077f7d30c540cfcc05862be38a55797e8a"
+  },
+  {
+    "path": "dollfit/assets/fonts/atelier-ui-LICENSE.txt",
+    "bytes": 4375,
+    "sha256": "d45891f8adfd21368c98e803603df1f575ff3fc4a6ec713ba7ccf0e3cba15b28"
+  },
+  {
+    "path": "dollfit/assets/fonts/atelier-ui.woff2",
+    "bytes": 104336,
+    "sha256": "e178a49b42c5ce8a8475d55103abf27051217978873adbd6592d4483575d27ef"
   },
   {
     "path": "dollfit/assets/fonts/happy-OFL.txt",
@@ -160,19 +195,29 @@
     "sha256": "ba9be5e317dd7b801a05fe2b3d9ecea6b88324fbe4a96efbf87551b318c567c8"
   },
   {
+    "path": "dollfit/atelier-motion.js",
+    "bytes": 13236,
+    "sha256": "4c3873f111e5ee88ffaae7ad0e5595a0c2a58abbb5f70ff79b34d28d7044b409"
+  },
+  {
+    "path": "dollfit/atelier-preview.js",
+    "bytes": 5012,
+    "sha256": "635fb40d5239afdea35fe1a0c56e6c3e6f7d9cd640a8d06df39b4e205038df61"
+  },
+  {
     "path": "dollfit/atelier.css",
-    "bytes": 6603,
-    "sha256": "9c6445dc693dbf90a8ef9cf86bd275e36e4a3c7df927970fb51a8ad36e7742a9"
+    "bytes": 30330,
+    "sha256": "d14dc304217df903106d342a22ad9d4931c7b169f0180e940309c9be88640b4c"
   },
   {
     "path": "dollfit/atelier.html",
-    "bytes": 4402,
-    "sha256": "237fe0f613e55100c8dc6e7850607205ad66da1251a703926c5dd74add7e7720"
+    "bytes": 15601,
+    "sha256": "70b2d5f5e751f14b6f7b19aa42be1e3c5c1700ae2186e8d2fa23bf84077159b7"
   },
   {
     "path": "dollfit/atelier.js",
-    "bytes": 30523,
-    "sha256": "44fd538838155c4e095591a78e912c67b6b4cc9231ec4823f5b698b13792f694"
+    "bytes": 51990,
+    "sha256": "a1bac3a8cdba40f131020d80c94be603adc1c9d5f132d1ed81df1a553483e1c1"
   },
   {
     "path": "dollfit/auth.js",
@@ -441,8 +486,13 @@
   },
   {
     "path": "dollfit/tests/package.json",
-    "bytes": 251,
-    "sha256": "14c3c43b30f872b662efee69ce8204a3e8805b6adacfb5f318c1e7bc8335edcd"
+    "bytes": 271,
+    "sha256": "8140aeb9ef57da5a92e35f36a62e1b260ce1f63d583daa0397abf3bf460b8d8f"
+  },
+  {
+    "path": "dollfit/tests/test_atelier_ux.cjs",
+    "bytes": 17541,
+    "sha256": "581ad524060d980242946fa981939737ece77488763c39d043359b75cbf0c26b"
   },
   {
     "path": "dollfit/tests/test_cloud.py",
@@ -468,6 +518,11 @@
     "path": "dollfit/tests/test_workbench.cjs",
     "bytes": 24348,
     "sha256": "1275690f413b04436eb28bda3baa011b815b1e8e1dca1337a385ca13746c61dd"
+  },
+  {
+    "path": "dollfit/tools/build_atelier_font.py",
+    "bytes": 1686,
+    "sha256": "a0869e0be9ad0778d7ab6aba6cf6d7b5ccb44bbda94a4d9ce4b137fa3cc38884"
   },
   {
     "path": "dollfit/viewer.html",
@@ -986,7 +1041,7 @@
   },
   {
     "path": "验证报告.json",
-    "bytes": 5248,
-    "sha256": "1831b743edbce2a9146752439b0422185656eeafbf475972a1d484ae45dfd3d6"
+    "bytes": 6760,
+    "sha256": "c9321afca53a35b8418c4a91fff46dd8f3b8027b2f1d8933ffeaf50c22e855f7"
   }
 ]
