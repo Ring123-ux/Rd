@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const map = require("../wechat/services/world-map");
+const Motion = require("../wechat/services/world-motion");
 const owner = "a".repeat(32);
 function state() {
   const user = { id: owner, display_name: "本机测试" },
@@ -34,6 +35,12 @@ function state() {
 }
 function load(api = {}) {
   let definition;
+  let clock = 10000;
+  class ClockDate extends Date {
+    static now() {
+      return clock;
+    }
+  }
   const wx = { showToast() {}, navigateTo() {}, showModal() {} };
   vm.runInNewContext(
     fs.readFileSync(
@@ -44,10 +51,15 @@ function load(api = {}) {
       Page: (p) => (definition = p),
       wx,
       console,
+      Date: ClockDate,
       setInterval: () => 0,
       clearInterval() {},
       require: (name) =>
-        name.endsWith("/world-map") ? map : { forMode: () => api },
+        name.endsWith("/world-map")
+          ? map
+          : name.endsWith("/world-motion")
+            ? Motion
+            : { forMode: () => api },
     },
   );
   const p = {
@@ -60,6 +72,13 @@ function load(api = {}) {
   p.account = { user: { id: owner } };
   p.live = true;
   p.scene = state();
+  p.motion.reset(p.scene);
+  p.advance = (ms) => {
+    for (let t = 0; t < ms; t += 16) {
+      clock += Math.min(16, ms - t);
+      p.advanceLocal(clock);
+    }
+  };
   p.setData({ live: true, intro: false });
   return p;
 }
@@ -67,14 +86,14 @@ const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
 };
 
-test("native quick direction tap sends one authoritative step", async () => {
-  let steps;
+test("native quick direction tap walks before publishing its latest position", async () => {
+  let target;
   const p = load({
     worldWrite: async (action, body) => {
-      assert.equal(action, "move");
-      steps = body.steps;
+      assert.equal(action, "sync");
+      target = body.target;
       const s = state();
-      [s.x, s.y] = body.steps.at(-1);
+      [s.x, s.y] = body.target;
       s.players[0].x = s.x;
       s.players[0].y = s.y;
       return s;
@@ -83,8 +102,11 @@ test("native quick direction tap sends one authoritative step", async () => {
   p.clientId = "b".repeat(32);
   p.startMove({ currentTarget: { dataset: { direction: "up" } } });
   p.stopMove();
-  await settle();
-  assert.deepEqual(JSON.parse(JSON.stringify(steps)), [[11, 13]]);
+  p.advance(160);
+  assert.equal(p.scene.y, 13);
+  assert.equal(target, undefined);
+  await p.tick(true);
+  assert.deepEqual(JSON.parse(JSON.stringify(target)), [11, 13]);
   assert.equal(p.scene.y, 13);
 });
 
@@ -93,13 +115,17 @@ test("native background transition ignores a late movement response", async () =
   const p = load({ worldWrite: () => new Promise((r) => (finish = r)) });
   p.clientId = "b".repeat(32);
   p.startMove({ currentTarget: { dataset: { direction: "up" } } });
+  p.stopMove();
+  p.advance(160);
+  const pending = p.tick(true);
   await settle();
   p.onHide();
   const s = state();
   s.y = 13;
   finish(s);
+  await pending;
   await settle();
-  assert.equal(p.scene.y, 14);
+  assert.equal(p.scene.y, 13);
   assert.equal(p.visible, false);
 });
 
@@ -132,4 +158,15 @@ test("native WXML conditions are bound expressions, so hidden sheets cannot cove
   const matches = [...source.matchAll(/wx:if="([^"]*)"/g)];
   assert.ok(matches.length >= 10);
   assert.ok(matches.every((m) => m[1].startsWith("{{") && m[1].endsWith("}}")));
+});
+
+test("native offline walking does not pretend house settings were saved", () => {
+  const p = load();
+  p.netOffline = true;
+  p.openSettings();
+  assert.equal(p.data.sheet, "");
+  p.startMove({ currentTarget: { dataset: { direction: "left" } } });
+  p.stopMove();
+  p.advance(160);
+  assert.equal(p.scene.x, 10);
 });

@@ -218,5 +218,37 @@
     "miniapp_real_device_canvas_verified": false,
     "long_duration_multiplayer_load_tested": false,
     "render_new_release_verified": false
+  },
+  "local_motion_release": {
+    "version": "2026.11.29-local-motion",
+    "backend_checks_passed": 56,
+    "frontend_checks_passed": 68,
+    "new_backend_motion_checks": 4,
+    "new_shared_clock_checks": 5,
+    "web_checks_passed": 58,
+    "native_checks_passed": 10,
+    "wxml_files_compiled": 23,
+    "wxss_files_compiled": 18,
+    "original_handoff_files_synced": 3,
+    "cell_duration_ms": 160,
+    "moving_sync_minimum_interval_ms": 800,
+    "stationary_sync_ms": 2800,
+    "network_requests_in_flight_maximum": 1,
+    "offline_retry_delay_ms": [
+      3000,
+      15000
+    ],
+    "browser_artificial_reply_delay_ms": 2000,
+    "browser_delayed_sync_walking_verified": true,
+    "browser_offline_walking_verified": true,
+    "browser_offline_scene_change_blocked": true,
+    "browser_auto_recovery_verified": true,
+    "browser_js_errors": 0,
+    "old_reply_cannot_rewind_local_avatar": true,
+    "reconnect_rechecks_house_acl": true,
+    "offline_refresh_supported": false,
+    "native_real_device_verified": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }

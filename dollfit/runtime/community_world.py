@@ -1,5 +1,6 @@
 """Opt-in pixel town. Persistent homes, short-lived presence, existing social ACLs."""
 from contextlib import closing
+from collections import deque
 import re
 import time
 
@@ -44,6 +45,9 @@ def init():
                 UNIQUE(reporter,request_id)
             );
         ''')
+        columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
+        if 'motion_sequence' not in columns:
+            conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
 
 
 def integer(value, low, high):
@@ -108,6 +112,23 @@ def current(conn, viewer, client_id):
     if not row or row['client_id'] != client_id:
         raise ValueError('小世界已在其他窗口打开，请点击重新进入。')
     return row
+
+
+def route_distance(room, start, target):
+    """Bounded BFS on the same grid as clients; crossing a wall is never a valid shortcut."""
+    if not walkable(room, *target):
+        return None
+    queue, visited = deque([(start[0], start[1], 0)]), {tuple(start)}
+    while queue:
+        x, y, distance = queue.popleft()
+        if (x, y) == tuple(target):
+            return distance
+        for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+            point = (x + dx, y + dy)
+            if point not in visited and walkable(room, *point):
+                visited.add(point)
+                queue.append((*point, distance + 1))
+    return None
 
 
 def relocate(conn, viewer, room, neighborhood=0):
@@ -198,7 +219,7 @@ def write(path, body, user, request_id):
             own = home(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?, ?,11,14,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
-                room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved''',
+                room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved,motion_sequence=0''',
                          (viewer, client_id, 'home:' + viewer, (own['id'] - 1) // 12, time.time(), time.time()))
             return snapshot(conn, user, client_id)
         if path == 'settings':
@@ -238,6 +259,38 @@ def write(path, body, user, request_id):
             if not isinstance(room, str):
                 raise ValueError('房间无效。')
             relocate(conn, viewer, room, body.get('neighborhood', me['neighborhood']))
+        elif path == 'sync':
+            sequence = integer(body.get('sequence'), 1, social.LAST_ID)
+            # A retry after a lost response acknowledges the original commit, never moves twice.
+            if sequence <= me['motion_sequence']:
+                result = snapshot(conn, user, client_id)
+                result['motion_ack'] = me['motion_sequence']
+                return result
+            if me['room'] != 'city' and not can_visit(conn, viewer, home(conn, me['room'][5:])):
+                result = snapshot(conn, user, client_id)
+                result.update(motion_ack=sequence, motion_corrected=True)
+                return result
+            target = body.get('target')
+            if not isinstance(target, list) or len(target) != 2 or any(type(v) is not int for v in target):
+                raise ValueError('行走位置无效。')
+            same_room = body.get('room') == me['room'] and body.get('neighborhood') == me['neighborhood']
+            distance = route_distance(me['room'], (me['x'], me['y']), target) if same_room else None
+            elapsed = min(60, max(0, time.time() - me['moved']))
+            budget = 1 + int(elapsed * 8)
+            accepted = distance is not None and distance <= budget
+            if accepted:
+                direction = body.get('direction', 'down')
+                if direction not in ('up', 'down', 'left', 'right'):
+                    raise ValueError('行走方向无效。')
+                # Retain unused elapsed walking time; idle heartbeats don't erase distance credit.
+                moved = max(time.time() - 60, me['moved'] + distance / 8)
+                conn.execute('UPDATE world_presence SET x=?,y=?,direction=?,moved=? WHERE user_id=?',
+                             (*target, direction, moved, viewer))
+            conn.execute('UPDATE world_presence SET motion_sequence=? WHERE user_id=?', (sequence, viewer))
+            conn.execute('UPDATE world_presence SET seen=? WHERE user_id=?', (time.time(), viewer))
+            result = snapshot(conn, user, client_id)
+            result.update(motion_ack=sequence, motion_corrected=not accepted)
+            return result
         elif path == 'move':
             steps = body.get('steps')
             if not isinstance(steps, list) or not 1 <= len(steps) <= 4:

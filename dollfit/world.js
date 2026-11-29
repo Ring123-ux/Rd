@@ -43,6 +43,14 @@
     matches: false,
   };
   const storageAcknowledged = new Set();
+  const motion = DollTownMotion.create(state);
+  let motionSequence = 0,
+    netOffline = false,
+    retryAt = 0,
+    retryDelay = 3000,
+    transitioning = false;
+  let lastSent = "",
+    lastSend = 0;
   const moveVectors = {
     up: [0, -1],
     left: [-1, 0],
@@ -153,6 +161,9 @@
     chatRows = [];
     visuals.clear();
     state = previewState();
+    motion.reset(state);
+    netOffline = false;
+    transitioning = false;
     sceneEpoch++;
     for (const d of document.querySelectorAll("dialog[open]")) d.close();
     $("#tools-frame").removeAttribute("src");
@@ -233,21 +244,26 @@
     };
   }
   const myId = () => (mode === "live" ? account.user?.id : "preview");
-  function useState(next) {
+  function useState(next, hard = false) {
     if (!next) return;
     const changed =
-        state.room !== next.room || state.neighborhood !== next.neighborhood,
-      now = performance.now();
-    if (changed) {
-      path = [];
+      state.room !== next.room || state.neighborhood !== next.neighborhood;
+    const now = performance.now();
+    if (hard || changed || next.motion_corrected) {
+      motion.reset(next);
       destination = null;
       pendingPoint = null;
-      visuals.clear();
-      sceneEpoch++;
+      if (changed) {
+        visuals.clear();
+        sceneEpoch++;
+      }
+      if (next.motion_corrected && !next.ejected)
+        toast("行走位置已由服务器校正。");
     }
     for (const p of next.players) {
-      const old = visuals.get(p.user.id);
-      const from = old ? interpolate(old, now) : p;
+      if (p.user.id === myId()) continue;
+      const old = visuals.get(p.user.id),
+        from = old ? interpolate(old, now) : p;
       visuals.set(p.user.id, {
         fromX: from.x,
         fromY: from.y,
@@ -258,11 +274,42 @@
     }
     const ids = new Set(next.players.map((p) => p.user.id));
     for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
-    state = next;
+    state = { ...next };
+    applyLocal(Date.now());
     updateScene();
     if (next.ejected) {
       toast("主人调整了家门权限，你已回到小镇。");
       if ($("#world-dialog").open) $("#world-dialog").close();
+    }
+  }
+  function applyLocal(now) {
+    const local = motion.position(now);
+    state.x = local.x;
+    state.y = local.y;
+    state.players = state.players.map((p) =>
+      p.user.id === myId() ? { ...p, ...local } : p,
+    );
+  }
+  function advanceLocal(now) {
+    if (!active || transitioning || document.querySelector("dialog[open]")) {
+      motion.pause();
+      return;
+    }
+    const oldX = state.x,
+      oldY = state.y;
+    motion.advance(now);
+    applyLocal(now);
+    if (oldX !== state.x || oldY !== state.y) updateScene();
+    if (
+      pendingPoint &&
+      motion.idle() &&
+      state.x === pendingPoint.x &&
+      state.y === pendingPoint.y
+    ) {
+      const point = pendingPoint;
+      pendingPoint = null;
+      destination = null;
+      run(null, () => interact(point));
     }
   }
   function interpolate(p, now) {
@@ -286,8 +333,9 @@
             ? "衣柜、相册、书桌和信箱，都在手边。"
             : "欢迎做客 · 仅展示主人开放的内容");
     const others = state.players.filter((p) => p.user.id !== myId()).length;
-    $("#presence").textContent =
-      mode === "live"
+    $("#presence").textContent = netOffline
+      ? "离线走动 · 位置未同步"
+      : mode === "live"
         ? others
           ? "附近 " + others + " 位娃友"
           : "附近暂时只有你"
@@ -340,19 +388,33 @@
     path = [];
     pendingPoint = null;
     clientId = uuid();
-    const next = await worldCall("join");
+    transitioning = true;
+    motionSequence = 0;
+    sceneEpoch++;
+    let next;
+    try {
+      next = await worldCall("join");
+    } finally {
+      transitioning = false;
+    }
+    netOffline = false;
+    retryAt = 0;
+    retryDelay = 3000;
+    lastSent = "";
     mode = "live";
     active = true;
     enrolled = true;
     $("#intro").hidden = true;
     $("#storage-warning").hidden =
       !account.ephemeral_storage || storageAcknowledged.has(account.user?.id);
-    useState(next);
+    useState(next, true);
     connection("");
     lastSync = Date.now();
     canvas.focus();
   }
   async function ensure(fn) {
+    if (mode === "live" && netOffline)
+      throw Error("当前离线，可以继续走动；衣柜、聊天与保存设置需要联网。");
     if (!account.user) {
       openAuth(async () => {
         await join();
@@ -465,8 +527,7 @@
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
-    path = [];
-    held = "";
+    motion.pause();
     pendingPoint = null;
     destination = null;
     if (mode === "preview") {
@@ -479,28 +540,37 @@
         visiting: room === "city" ? null : state.home,
       };
       next.players = [{ ...state.players[0], x: next.x, y: next.y }];
-      useState(next);
+      useState(next, true);
       return;
     }
-    useState(await worldCall("enter", { room, neighborhood }));
-    connection("");
+    if (netOffline)
+      throw Error("当前离线，可以在当前场景走动；进出小家需要联网。");
+    transitioning = true;
+    sceneEpoch++;
+    try {
+      const next = await worldCall("enter", { room, neighborhood });
+      useState(next, true);
+      lastSent = "";
+      connection("");
+    } finally {
+      transitioning = false;
+    }
   }
   function route(to, point) {
-    const next = map.path(state.room, [state.x, state.y], to);
-    if (!next.length && (state.x !== to[0] || state.y !== to[1])) {
+    if (transitioning) return;
+    if (!motion.route(to, Date.now())) {
       toast("那里走不过去，请选择空地或使用街坊列表。");
       return;
     }
-    path = next;
     destination = to;
     pendingPoint = point || null;
-    if (!path.length && point) {
-      pendingPoint = null;
-      run(null, () => interact(point));
-    }
+    advanceLocal(Date.now());
   }
   async function interact(point) {
     if (!point) return;
+    motion.stop();
+    if (mode === "live" && netOffline)
+      throw Error("当前离线，可以继续走动；衣柜、聊天与进门需要联网。");
     path = [];
     if (point.kind === "house") {
       if (!point.home) {
@@ -1113,7 +1183,7 @@
       ],
       [
         "保存与联网",
-        "小家装扮保存在服务器账号中；人物位置是临时在线状态。当前采用轻量轮询同步，断线会停止行走，不会伪装成实时在线。",
+        "人物在设备本地走路，不等网络回包。断线后仍可在当前场景走动；进门、衣柜、聊天和保存需要联网。联网后自动同步最新位置，关闭或刷新页面仍需网络。",
       ],
     ];
     for (const [title, content] of tips) {
@@ -1269,14 +1339,11 @@
     d: "right",
   };
   function beginDirection(direction) {
-    held = direction;
+    if (transitioning) return;
     pendingPoint = null;
     destination = null;
-    const [x, y] = moveVectors[direction];
-    path = map.walkable(state.room, state.x + x, state.y + y)
-      ? [[state.x + x, state.y + y]]
-      : [];
-    tick();
+    motion.press(direction, Date.now());
+    advanceLocal(Date.now());
   }
   window.addEventListener("keydown", (e) => {
     if (
@@ -1293,15 +1360,17 @@
       e.preventDefault();
       if (!e.repeat) run(null, () => interact(map.nearest(state)));
     } else if (e.key === "Escape") {
+      motion.stop();
       path = [];
       held = "";
       pendingPoint = null;
     }
   });
   window.addEventListener("keyup", (e) => {
-    if (directions[e.key] || directions[e.key.toLowerCase()]) held = "";
+    if (directions[e.key] || directions[e.key.toLowerCase()]) motion.release();
   });
   window.addEventListener("blur", () => {
+    motion.pause();
     held = "";
     path = [];
   });
@@ -1314,7 +1383,7 @@
     });
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
       b.addEventListener(event, () => {
-        held = "";
+        motion.release();
       });
     b.addEventListener("click", (e) => {
       if (e.detail === 0 && active) {
@@ -1335,20 +1404,25 @@
   function frame(now) {
     frameId = 0;
     if (document.hidden) return;
-    if (now - lastFrame > 30) {
+    advanceLocal(Date.now());
+    if (now - lastFrame > 15) {
       lastFrame = now;
       const r = canvas.getBoundingClientRect(),
-        players = state.players.map((p) => {
-          const v = visuals.get(p.user.id);
-          if (!v) return p;
-          const at = interpolate(v, now);
-          return {
-            ...p,
-            drawX: at.x,
-            drawY: at.y,
-            moving: Math.abs(at.x - v.x) + Math.abs(at.y - v.y) > 0.02,
-          };
-        });
+        players = state.players
+          .filter((p) => !netOffline || p.user.id === myId())
+          .map((p) => {
+            if (p.user.id === myId())
+              return { ...p, ...motion.position(Date.now()) };
+            const v = visuals.get(p.user.id);
+            if (!v) return p;
+            const at = interpolate(v, now);
+            return {
+              ...p,
+              drawX: at.x,
+              drawY: at.y,
+              moving: Math.abs(at.x - v.x) + Math.abs(at.y - v.y) > 0.02,
+            };
+          });
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
         myId: myId(),
         tile: r.width < 760 ? 29 : 35,
@@ -1360,62 +1434,40 @@
     frameId = requestAnimationFrame(frame);
   }
   frameId = requestAnimationFrame(frame);
-  async function tick() {
-    if (document.hidden || !active || syncing) return;
+  async function tick(force = false) {
+    if (
+      document.hidden ||
+      !active ||
+      syncing ||
+      transitioning ||
+      mode !== "live"
+    )
+      return;
+    if (!force && Date.now() < retryAt) return;
+    const local = motion.position(Date.now()),
+      stamp = [state.room, state.neighborhood, local.x, local.y].join(":");
+    if (!force && stamp === lastSent && Date.now() - lastSync < 2800) return;
+    if (!force && Date.now() - lastSend < 800) return;
     syncing = true;
+    lastSend = Date.now();
+    const epoch = sceneEpoch;
     try {
-      const modal = Boolean(document.querySelector("dialog[open]"));
-      if (held && !modal && !path.length) {
-        const [dx, dy] = moveVectors[held],
-          steps = [];
-        let [x, y] = [state.x, state.y];
-        for (let i = 0; i < 3; i++) {
-          if (!map.walkable(state.room, x + dx, y + dy)) break;
-          x += dx;
-          y += dy;
-          steps.push([x, y]);
-        }
-        path = steps;
-      }
-      if (path.length && !modal) {
-        const steps = path.splice(0, 3);
-        if (mode === "live") useState(await worldCall("move", { steps }));
-        else {
-          const [x, y] = steps.at(-1);
-          useState({
-            ...state,
-            x,
-            y,
-            players: [
-              {
-                ...state.players[0],
-                x,
-                y,
-                direction:
-                  x > state.x
-                    ? "right"
-                    : x < state.x
-                      ? "left"
-                      : y > state.y
-                        ? "down"
-                        : "up",
-              },
-            ],
-          });
-        }
-        lastSync = Date.now();
-        if (!path.length && pendingPoint) {
-          const point = pendingPoint;
-          pendingPoint = null;
-          destination = null;
-          await run(null, () => interact(point));
-        }
-      } else if (mode === "live" && Date.now() - lastSync > 2800) {
-        useState(await worldCall("heartbeat"));
-        lastSync = Date.now();
-        connection("");
-      }
-      if (mode === "live" && Date.now() - lastMail > 12000) {
+      const next = await worldCall("sync", {
+        room: state.room,
+        neighborhood: state.neighborhood,
+        target: [local.x, local.y],
+        direction: local.direction,
+        sequence: ++motionSequence,
+      });
+      if (epoch !== sceneEpoch) return;
+      netOffline = false;
+      retryAt = 0;
+      retryDelay = 3000;
+      lastSync = Date.now();
+      lastSent = stamp;
+      useState(next);
+      connection("");
+      if (Date.now() - lastMail > 12000) {
         lastMail = Date.now();
         read("conversations")
           .then(updateMailCount)
@@ -1426,18 +1478,22 @@
         await loadChat();
       }
     } catch (e) {
-      path = [];
-      held = "";
-      pendingPoint = null;
+      if (epoch !== sceneEpoch) return;
       if (e.status === 401) {
         account.user = null;
         clearPrivate();
         openAuth(join, "登录已过期，请重新登录。");
-      } else if (/其他窗口/.test(e.message)) {
+      } else if (e.status && e.status < 500) {
+        motion.pause();
         active = false;
-        connection(e.message);
+        pendingPoint = null;
+        connection(e.message + " 请重新进入小世界。");
       } else {
-        connection(e.message);
+        netOffline = true;
+        retryAt = Date.now() + retryDelay;
+        retryDelay = Math.min(15000, retryDelay * 2);
+        connection("网络暂未连通，本地走动不受影响；其他玩家与互动暂停同步。");
+        updateScene();
       }
     } finally {
       syncing = false;
@@ -1446,6 +1502,7 @@
   let lastChatPoll = 0,
     timer = setInterval(tick, 420);
   document.addEventListener("visibilitychange", () => {
+    motion.pause();
     held = "";
     path = [];
     if (!document.hidden) {
@@ -1469,6 +1526,27 @@
       if (!frameId) frameId = requestAnimationFrame(frame);
     }
   });
+  window.addEventListener("offline", () => {
+    netOffline = mode === "live";
+    if (netOffline) {
+      connection("当前离线，本地仍可走动；联网后自动同步。");
+      updateScene();
+    }
+  });
+  window.addEventListener("online", () => {
+    retryAt = 0;
+    tick(true);
+  });
+  $("#reconnect").onclick = () =>
+    run($("#reconnect"), async () => {
+      if (active && mode === "live") {
+        retryAt = 0;
+        await tick(true);
+      } else {
+        await bootstrap();
+        if (account.user) await join();
+      }
+    });
   updateScene();
   bootstrap().catch((e) => connection(e.message + " 示意地图仍可游览。"));
 })();

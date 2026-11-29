@@ -7,7 +7,7 @@ const map = require("../world-map");
 const root = path.join(__dirname, "..");
 const owner = "a".repeat(32);
 
-async function page(signed = false) {
+async function page(signed = false, settings = {}) {
   const dom = new JSDOM(
     fs.readFileSync(path.join(root, "world.html"), "utf8"),
     {
@@ -22,6 +22,11 @@ async function page(signed = false) {
   let logged = signed,
     expiry = false,
     joined = false;
+  let clock = 10000,
+    raf,
+    finishSync;
+  const draws = [];
+  w.Date.now = () => clock;
   const home = {
     owner: { id: owner, display_name: "本机测试" },
     mine: true,
@@ -65,7 +70,10 @@ async function page(signed = false) {
   };
   w.HTMLCanvasElement.prototype.getContext = () => ({ setTransform() {} });
   w.HTMLElement.prototype.setPointerCapture = function () {};
-  w.requestAnimationFrame = () => 1;
+  w.requestAnimationFrame = (callback) => {
+    raf = callback;
+    return 1;
+  };
   w.cancelAnimationFrame = () => {};
   w.setInterval = (callback, ms) => {
     timers.push({ callback, ms });
@@ -92,12 +100,13 @@ async function page(signed = false) {
     else if (url === "/api/social/world/join") {
       joined = true;
       result = state;
-    } else if (url === "/api/social/world/move") {
+    } else if (url === "/api/social/world/sync") {
+      if (settings.offline) throw new TypeError("Failed to fetch");
       if (expiry) {
         status = 401;
         result = { error: "请先登录。" };
       } else {
-        [state.x, state.y] = body.steps.at(-1);
+        [state.x, state.y] = body.target;
         state.players[0] = { ...state.players[0], x: state.x, y: state.y };
         result = state;
       }
@@ -117,13 +126,21 @@ async function page(signed = false) {
     } else if (url === "/api/social/conversations")
       result = { conversations: [] };
     else throw Error("Unexpected request " + url);
+    const snapshot = JSON.parse(JSON.stringify(result));
+    if (url === "/api/social/world/sync" && settings.slow)
+      await new Promise((resolve) => (finishSync = resolve));
     return {
       ok: status === 200,
       status,
-      json: async () => JSON.parse(JSON.stringify(result)),
+      json: async () => snapshot,
     };
   };
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
+  w.DollTown.draw = (ctx, s) => {
+    draws.push(s);
+    return { at: (x, y) => [x, y] };
+  };
+  w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world.js"), "utf8"));
   const settle = async () => {
     for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
@@ -136,6 +153,18 @@ async function page(signed = false) {
     timers,
     click,
     settle,
+    async advance(ms) {
+      for (let t = 0; t < ms; t += 16) {
+        clock += Math.min(16, ms - t);
+        raf?.(clock);
+      }
+      await settle();
+    },
+    poll: () => timers[0].callback(true),
+    self: () => draws.at(-1)?.players.find((p) => p.user.id === owner),
+    resolveSync() {
+      finishSync?.();
+    },
     expire() {
       expiry = true;
       logged = false;
@@ -228,7 +257,7 @@ test("logging in from wardrobe resumes the same-origin embedded workbench", asyn
   }
 });
 
-test("a quick pointer tap moves immediately and does not get lost between polling ticks", async () => {
+test("a quick pointer tap walks locally before syncing the latest position", async () => {
   const p = await page(true);
   try {
     p.click("#join");
@@ -238,10 +267,14 @@ test("a quick pointer tap moves immediately and does not get lost between pollin
       new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
     );
     b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
-    await p.settle();
-    const calls = p.calls.filter((c) => c.url === "/api/social/world/move");
+    await p.advance(80);
+    assert.equal(p.self().drawY, 13.5);
+    assert.equal(p.calls.filter((c) => c.url.endsWith("/sync")).length, 0);
+    await p.advance(80);
+    await p.poll();
+    const calls = p.calls.filter((c) => c.url === "/api/social/world/sync");
     assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].body.steps, [[11, 13]]);
+    assert.deepEqual(calls[0].body.target, [11, 13]);
   } finally {
     p.close();
   }
@@ -284,6 +317,8 @@ test("expired sessions clear private frames and presence before asking for sign-
       new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
     );
     b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
+    await p.advance(160);
+    await p.poll();
     await p.settle();
     assert.equal(
       p.w.document.querySelector("#tools-frame").getAttribute("src"),
@@ -327,6 +362,61 @@ test("restoring the page from browser cache resumes the town sync loop", async (
     p.w.dispatchEvent(show);
     assert.equal(p.timers.length, count + 1);
     assert.equal(p.timers.at(-1).ms, 420);
+  } finally {
+    p.close();
+  }
+});
+
+test("a delayed server response cannot freeze or rewind locally predicted walking", async () => {
+  const p = await page(true, { slow: true });
+  try {
+    p.click("#join");
+    await p.settle();
+    const b = p.w.document.querySelector('[data-move="up"]');
+    b.dispatchEvent(
+      new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    await p.advance(160);
+    const pending = p.poll();
+    await p.settle();
+    await p.advance(480);
+    assert.equal(p.self().y, 10);
+    b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
+    p.resolveSync();
+    await pending;
+    await p.advance(16);
+    assert.ok(
+      p.self().y <= 10,
+      "older acknowledged tile must not rewind the local avatar",
+    );
+    assert.equal(p.calls.filter((c) => c.url.endsWith("/sync")).length, 1);
+  } finally {
+    p.resolveSync();
+    p.close();
+  }
+});
+
+test("network failure leaves local walking active and prevents offline room changes", async () => {
+  const p = await page(true, { offline: true });
+  try {
+    p.click("#join");
+    await p.settle();
+    await p.poll();
+    assert.match(p.w.document.querySelector("#presence").textContent, /离线/);
+    const b = p.w.document.querySelector('[data-move="left"]');
+    b.dispatchEvent(
+      new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    await p.advance(480);
+    b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
+    assert.equal(p.self().x, 8);
+    p.click("#go-city");
+    await p.settle();
+    assert.ok(!p.calls.some((c) => c.url.endsWith("/enter")));
+    assert.equal(p.w.document.querySelector("#world-auth").open, false);
+    p.click("#my-wardrobe");
+    await p.settle();
+    assert.equal(p.w.document.querySelector("#world-tools").open, false);
   } finally {
     p.close();
   }

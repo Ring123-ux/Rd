@@ -41,8 +41,8 @@
   },
   {
     "path": "dollfit/PIXEL_WORLD_README.md",
-    "bytes": 5898,
-    "sha256": "9a44e38c9ebfa1dc0ec4ed9dad807f86c1e6b0d18ca96187bd16abcc2a814e66"
+    "bytes": 7207,
+    "sha256": "2e0f8ea4eb9cce8507d17a3d647e96c2c82edbeba406ddb6f0da99da8c53dc49"
   },
   {
     "path": "dollfit/README.md",
@@ -411,8 +411,8 @@
   },
   {
     "path": "dollfit/runtime/cloud_app.py",
-    "bytes": 41086,
-    "sha256": "91e2a775bc34175da48d54dd472fb05f8ecf230332f11b126052d3678d318190"
+    "bytes": 41087,
+    "sha256": "1c04361c772dbfcfc27434cdc759eed96193d7913cadf058a55d0368247c2891"
   },
   {
     "path": "dollfit/runtime/cloud_measure.py",
@@ -441,8 +441,8 @@
   },
   {
     "path": "dollfit/runtime/community_world.py",
-    "bytes": 14141,
-    "sha256": "69165b502f8f31f9d2002293ef012ad3ef5e6e05a27aa7bbab2a02548efabb09"
+    "bytes": 17241,
+    "sha256": "09a3c869453f4f65049ccda609ef9b10cae65d8a281b0c609342bca7a24724b6"
   },
   {
     "path": "dollfit/runtime/scale_policy.py",
@@ -496,8 +496,8 @@
   },
   {
     "path": "dollfit/tests/package.json",
-    "bytes": 286,
-    "sha256": "528c73568a71365fbbb12281a00cf61e39236f0d2a8e60823566a2b65b35ae61"
+    "bytes": 308,
+    "sha256": "c9181aaa43df3e9f4b7846bfaa739afbb1772e8ddf46ac7cfa6e5a85354412b2"
   },
   {
     "path": "dollfit/tests/test_atelier_ux.cjs",
@@ -531,13 +531,18 @@
   },
   {
     "path": "dollfit/tests/test_world.cjs",
-    "bytes": 10270,
-    "sha256": "2382ff9a338bc46861996d6659e735ab031dae2cc3f3d867d924610c6ca0e1a8"
+    "bytes": 13144,
+    "sha256": "328181b20dd08729ac430912b20faac5580f24d56c1f3aad5c2925f0415736b5"
   },
   {
     "path": "dollfit/tests/test_world.py",
-    "bytes": 9300,
-    "sha256": "80ba07fd0b18b87340af56e00b8af5dac98500a660da6bde94f4c00484c4ec9f"
+    "bytes": 12372,
+    "sha256": "11158e66dd1b4d66a8cf3384f3ac78544533247c663ef8a3842b47262bac2702"
+  },
+  {
+    "path": "dollfit/tests/test_world_motion.cjs",
+    "bytes": 1780,
+    "sha256": "1dfde0ab6fdba48f607baf30786ae91ee941feb7220e6de5f5f8ec4b904f7c2c"
   },
   {
     "path": "dollfit/tools/build_atelier_font.py",
@@ -585,19 +590,24 @@
     "sha256": "896a773a75cb62d17a8d24624936d71fe643e70c0058c9ba83b04e70e37eccc3"
   },
   {
+    "path": "dollfit/world-motion.js",
+    "bytes": 2935,
+    "sha256": "b0df39e199f3695221e8831b78467c0555b2bf069ebcc182867ee6468d3b9448"
+  },
+  {
     "path": "dollfit/world.css",
     "bytes": 16958,
     "sha256": "8038f1627fe1e8343311c89a555d3218307abf848a15b05734e86599f3a5d54c"
   },
   {
     "path": "dollfit/world.html",
-    "bytes": 7474,
-    "sha256": "29aa146f0fd7d2c44a70c5a0b84f8792cced1ba063048f9e988a937200a08a5f"
+    "bytes": 7542,
+    "sha256": "a57722d6b700d92fa69c76320cefc707f1f5ef84e2a2b43b014bb734b92ec508"
   },
   {
     "path": "dollfit/world.js",
-    "bytes": 46777,
-    "sha256": "4a56063210fafb9436762a3a0ef694d70902b22d65defb82e73f96ff5968198e"
+    "bytes": 49251,
+    "sha256": "88c3c1b74233bd1374d82a25ae409633fc7df8e87505d993b47aeb822e246f0f"
   },
   {
     "path": "mobile/tests/pages.cjs",
@@ -611,8 +621,8 @@
   },
   {
     "path": "mobile/tests/world.cjs",
-    "bytes": 3917,
-    "sha256": "3b8de9cb61854de3ee71bff7be324e7cdc06a0e9eb4f88acc432543a53266129"
+    "bytes": 4856,
+    "sha256": "bbad23cf0639452d80811b8775ceab3917cfa9bbd8a75b5cf1797e885e20f1e3"
   },
   {
     "path": "mobile/wechat/README.md",
@@ -1036,8 +1046,8 @@
   },
   {
     "path": "mobile/wechat/pages/world/index.js",
-    "bytes": 18164,
-    "sha256": "bc5407fc529e9f894fbc761f8eece91bf799c206a3892c6100f4dca0087d6069"
+    "bytes": 21161,
+    "sha256": "5ac4c2a2775f5ac7164ca3289662147f29f883340b3c2d4d87fa3137710454e0"
   },
   {
     "path": "mobile/wechat/pages/world/index.json",
@@ -1046,8 +1056,8 @@
   },
   {
     "path": "mobile/wechat/pages/world/index.wxml",
-    "bytes": 5556,
-    "sha256": "72417d60ec3fc8331717766de14b5e480fe4dda14042fb395265f88d5205fc4c"
+    "bytes": 5561,
+    "sha256": "6dd22ebf168c8572724bf9fc87407348e7027690322fe44f93bbdb294152e62f"
   },
   {
     "path": "mobile/wechat/pages/world/index.wxss",
@@ -1100,6 +1110,11 @@
     "sha256": "896a773a75cb62d17a8d24624936d71fe643e70c0058c9ba83b04e70e37eccc3"
   },
   {
+    "path": "mobile/wechat/services/world-motion.js",
+    "bytes": 2935,
+    "sha256": "b0df39e199f3695221e8831b78467c0555b2bf069ebcc182867ee6468d3b9448"
+  },
+  {
     "path": "render.production.yaml",
     "bytes": 981,
     "sha256": "fc2169c27362733cb305de20ac8acf4945e8a57a86b6608a89f951b41a89769c"
@@ -1111,7 +1126,7 @@
   },
   {
     "path": "验证报告.json",
-    "bytes": 8276,
-    "sha256": "eef96c22c0c34a5f04c50597f1e52d90e619adf68bb959df640d6dddacaf41a8"
+    "bytes": 9405,
+    "sha256": "a32d6efe400adb92abbff3bda4f0bc6f8300b68755420e5b3554d09c76331066"
   }
 ]

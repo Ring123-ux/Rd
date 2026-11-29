@@ -181,3 +181,63 @@ def test_reports_are_idempotent_and_admin_only(client):
         assert any(r['id'] == first.json()['id'] for r in rows)
         assert send(other, 'social/world/report-resolve', {'id': first.json()['id']}).status_code == 200
         assert all(r['id'] != first.json()['id'] for r in other.get('/api/social/world/reports').json()['reports'])
+
+
+def sync(connection, token, state, sequence, target):
+    return command(connection, token, 'sync', room=state['room'], neighborhood=state['neighborhood'],
+                   sequence=sequence, target=target, direction='up')
+
+
+def test_local_motion_sync_is_idempotent_and_rejects_late_sequences(client):
+    owner = account(client)
+    token, state = join(client)
+    first = sync(client, token, state, 1, [11, 13])
+    assert first.status_code == 200 and first.json()['motion_ack'] == 1
+    assert first.json()['y'] == 13 and not first.json()['motion_corrected']
+    duplicate = sync(client, token, state, 1, [11, 12]).json()
+    assert duplicate['y'] == 13
+    with closing(auth.db()) as conn, conn:
+        conn.execute('UPDATE world_presence SET moved=? WHERE user_id=?', (time.time()-1, owner['id']))
+    newer = sync(client, token, state, 3, [11, 12]).json()
+    assert newer['y'] == 12
+    older = sync(client, token, state, 2, [11, 13]).json()
+    assert older['y'] == 12 and older['motion_ack'] == 3
+
+
+def test_offline_return_reconciles_latest_position_but_not_walls_or_fast_teleports(client):
+    owner = account(client)
+    token, state = join(client)
+    assert sync(client, token, state, 1, [18, 5]).json()['motion_corrected']
+    with closing(auth.db()) as conn, conn:
+        conn.execute('UPDATE world_presence SET moved=? WHERE user_id=?', (time.time()-10, owner['id']))
+    returned = sync(client, token, state, 2, [18, 5]).json()
+    assert (returned['x'], returned['y']) == (18, 5) and not returned['motion_corrected']
+    wall = sync(client, token, state, 3, [18, 3]).json()
+    assert wall['motion_corrected'] and (wall['x'], wall['y']) == (18, 5)
+    changed_room = command(client, token, 'sync', room='city', neighborhood=0, sequence=4, target=[21, 32]).json()
+    assert changed_room['motion_corrected'] and changed_room['room'] == state['room']
+
+
+def test_reconnecting_sync_rechecks_house_permissions(client):
+    alice = account(client)
+    join(client)
+    settings(client, access='public', show_wardrobe=True)
+    with TestClient(cloud.app) as other:
+        account(other)
+        bt, _ = join(other)
+        state = command(other, bt, 'enter', room='home:'+alice['id']).json()
+        settings(client, access='private')
+        reconnect = sync(other, bt, state, 1, [11, 13]).json()
+        assert reconnect['ejected'] and reconnect['room'] == 'city'
+        assert other.get('/api/social/world/wardrobe/'+alice['id']).status_code == 403
+
+
+def test_slow_reply_does_not_discard_walking_time_already_accumulated(client):
+    owner = account(client)
+    token, state = join(client)
+    with closing(auth.db()) as conn, conn:
+        conn.execute('UPDATE world_presence SET moved=? WHERE user_id=?', (time.time()-4, owner['id']))
+    assert not sync(client, token, state, 1, [11,13]).json()['motion_corrected']
+    # The next latest target includes time spent walking while the first reply was delayed.
+    latest = sync(client, token, state, 2, [18,5]).json()
+    assert not latest['motion_corrected'] and (latest['x'],latest['y']) == (18,5)

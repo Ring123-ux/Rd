@@ -2,7 +2,7 @@
   <canvas type="2d" id="town" class="town-canvas" bindtouchstart="touchStart" bindtouchend="tapMap"></canvas>
   <view class="town-badge"><text>{{scene}}</text><text class="town-small">{{presence}}</text></view>
   <button class="town-neighbors" bindtap="showNeighbors">街坊</button>
-  <view wx:if="{{error}}" class="town-error"><text>{{error}}</text><button bindtap="join" loading="{{busy}}">重新进入</button></view>
+  <view wx:if="{{error}}" class="town-error"><text>{{error}}</text><button bindtap="reconnect" loading="{{busy}}">重新连接</button></view>
   <view wx:if="{{intro}}" class="town-intro"><text class="town-kicker">娃衣小筑 · 小衣镇</text><text class="town-title">把小衣裳，收进自己的小世界。</text><text>推开家门遇见娃友，回到家里设计新衣。</text><button class="town-primary" bindtap="join" loading="{{busy}}">登录并领取小家</button><button bindtap="startPreview">先逛示意小镇</button><text class="town-small">门牌显示昵称，默认仅好友可进家，衣柜默认关闭。预览没有真实在线玩家。</text></view>
   <view class="town-pad"><button class="pad-up" data-direction="up" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">▲</button><button class="pad-left" data-direction="left" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">◀</button><button class="pad-down" data-direction="down" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">▼</button><button class="pad-right" data-direction="right" bindtouchstart="startMove" bindtouchend="stopMove" bindtouchcancel="stopMove">▶</button></view>
   <button wx:if="{{near && !intro}}" class="town-interact" bindtap="useNear">{{near}}</button>

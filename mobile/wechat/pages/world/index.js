@@ -1,4 +1,5 @@
 const map = require("../../services/world-map");
+const Motion = require("../../services/world-motion");
 const social = require("../../services/social");
 const vectors = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
 const colors = ["rose", "sage", "sky", "honey"];
@@ -65,6 +66,12 @@ Page({
   onLoad() {
     this.api = social.forMode(false);
     this.scene = preview();
+    this.motion = Motion.create(this.scene);
+    this.motionSequence = 0;
+    this.netOffline = false;
+    this.retryAt = 0;
+    this.retryDelay = 3000;
+    this.lastSent = "";
     this.path = [];
     this.visuals = new Map();
     this.epoch = 0;
@@ -117,6 +124,7 @@ Page({
     this.epoch++;
     this.held = "";
     this.path = [];
+    this.motion.pause();
     clearInterval(this.timer);
     if (this.canvas && this.frame) this.canvas.cancelAnimationFrame(this.frame);
     this.frame = 0;
@@ -130,6 +138,8 @@ Page({
       if (!account.user) {
         this.live = false;
         this.scene = preview();
+        this.motion.reset(this.scene);
+        this.netOffline = false;
         this.setData({ live: false, intro: true });
         this.update();
         return;
@@ -163,17 +173,26 @@ Page({
       this.clientId = Array.from({ length: 32 }, () =>
         Math.floor(Math.random() * 16).toString(16),
       ).join("");
+      this.transitioning = true;
+      this.motionSequence = 0;
+      this.netOffline = false;
       const state = await this.world("join");
       if (!this.visible || epoch !== this.epoch) return;
       this.live = true;
-      this.apply(state);
+      this.apply(state, true);
       this.lastSync = Date.now();
       this.setData({ live: true, intro: false });
     } catch (e) {
       if (this.visible && epoch === this.epoch) this.fail(e);
     } finally {
+      this.transitioning = false;
       if (this.visible && epoch === this.epoch) this.setData({ busy: false });
     }
+  },
+  reconnect() {
+    this.retryAt = 0;
+    if (this.live) return this.tick(true);
+    return this.join();
   },
   startPreview() {
     this.setData({ intro: false });
@@ -187,9 +206,13 @@ Page({
         s.room === "city"
           ? "小衣镇 · 第 " + (s.neighborhood + 1) + " 街区"
           : s.visiting?.title || "我的小家",
-      presence: this.live
-        ? "附近 " + s.players.filter((p) => p.user.id !== me).length + " 位娃友"
-        : "示意游览 · 未联网",
+      presence: this.netOffline
+        ? "离线走动 · 未同步"
+        : this.live
+          ? "附近 " +
+            s.players.filter((p) => p.user.id !== me).length +
+            " 位娃友"
+          : "示意游览 · 未联网",
       near: near?.title || "",
       houses: s.houses.map((h) => ({
         ...h,
@@ -204,7 +227,7 @@ Page({
       pages: s.neighborhoods,
     });
   },
-  apply(next) {
+  apply(next, hard = false) {
     if (
       next.room !== this.scene.room ||
       next.neighborhood !== this.scene.neighborhood
@@ -212,6 +235,16 @@ Page({
       this.path = [];
       this.point = null;
       this.visuals.clear();
+    }
+    if (
+      hard ||
+      next.motion_corrected ||
+      next.room !== this.scene.room ||
+      next.neighborhood !== this.scene.neighborhood
+    ) {
+      this.motion.reset(next);
+      this.point = null;
+      this.target = null;
     }
     const now = Date.now();
     for (const p of next.players) {
@@ -234,27 +267,74 @@ Page({
     const ids = new Set(next.players.map((p) => p.user.id));
     for (const id of this.visuals.keys())
       if (!ids.has(id)) this.visuals.delete(id);
-    this.scene = next;
+    this.scene = { ...next };
+    this.applyLocal(Date.now());
     this.update();
     if (next.ejected) {
       this.setData({ sheet: "", posts: [] });
       wx.showToast({ title: "家门权限已调整，已回小镇", icon: "none" });
     }
   },
+  applyLocal(now) {
+    const p = this.motion.position(now);
+    this.scene.x = p.x;
+    this.scene.y = p.y;
+    const id = this.live ? this.account.user.id : "preview";
+    this.scene.players = this.scene.players.map((r) =>
+      r.user.id === id ? { ...r, ...p } : r,
+    );
+  },
+  advanceLocal(now) {
+    if (
+      !this.visible ||
+      this.data.intro ||
+      this.data.sheet ||
+      this.data.busy ||
+      this.transitioning
+    ) {
+      this.motion.pause();
+      return;
+    }
+    const oldX = this.scene.x,
+      oldY = this.scene.y;
+    this.motion.advance(now);
+    this.applyLocal(now);
+    if (oldX !== this.scene.x || oldY !== this.scene.y) this.update();
+    if (
+      this.point &&
+      this.motion.idle() &&
+      this.scene.x === this.point.x &&
+      this.scene.y === this.point.y
+    ) {
+      const p = this.point;
+      this.point = null;
+      this.target = null;
+      this.interact(p);
+    }
+  },
   paint(time) {
+    this.advanceLocal(Date.now());
     if (!this.ctx) return;
     const now = Date.now(),
-      players = this.scene.players.map((p) => {
-        const v = this.visuals.get(p.user.id);
-        if (!v) return p;
-        const f = Math.min(1, (now - v.time) / 340);
-        return {
-          ...p,
-          drawX: v.fromX + (v.x - v.fromX) * f,
-          drawY: v.fromY + (v.y - v.fromY) * f,
-          moving: f < 1,
-        };
-      });
+      players = this.scene.players
+        .filter(
+          (p) =>
+            !this.netOffline ||
+            p.user.id === (this.live ? this.account.user.id : "preview"),
+        )
+        .map((p) => {
+          if (p.user.id === (this.live ? this.account.user.id : "preview"))
+            return { ...p, ...this.motion.position(now) };
+          const v = this.visuals.get(p.user.id);
+          if (!v) return p;
+          const f = Math.min(1, (now - v.time) / 340);
+          return {
+            ...p,
+            drawX: v.fromX + (v.x - v.fromX) * f,
+            drawY: v.fromY + (v.y - v.fromY) * f,
+            moving: f < 1,
+          };
+        });
     this.geometry = map.draw(
       this.ctx,
       { ...this.scene, players },
@@ -311,95 +391,74 @@ Page({
     this.route(point ? [point.x, point.y] : [x, y], point);
   },
   route(target, point) {
-    const path = map.path(
-      this.scene.room,
-      [this.scene.x, this.scene.y],
-      target,
-    );
-    if (
-      !path.length &&
-      (target[0] !== this.scene.x || target[1] !== this.scene.y)
-    ) {
+    if (this.transitioning) return;
+    if (!this.motion.route(target, Date.now())) {
       wx.showToast({ title: "那里走不过去", icon: "none" });
       return;
     }
-    this.path = path;
     this.target = target;
     this.point = point;
-    if (!path.length && point) {
-      this.point = null;
-      this.interact(point);
-    }
+    this.advanceLocal(Date.now());
   },
   startMove(e) {
-    this.held = e.currentTarget.dataset.direction;
+    if (this.transitioning) return;
     this.point = null;
-    const [x, y] = vectors[this.held];
-    this.path = map.walkable(
-      this.scene.room,
-      this.scene.x + x,
-      this.scene.y + y,
-    )
-      ? [[this.scene.x + x, this.scene.y + y]]
-      : [];
-    this.tick();
+    this.target = null;
+    this.motion.press(e.currentTarget.dataset.direction, Date.now());
+    this.advanceLocal(Date.now());
   },
   stopMove() {
-    this.held = "";
+    this.motion.release();
   },
-  async tick() {
-    if (!this.visible || this.data.intro || this.syncing || this.data.busy)
+  async tick(force = false) {
+    if (
+      !this.visible ||
+      this.data.intro ||
+      this.syncing ||
+      this.data.busy ||
+      this.transitioning ||
+      !this.live
+    )
       return;
+    if (!force && Date.now() < this.retryAt) return;
+    const p = this.motion.position(Date.now()),
+      stamp = [this.scene.room, this.scene.neighborhood, p.x, p.y].join(":");
+    if (!force && stamp === this.lastSent && Date.now() - this.lastSync < 2800)
+      return;
+    if (!force && Date.now() - this.lastSend < 800) return;
     this.syncing = true;
+    this.lastSend = Date.now();
     const epoch = this.epoch;
     try {
-      if (this.held && !this.data.sheet && !this.path.length) {
-        const [dx, dy] = vectors[this.held],
-          steps = [];
-        let x = this.scene.x,
-          y = this.scene.y;
-        for (let n = 0; n < 3; n++) {
-          if (!map.walkable(this.scene.room, x + dx, y + dy)) break;
-          x += dx;
-          y += dy;
-          steps.push([x, y]);
-        }
-        this.path = steps;
-      }
-      if (this.path.length && !this.data.sheet) {
-        const steps = this.path.splice(0, 3);
-        let next;
-        if (this.live) next = await this.world("move", { steps });
-        else {
-          const [x, y] = steps[steps.length - 1];
-          next = {
-            ...this.scene,
-            x,
-            y,
-            players: [{ ...this.scene.players[0], x, y }],
-          };
-        }
-        if (!this.visible || epoch !== this.epoch) return;
-        this.apply(next);
-        this.lastSync = Date.now();
-        if (!this.path.length && this.point) {
-          const p = this.point;
-          this.point = null;
-          this.target = null;
-          await this.interact(p);
-        }
-      } else if (this.live && Date.now() - this.lastSync > 2800) {
-        const next = await this.world("heartbeat");
-        if (this.visible && epoch === this.epoch) {
-          this.apply(next);
-          this.lastSync = Date.now();
-        }
-      }
+      const next = await this.world("sync", {
+        room: this.scene.room,
+        neighborhood: this.scene.neighborhood,
+        target: [p.x, p.y],
+        direction: p.direction,
+        sequence: ++this.motionSequence,
+      });
+      if (!this.visible || epoch !== this.epoch) return;
+      this.netOffline = false;
+      this.retryAt = 0;
+      this.retryDelay = 3000;
+      this.lastSync = Date.now();
+      this.lastSent = stamp;
+      this.apply(next);
+      this.setData({ error: "" });
     } catch (e) {
       if (this.visible && epoch === this.epoch) {
-        this.path = [];
-        this.held = "";
-        this.fail(e);
+        if (e.status && e.status < 500) {
+          this.motion.pause();
+          this.fail(e);
+          this.live = false;
+          this.setData({ live: false, intro: true });
+        } else {
+          this.netOffline = true;
+          this.retryAt = Date.now() + this.retryDelay;
+          this.retryDelay = Math.min(15000, this.retryDelay * 2);
+          this.setData({ error: "当前离线，本地仍可走动；联网后自动同步。" });
+          this.update();
+        }
       }
     } finally {
       this.syncing = false;
@@ -410,6 +469,7 @@ Page({
     if (error.status === 401) {
       this.live = false;
       this.scene = preview();
+      this.motion.reset(this.scene);
       this.setData({ live: false, intro: true, sheet: "", posts: [] });
     }
     if (/其他窗口/.test(error.message)) {
@@ -418,6 +478,13 @@ Page({
     }
   },
   async enter(room, neighborhood = this.scene.neighborhood) {
+    this.motion.pause();
+    if (this.live && this.netOffline) {
+      wx.showToast({ title: "离线可走动，进出小家需要联网", icon: "none" });
+      return;
+    }
+    this.transitioning = true;
+    this.epoch++;
     this.path = [];
     this.point = null;
     this.held = "";
@@ -434,13 +501,15 @@ Page({
           visiting: room === "city" ? null : this.scene.home,
         };
         next.players = [{ ...next.players[0], x: next.x, y: next.y }];
-        this.apply(next);
+        this.apply(next, true);
         return;
       }
       const next = await this.world("enter", { room, neighborhood });
-      if (this.visible && epoch === this.epoch) this.apply(next);
+      if (this.visible && epoch === this.epoch) this.apply(next, true);
     } catch (e) {
       if (this.visible && epoch === this.epoch) this.fail(e);
+    } finally {
+      this.transitioning = false;
     }
   },
   goHome() {
@@ -456,6 +525,10 @@ Page({
   },
   async interact(p) {
     if (!p) return;
+    if (this.live && this.netOffline) {
+      wx.showToast({ title: "当前离线，互动需要联网", icon: "none" });
+      return;
+    }
     try {
       if (p.kind === "house") {
         if (!p.home) {
@@ -492,6 +565,10 @@ Page({
     }
   },
   profiles() {
+    if (this.live && this.netOffline) {
+      wx.showToast({ title: "当前离线，档案与衣柜需要联网", icon: "none" });
+      return;
+    }
     wx.navigateTo({ url: "/pages/profiles/index" });
   },
   wardrobe() {
@@ -502,6 +579,10 @@ Page({
     wx.navigateTo({ url: "/pages/profiles/index" });
   },
   inbox() {
+    if (this.live && this.netOffline) {
+      wx.showToast({ title: "当前离线，聊天需要联网", icon: "none" });
+      return;
+    }
     if (!this.account?.user) return this.profiles();
     wx.navigateTo({ url: "/pages/inbox/index" });
   },
@@ -528,6 +609,10 @@ Page({
       return this.enter("city", this.scene.neighborhood + 1);
   },
   player(user) {
+    if (this.live && this.netOffline) {
+      wx.showToast({ title: "当前离线，玩家互动需要联网", icon: "none" });
+      return;
+    }
     if (!this.live) {
       this.join();
       return;
@@ -570,6 +655,10 @@ Page({
     }
   },
   openSettings() {
+    if (this.live && this.netOffline) {
+      wx.showToast({ title: "当前离线，保存装扮需要联网", icon: "none" });
+      return;
+    }
     if (!this.live) return this.join();
     const h = this.scene.home;
     this.path = [];
@@ -623,7 +712,7 @@ Page({
     wx.showModal({
       title: "小镇生活指南",
       content:
-        "点空地寻路，点家具互动。家门默认仅好友可进，衣柜只展示主动发布的社区穿搭；原图、尺寸、私人试穿与 3D 不会公开。附近玩家离线约 25 秒消失。点玩家可聊天、加好友或拉黑。卡住时点“回家”。",
+        "走路由设备本地计算，断网后当前场景仍可走动，联网后自动同步。进门、衣柜、聊天与保存需要联网。家门默认仅好友可进，衣柜只展示主动发布的穿搭，私人图、尺寸与 3D 不公开。卡住且联网时可点回家。",
       showCancel: false,
     });
   },
