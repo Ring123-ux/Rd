@@ -5,690 +5,719 @@
       require("./world-room"),
       require("./world-art"),
       require("./world-camera"),
+      require("./world-terrain"),
+      require("./world-landscape"),
     );
   else
     root.DollTown = factory(
       root.DollRoom,
       root.DollTownArt,
       root.DollTownCamera,
+      root.DollTownTerrain,
+      root.DollTownLandscape,
     );
-})(typeof window === "object" ? window : this, function (Room, Art, Camera) {
-  "use strict";
-  const lots = [3, 11, 19].flatMap((y) => [4, 14, 24, 34].map((x) => [x, y])),
-    shops = [4, 14, 24, 34].map((x) => [x, 27, 6, 4]);
-  const colors = {
-      rose: ["#ac7288", "#eed5d8", "#795366"],
-      sage: ["#809780", "#dce5cc", "#596e59"],
-      sky: ["#8ba7b0", "#dce9e9", "#5f7e88"],
-      honey: ["#b59465", "#f1e1be", "#856547"],
-      cream: ["#c2ac92", "#fff4dd", "#91785e"],
-    },
-    layouts = new Map();
-  const inside = (x, y, r) =>
-    x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
-  function configure(room, value) {
-    if (room !== "city") layouts.set(room, value || Room.initial());
-  }
-  function layout(room) {
-    return layouts.get(room) || Room.initial();
-  }
-  function walkable(room, x, y) {
-    const city = room === "city";
-    return (
-      Number.isInteger(x) &&
-      Number.isInteger(y) &&
-      x >= 1 &&
-      y >= 1 &&
-      x < (city ? 43 : 23) &&
-      y < (city ? 35 : 17) &&
-      !(city
-        ? lots
-            .map(([a, b]) => [a, b, 6, 4])
-            .concat(shops, [[20, 26, 3, 3]])
-            .some((r) => inside(x, y, r))
-        : Room.blocked(layout(room), x, y))
-    );
-  }
-  function path(room, from, to) {
-    if (!walkable(room, ...to)) return [];
-    const key = (p) => p.join(","),
-      queue = [from],
-      prev = new Map([[key(from), null]]);
-    for (let n = 0; n < queue.length; n++) {
-      const p = queue[n];
-      if (key(p) === key(to)) {
-        const result = [];
-        let at = p;
-        while (prev.get(key(at))) {
-          result.push(at);
-          at = prev.get(key(at));
-        }
-        return result.reverse();
-      }
-      for (const [dx, dy] of [
-        [0, 1],
-        [1, 0],
-        [0, -1],
-        [-1, 0],
-      ]) {
-        const next = [p[0] + dx, p[1] + dy],
-          k = key(next);
-        if (walkable(room, ...next) && !prev.has(k)) {
-          prev.set(k, p);
-          queue.push(next);
-        }
-      }
+})(
+  typeof window === "object" ? window : this,
+  function (Room, Art, Camera, Terrain, Landscape) {
+    "use strict";
+    const lots = Terrain.data.lots,
+      shops = Terrain.data.shops;
+    const colors = {
+        rose: ["#ac7288", "#eed5d8", "#795366"],
+        sage: ["#809780", "#dce5cc", "#596e59"],
+        sky: ["#8ba7b0", "#dce9e9", "#5f7e88"],
+        honey: ["#b59465", "#f1e1be", "#856547"],
+        cream: ["#c2ac92", "#fff4dd", "#91785e"],
+      },
+      layouts = new Map();
+    const inside = (x, y, r) =>
+      x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+    function configure(room, value) {
+      if (room !== "city") layouts.set(room, value || Room.initial());
     }
-    return [];
-  }
-  function points(s) {
-    if (s.room === "city")
-      return lots.concat(shops.map((p) => p.slice(0, 2))).map(([x, y], i) => {
-        const home = (s.houses || []).find((h) => h.lot === i);
-        return {
-          kind:
-            i < 12
-              ? "house"
-              : ["inspiration", "mail", "tailor", "board"][i - 12],
-          title:
-            i < 12
-              ? home?.title || "待入住的小家"
-              : ["灵感花房", "邮局 · 好友与消息", "裁缝小铺", "小镇告示牌"][
-                  i - 12
-                ],
-          x: x + 2,
-          y: y + 4,
-          rect: [x, y, 6, 5],
-          home,
-        };
-      });
-    return layout(s.room)
-      .items.filter((i) => Room.catalog[i.type].action)
-      .map((i) => {
-        const [w, h] = Room.dimensions(i),
-          edges = [];
-        for (let x = i.x; x < i.x + w; x++)
-          edges.push([x, i.y + h], [x, i.y - 1]);
-        for (let y = i.y; y < i.y + h; y++)
-          edges.push([i.x + w, y], [i.x - 1, y]);
-        const stand = edges
-          .filter((p) => walkable(s.room, ...p))
-          .find(
-            (p) =>
-              path(s.room, [s.x, s.y], p).length ||
-              (p[0] === s.x && p[1] === s.y),
-          ) || [i.x, i.y + h];
-        return {
-          kind: Room.catalog[i.type].action,
-          title: Room.catalog[i.type].name,
-          x: stand[0],
-          y: stand[1],
-          rect: [i.x, i.y, w, h],
-          itemId: i.id,
-        };
-      })
-      .concat([
-        { kind: "exit", title: "出门逛逛", x: 11, y: 16, rect: [10, 16, 3, 1] },
-      ]);
-  }
-  function nearest(s) {
-    return points(s)
-      .filter((p) => Math.abs(p.x - s.x) + Math.abs(p.y - s.y) <= 2)
-      .sort(
-        (a, b) =>
-          Math.abs(a.x - s.x) +
-          Math.abs(a.y - s.y) -
-          Math.abs(b.x - s.x) -
-          Math.abs(b.y - s.y),
-      )[0];
-  }
-  function projection(s, width, height, view) {
-    return Camera.projection(s, width, height, view);
-  }
-  function draw(ctx, s, width, height, opt = {}) {
-    const g = projection(s, width, height, opt.camera),
-      { u, v } = g,
-      city = s.room === "city",
-      room =
-        opt.layout ||
-        s.visiting?.room_layout ||
-        s.home?.room_layout ||
-        layout(s.room),
-      hits = [],
-      entities = [];
-    if (!city) configure(s.room, room);
-    ctx.imageSmoothingEnabled = true;
-    ctx.fillStyle = city ? "#dce8d7" : "#e5ebe0";
-    ctx.fillRect(0, 0, width, height);
-    function poly(ps, color, stroke) {
-      ctx.beginPath();
-      ps.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-      if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 0.6;
-        ctx.stroke();
-      }
+    function layout(room) {
+      return layouts.get(room) || Room.initial();
     }
-    function disc(x, y, rx, ry, color) {
-      ctx.beginPath();
-      ctx.ellipse(
-        x,
-        y,
-        Math.max(0.1, rx),
-        Math.max(0.1, ry),
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fillStyle = color;
-      ctx.fill();
-    }
-    function plane(x, y, w, h, z, color, stroke) {
-      poly(
-        [
-          g.project(x, y, z),
-          g.project(x + w, y, z),
-          g.project(x + w, y + h, z),
-          g.project(x, y + h, z),
-        ],
-        color,
-        stroke,
+    function walkable(room, x, y) {
+      const city = room === "city";
+      if (city) return Terrain.walkable(x, y);
+      return (
+        Number.isInteger(x) &&
+        Number.isInteger(y) &&
+        x >= 1 &&
+        y >= 1 &&
+        x < 23 &&
+        y < 17 &&
+        !Room.blocked(layout(room), x, y)
       );
     }
-    function cube(x, y, w, h, z, p) {
-      const t = [
-          g.project(x, y, z),
-          g.project(x + w, y, z),
-          g.project(x + w, y + h, z),
-          g.project(x, y + h, z),
-        ],
-        b = [
-          g.project(x, y),
-          g.project(x + w, y),
-          g.project(x + w, y + h),
-          g.project(x, y + h),
-        ];
-      poly([t[1], t[2], b[2], b[1]], p[0]);
-      poly([t[3], t[2], b[2], b[3]], p[2]);
-      poly(t, p[1]);
-      return {
-        left: Math.min(...t.map((p) => p[0])),
-        right: Math.max(...t.map((p) => p[0])),
-        top: Math.min(...t.map((p) => p[1])),
-        bottom: Math.max(...b.map((p) => p[1])),
-      };
+    function path(room, from, to) {
+      if (!walkable(room, ...to)) return [];
+      const key = (p) => p.join(","),
+        queue = [from],
+        prev = new Map([[key(from), null]]);
+      for (let n = 0; n < queue.length; n++) {
+        const p = queue[n];
+        if (key(p) === key(to)) {
+          const result = [];
+          let at = p;
+          while (prev.get(key(at))) {
+            result.push(at);
+            at = prev.get(key(at));
+          }
+          return result.reverse();
+        }
+        for (const [dx, dy] of [
+          [0, 1],
+          [1, 0],
+          [0, -1],
+          [-1, 0],
+        ]) {
+          const next = [p[0] + dx, p[1] + dy],
+            k = key(next);
+          if (walkable(room, ...next) && !prev.has(k)) {
+            prev.set(k, p);
+            queue.push(next);
+          }
+        }
+      }
+      return [];
     }
-    function label(text, x, y) {
-      ctx.font = Math.max(10, Math.min(13, u * 0.65)) + "px sans-serif";
-      ctx.textAlign = "center";
-      const t = Array.from(text || "")
-          .slice(0, 14)
-          .join(""),
-        w = ctx.measureText(t).width;
-      ctx.fillStyle = "#fffdf4ed";
-      ctx.fillRect(x - w / 2 - 6, y - 12, w + 12, 17);
-      ctx.fillStyle = "#60554d";
-      ctx.fillText(t, x, y);
+    function points(s) {
+      if (s.room === "city")
+        return lots
+          .concat(shops.map((p) => p.slice(0, 2)))
+          .map(([x, y], i) => {
+            const home = (s.houses || []).find((h) => h.lot === i);
+            return {
+              kind:
+                i < 12
+                  ? "house"
+                  : ["inspiration", "mail", "tailor", "board"][i - 12],
+              title:
+                i < 12
+                  ? home?.title || "待入住的小家"
+                  : ["灵感花房", "邮局 · 好友与消息", "裁缝小铺", "小镇告示牌"][
+                      i - 12
+                    ],
+              x: x + 2,
+              y: y + 4,
+              rect: [x, y, 6, 5],
+              home,
+            };
+          })
+          .concat(
+            Terrain.data.places.map((p) => ({
+              kind: "place",
+              placeId: p.id,
+              title: p.name,
+              x: p.target[0],
+              y: p.target[1],
+              rect: p.rect,
+              description: p.description,
+            })),
+          );
+      return layout(s.room)
+        .items.filter((i) => Room.catalog[i.type].action)
+        .map((i) => {
+          const [w, h] = Room.dimensions(i),
+            edges = [];
+          for (let x = i.x; x < i.x + w; x++)
+            edges.push([x, i.y + h], [x, i.y - 1]);
+          for (let y = i.y; y < i.y + h; y++)
+            edges.push([i.x + w, y], [i.x - 1, y]);
+          const stand = edges
+            .filter((p) => walkable(s.room, ...p))
+            .find(
+              (p) =>
+                path(s.room, [s.x, s.y], p).length ||
+                (p[0] === s.x && p[1] === s.y),
+            ) || [i.x, i.y + h];
+          return {
+            kind: Room.catalog[i.type].action,
+            title: Room.catalog[i.type].name,
+            x: stand[0],
+            y: stand[1],
+            rect: [i.x, i.y, w, h],
+            itemId: i.id,
+          };
+        })
+        .concat([
+          {
+            kind: "exit",
+            title: "出门逛逛",
+            x: 11,
+            y: 16,
+            rect: [10, 16, 3, 1],
+          },
+        ]);
     }
-    function plant(x, y, z = 2.3, flower = false) {
-      const [a, b] = g.project(x + 0.5, y + 0.5);
-      cube(x + 0.15, y + 0.15, 0.7, 0.7, 0.6, colors.cream);
-      ctx.strokeStyle = "#6f936f";
-      ctx.lineWidth = Math.max(1, u * 0.1);
-      ctx.beginPath();
-      ctx.moveTo(a, b - u * 0.4);
-      ctx.lineTo(a, b - u * z);
-      ctx.stroke();
-      for (let j = 0; j < 5; j++)
-        disc(
-          a + (j % 2 ? 1 : -1) * u * 0.33,
-          b - u * (0.9 + j * 0.25),
-          u * 0.35,
-          u * 0.17,
-          flower
-            ? ["#d8a6ad", "#f3d8b6"][j % 2]
-            : ["#8da780", "#b5c69a"][j % 2],
+    function nearest(s) {
+      return points(s)
+        .filter((p) => Math.abs(p.x - s.x) + Math.abs(p.y - s.y) <= 2)
+        .sort(
+          (a, b) =>
+            Math.abs(a.x - s.x) +
+            Math.abs(a.y - s.y) -
+            Math.abs(b.x - s.x) -
+            Math.abs(b.y - s.y),
+        )[0];
+    }
+    function projection(s, width, height, view) {
+      return Camera.projection(s, width, height, view);
+    }
+    function draw(ctx, s, width, height, opt = {}) {
+      const g = projection(s, width, height, opt.camera),
+        { u, v } = g,
+        city = s.room === "city",
+        room =
+          opt.layout ||
+          s.visiting?.room_layout ||
+          s.home?.room_layout ||
+          layout(s.room),
+        hits = [],
+        entities = [];
+      if (!city) configure(s.room, room);
+      ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = city ? "#dce8d7" : "#e5ebe0";
+      ctx.fillRect(0, 0, width, height);
+      function poly(ps, color, stroke) {
+        if (
+          Math.max(...ps.map((p) => p[0])) < 0 ||
+          Math.min(...ps.map((p) => p[0])) > width ||
+          Math.max(...ps.map((p) => p[1])) < 0 ||
+          Math.min(...ps.map((p) => p[1])) > height
+        )
+          return;
+        ctx.beginPath();
+        ps.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+        }
+      }
+      function disc(x, y, rx, ry, color) {
+        ctx.beginPath();
+        ctx.ellipse(
+          x,
+          y,
+          Math.max(0.1, rx),
+          Math.max(0.1, ry),
+          0,
+          0,
+          Math.PI * 2,
         );
-      disc(a, b - u * z, u * 0.22, u * 0.2, flower ? "#ebc0c7" : "#8da780");
-    }
-    const actionPoints = city ? points(s) : null;
-    function furnishing(i) {
-      const spec = Room.catalog[i.type],
-        [w, h] = Room.dimensions(i),
-        p = colors[i.tone] || colors.cream,
-        x = i.x,
-        y = i.y;
-      const rendered = Art?.furniture(ctx, i, room, g, opt.artImages);
-      if (rendered) {
-        hits.push({ ...rendered, itemId: i.id });
-        if (opt.selected === i.id)
-          plane(x, y, w, h, 0.03, "#a6668344", "#a66683");
-        return;
+        ctx.fillStyle = color;
+        ctx.fill();
       }
-      const turn = (a, b) =>
-        i.rotation === 1
-          ? [x + spec.h - b, y + a]
-          : i.rotation === 2
-            ? [x + spec.w - a, y + spec.h - b]
-            : i.rotation === 3
-              ? [x + b, y + spec.w - a]
-              : [x + a, y + b];
-      function rotated(a, b, c, d, z, color, isCube = false) {
-        const ps = [
-          turn(a, b),
-          turn(a + c, b),
-          turn(a + c, b + d),
-          turn(a, b + d),
-        ];
-        if (isCube) {
-          const xs = ps.map((p) => p[0]),
-            ys = ps.map((p) => p[1]);
-          return cube(
-            Math.min(...xs),
-            Math.min(...ys),
-            Math.max(...xs) - Math.min(...xs),
-            Math.max(...ys) - Math.min(...ys),
-            z,
+      function plane(x, y, w, h, z, color, stroke) {
+        poly(
+          [
+            g.project(x, y, z),
+            g.project(x + w, y, z),
+            g.project(x + w, y + h, z),
+            g.project(x, y + h, z),
+          ],
+          color,
+          stroke,
+        );
+      }
+      function cube(x, y, w, h, z, p) {
+        const t = [
+            g.project(x, y, z),
+            g.project(x + w, y, z),
+            g.project(x + w, y + h, z),
+            g.project(x, y + h, z),
+          ],
+          b = [
+            g.project(x, y),
+            g.project(x + w, y),
+            g.project(x + w, y + h),
+            g.project(x, y + h),
+          ];
+        poly([t[1], t[2], b[2], b[1]], p[0]);
+        poly([t[3], t[2], b[2], b[3]], p[2]);
+        poly(t, p[1]);
+        return {
+          left: Math.min(...t.map((p) => p[0])),
+          right: Math.max(...t.map((p) => p[0])),
+          top: Math.min(...t.map((p) => p[1])),
+          bottom: Math.max(...b.map((p) => p[1])),
+        };
+      }
+      function label(text, x, y) {
+        ctx.font = Math.max(10, Math.min(13, u * 0.65)) + "px sans-serif";
+        ctx.textAlign = "center";
+        const t = Array.from(text || "")
+            .slice(0, 14)
+            .join(""),
+          w = ctx.measureText(t).width;
+        ctx.fillStyle = "#fffdf4ed";
+        ctx.fillRect(x - w / 2 - 6, y - 12, w + 12, 17);
+        ctx.fillStyle = "#60554d";
+        ctx.fillText(t, x, y);
+      }
+      function plant(x, y, z = 2.3, flower = false) {
+        const [a, b] = g.project(x + 0.5, y + 0.5);
+        cube(x + 0.15, y + 0.15, 0.7, 0.7, 0.6, colors.cream);
+        ctx.strokeStyle = "#6f936f";
+        ctx.lineWidth = Math.max(1, u * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(a, b - u * 0.4);
+        ctx.lineTo(a, b - u * z);
+        ctx.stroke();
+        for (let j = 0; j < 5; j++)
+          disc(
+            a + (j % 2 ? 1 : -1) * u * 0.33,
+            b - u * (0.9 + j * 0.25),
+            u * 0.35,
+            u * 0.17,
+            flower
+              ? ["#d8a6ad", "#f3d8b6"][j % 2]
+              : ["#8da780", "#b5c69a"][j % 2],
+          );
+        disc(a, b - u * z, u * 0.22, u * 0.2, flower ? "#ebc0c7" : "#8da780");
+      }
+      const actionPoints = city ? points(s) : null;
+      function furnishing(i) {
+        const spec = Room.catalog[i.type],
+          [w, h] = Room.dimensions(i),
+          p = colors[i.tone] || colors.cream,
+          x = i.x,
+          y = i.y;
+        const rendered = Art?.furniture(ctx, i, room, g, opt.artImages);
+        if (rendered) {
+          hits.push({ ...rendered, itemId: i.id });
+          if (opt.selected === i.id)
+            plane(x, y, w, h, 0.03, "#a6668344", "#a66683");
+          return;
+        }
+        const turn = (a, b) =>
+          i.rotation === 1
+            ? [x + spec.h - b, y + a]
+            : i.rotation === 2
+              ? [x + spec.w - a, y + spec.h - b]
+              : i.rotation === 3
+                ? [x + b, y + spec.w - a]
+                : [x + a, y + b];
+        function rotated(a, b, c, d, z, color, isCube = false) {
+          const ps = [
+            turn(a, b),
+            turn(a + c, b),
+            turn(a + c, b + d),
+            turn(a, b + d),
+          ];
+          if (isCube) {
+            const xs = ps.map((p) => p[0]),
+              ys = ps.map((p) => p[1]);
+            return cube(
+              Math.min(...xs),
+              Math.min(...ys),
+              Math.max(...xs) - Math.min(...xs),
+              Math.max(...ys) - Math.min(...ys),
+              z,
+              color,
+            );
+          }
+          poly(
+            ps.map((p) => g.project(...p, z)),
             color,
           );
         }
-        poly(
-          ps.map((p) => g.project(...p, z)),
-          color,
-        );
-      }
-      let box;
-      if (i.type === "rug") {
-        const [a, b] = g.project(x + w / 2, y + h / 2);
-        disc(a, b, w * u * 0.68, h * v * 0.85, p[1]);
-        disc(a, b, w * u * 0.6, h * v * 0.73, p[0] + "55");
-        hits.push({
-          left: a - w * u * 0.68,
-          right: a + w * u * 0.68,
-          top: b - h * v * 0.85,
-          bottom: b + h * v * 0.85,
-          itemId: i.id,
-        });
-        return;
-      }
-      plane(x + 0.1, y + 0.1, w, h, 0, "#52604418");
-      if (["plant", "flowers"].includes(i.type)) {
-        plant(x, y, spec.height * 0.8, i.type === "flowers");
-        const [a, b] = g.project(x + 0.5, y + 0.5);
-        box = { left: a - u, right: a + u, top: b - u * 3, bottom: b + v };
-      } else if (i.type === "lamp") {
-        const [a, b] = g.project(x + 0.5, y + 0.5);
-        disc(a, b, u * 0.5, v * 0.5, p[2]);
-        ctx.fillStyle = p[2];
-        ctx.fillRect(a - u * 0.06, b - u * 3, u * 0.12, u * 3);
-        poly(
-          [
-            [a - u * 0.6, b - u * 2.3],
-            [a + u * 0.6, b - u * 2.3],
-            [a + u * 0.35, b - u * 3.2],
-            [a - u * 0.35, b - u * 3.2],
-          ],
-          "#fff0bc",
-        );
-        box = { left: a - u, right: a + u, top: b - u * 3.3, bottom: b };
-      } else {
-        const z = ["wardrobe", "bookcase"].includes(i.type)
-          ? spec.height * 0.65
-          : i.type === "bed"
-            ? 0.8
-            : i.type === "sofa"
-              ? 1
-              : Math.max(0.45, spec.height * 0.5);
-        box = cube(x, y, w, h, z, p);
-        if (i.type === "bed") {
-          rotated(0, 0, spec.w, 0.35, 1.5, p, true);
-          rotated(0.2, 0.5, spec.w - 0.4, 1, 0.86, "#fff9ea");
-          rotated(0.15, 1.7, spec.w - 0.3, spec.h - 1.85, 0.87, p[0]);
-          for (let k = 0.4; k < spec.w; k += 0.6)
-            rotated(k, 1.9, 0.07, spec.h - 2.1, 0.88, p[1]);
-        }
-        if (i.type === "sofa") {
-          rotated(0, 0, spec.w, 0.5, 1.8, p, true);
-          rotated(0, 0, 0.4, spec.h, 1.4, p, true);
-          rotated(spec.w - 0.4, 0, 0.4, spec.h, 1.4, p, true);
-          rotated(0.5, 0.6, spec.w - 1, spec.h - 0.8, 1.03, p[1]);
-        }
-        if (["desk", "table"].includes(i.type)) {
-          plane(
-            x + 0.5,
-            y + 0.5,
-            Math.min(1.2, w - 0.6),
-            0.85,
-            z + 0.02,
-            "#fff9ed",
-          );
-          plant(x + w - 0.9, y + 0.1, 0.9);
-        }
-        if (["wardrobe", "bookcase"].includes(i.type)) {
-          const a = g.project(x + w / 2, y + h, z * 0.5),
-            t = g.project(x + w / 2, y + h, z),
-            b = g.project(x + w / 2, y + h);
-          ctx.strokeStyle = p[2];
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(...t);
-          ctx.lineTo(...b);
-          ctx.stroke();
-          disc(a[0] - u * 0.2, a[1], u * 0.06, u * 0.09, "#b48a50");
-          disc(a[0] + u * 0.2, a[1], u * 0.06, u * 0.09, "#b48a50");
-          if (i.type === "bookcase")
-            for (let k = 0.3; k < w - 0.1; k += 0.4)
-              cube(
-                x + k,
-                y + h - 0.35,
-                0.25,
-                0.22,
-                z * 0.85,
-                colors[k % 1 > 0.5 ? "sage" : "rose"],
-              );
-        }
-      }
-      if (box) hits.push({ ...box, itemId: i.id });
-      if (opt.selected === i.id)
-        plane(x, y, w, h, 0.03, "#a6668355", "#a66683");
-    }
-    if (city) {
-      for (let y = 0; y < 36; y++)
-        for (let x = 0; x < 44; x++)
-          plane(
-            x,
-            y,
-            1,
-            1,
-            0,
-            [7, 15, 23, 32].includes(y) || [11, 21, 31].includes(x) || y >= 31
-              ? "#e8dcc4"
-              : (x + y) % 3
-                ? "#c6d9b6"
-                : "#cddfbd",
-          );
-      lots.concat(shops.map((p) => p.slice(0, 2))).forEach(([x, y], i) =>
-        entities.push({
-          depth: x + y + 8,
-          paint() {
-            const h = (s.houses || []).find((h) => h.lot === i),
-              tone = h?.palette || ["honey", "sage", "rose", "sky"][i % 4];
-            const rendered = Art?.scenery(
-              ctx,
-              "house-" + tone,
-              g,
-              x + 3,
-              y + 2,
-              opt.artImages,
-            );
-            if (rendered) {
-              hits.push({ ...rendered, point: actionPoints[i] });
-              const [l, m] = g.project(x + 3, y + 4.3);
-              label(
-                i < 12
-                  ? h
-                    ? h.owner.display_name + "的小家"
-                    : "待入住"
-                  : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
-                l,
-                m + 18,
-              );
-              return;
-            }
-            const home = (s.houses || []).find((h) => h.lot === i),
-              p =
-                colors[home?.palette] ||
-                colors[["honey", "sage", "rose", "sky"][i % 4]],
-              box = cube(x, y, 6, 4, 3.7, [p[1], "#fff1d9", "#d1b397"]),
-              a = g.project(x - 0.3, y - 0.3, 3.8),
-              b = g.project(x + 6.3, y + 4.3, 3.8),
-              c = g.project(x - 0.3, y + 4.3, 3.8),
-              d = g.project(x + 6.3, y - 0.3, 3.8),
-              e = g.project(x + 3, y - 0.3, 6),
-              f = g.project(x + 3, y + 4.3, 6);
-            poly([a, e, f, c], p[1]);
-            poly([e, d, b, f], p[0]);
-            poly(
-              [
-                g.project(x + 2, y + 4),
-                g.project(x + 3.2, y + 4),
-                g.project(x + 3.2, y + 4, 2.7),
-                g.project(x + 2, y + 4, 2.7),
-              ],
-              "#98785f",
-            );
-            plant(x + 5, y + 4, 0.9, true);
-            hits.push({
-              ...box,
-              top: Math.min(e[1], f[1]),
-              point: actionPoints[i],
-            });
-            const [l, m] = g.project(x + 3, y + 4.3);
-            label(
-              i < 12
-                ? home
-                  ? home.owner.display_name + "的小家"
-                  : "待入住"
-                : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
-              l,
-              m + 18,
-            );
-          },
-        }),
-      );
-      for (let x = 1; x < 44; x += 5)
-        entities.push({
-          depth: x + 1,
-          paint: () => {
-            if (!Art?.scenery(ctx, "tree-spring", g, x, 0.5, opt.artImages))
-              plant(x, 0, 3.6);
-          },
-        });
-      cube(20, 26, 3, 3, 0.5, colors.cream);
-      plane(20.2, 26.2, 2.6, 2.6, 0.51, "#b1d4d0");
-    } else {
-      for (const [x, y, scale] of [
-        [-1, 2, 0.75],
-        [25, 2, 0.85],
-        [-1, 17, 0.6],
-        [25, 18, 0.65],
-      ])
-        Art?.scenery(ctx, "tree-spring", g, x, y, opt.artImages, scale);
-      for (const [x, y] of [
-        [1, 18],
-        [5, 18],
-        [17, 18],
-        [24, 13],
-      ])
-        Art?.scenery(ctx, "flowers", g, x, y, opt.artImages);
-      const hasShell = Art?.shell(ctx, room, g, opt.artImages);
-      if (!hasShell) {
-        const wall = colors[room.wall] || colors.cream;
-        poly(
-          [
-            g.project(1, 1),
-            g.project(23, 1),
-            g.project(23, 1, 4.5),
-            g.project(1, 1, 4.5),
-          ],
-          wall[1],
-        );
-        poly(
-          [
-            g.project(1, 1),
-            g.project(1, 17),
-            g.project(1, 17, 4.5),
-            g.project(1, 1, 4.5),
-          ],
-          wall[0],
-        );
-        const f = {
-          oak: ["#e9cfab", "#e3c39b"],
-          walnut: ["#ab846b", "#b48c73"],
-          ivory: ["#f4ead7", "#ebdfc7"],
-        }[room.floor] || ["#e9cfab", "#e3c39b"];
-        for (let y = 1; y < 17; y++)
-          for (let x = 1; x < 23; x++)
-            plane(x, y, 1, 1, 0, f[(x + Math.floor(y / 2)) % 2], "#c5a78655");
-        plane(10, 16, 3, 1, 0.02, "#b99780");
-        poly(
-          [
-            g.project(1, 5, 1.5),
-            g.project(1, 8, 1.5),
-            g.project(1, 8, 3.8),
-            g.project(1, 5, 3.8),
-          ],
-          "#d3e5dc",
-          "#fff8e8",
-        );
-      }
-      for (const i of room.items) {
-        if (Room.catalog[i.type].height === 0) furnishing(i);
-        else {
-          const [w, h] = Room.dimensions(i);
-          const support = Art?.support(room, i),
-            baseDepth = support
-              ? support.x +
-                support.y +
-                Room.dimensions(support).reduce((a, b) => a + b, 0) +
-                0.1
-              : i.x + i.y + w + h;
-          entities.push({
-            depth: baseDepth,
-            paint: () => furnishing(i),
+        let box;
+        if (i.type === "rug") {
+          const [a, b] = g.project(x + w / 2, y + h / 2);
+          disc(a, b, w * u * 0.68, h * v * 0.85, p[1]);
+          disc(a, b, w * u * 0.6, h * v * 0.73, p[0] + "55");
+          hits.push({
+            left: a - w * u * 0.68,
+            right: a + w * u * 0.68,
+            top: b - h * v * 0.85,
+            bottom: b + h * v * 0.85,
+            itemId: i.id,
           });
+          return;
+        }
+        plane(x + 0.1, y + 0.1, w, h, 0, "#52604418");
+        if (["plant", "flowers"].includes(i.type)) {
+          plant(x, y, spec.height * 0.8, i.type === "flowers");
+          const [a, b] = g.project(x + 0.5, y + 0.5);
+          box = { left: a - u, right: a + u, top: b - u * 3, bottom: b + v };
+        } else if (i.type === "lamp") {
+          const [a, b] = g.project(x + 0.5, y + 0.5);
+          disc(a, b, u * 0.5, v * 0.5, p[2]);
+          ctx.fillStyle = p[2];
+          ctx.fillRect(a - u * 0.06, b - u * 3, u * 0.12, u * 3);
+          poly(
+            [
+              [a - u * 0.6, b - u * 2.3],
+              [a + u * 0.6, b - u * 2.3],
+              [a + u * 0.35, b - u * 3.2],
+              [a - u * 0.35, b - u * 3.2],
+            ],
+            "#fff0bc",
+          );
+          box = { left: a - u, right: a + u, top: b - u * 3.3, bottom: b };
+        } else {
+          const z = ["wardrobe", "bookcase"].includes(i.type)
+            ? spec.height * 0.65
+            : i.type === "bed"
+              ? 0.8
+              : i.type === "sofa"
+                ? 1
+                : Math.max(0.45, spec.height * 0.5);
+          box = cube(x, y, w, h, z, p);
+          if (i.type === "bed") {
+            rotated(0, 0, spec.w, 0.35, 1.5, p, true);
+            rotated(0.2, 0.5, spec.w - 0.4, 1, 0.86, "#fff9ea");
+            rotated(0.15, 1.7, spec.w - 0.3, spec.h - 1.85, 0.87, p[0]);
+            for (let k = 0.4; k < spec.w; k += 0.6)
+              rotated(k, 1.9, 0.07, spec.h - 2.1, 0.88, p[1]);
+          }
+          if (i.type === "sofa") {
+            rotated(0, 0, spec.w, 0.5, 1.8, p, true);
+            rotated(0, 0, 0.4, spec.h, 1.4, p, true);
+            rotated(spec.w - 0.4, 0, 0.4, spec.h, 1.4, p, true);
+            rotated(0.5, 0.6, spec.w - 1, spec.h - 0.8, 1.03, p[1]);
+          }
+          if (["desk", "table"].includes(i.type)) {
+            plane(
+              x + 0.5,
+              y + 0.5,
+              Math.min(1.2, w - 0.6),
+              0.85,
+              z + 0.02,
+              "#fff9ed",
+            );
+            plant(x + w - 0.9, y + 0.1, 0.9);
+          }
+          if (["wardrobe", "bookcase"].includes(i.type)) {
+            const a = g.project(x + w / 2, y + h, z * 0.5),
+              t = g.project(x + w / 2, y + h, z),
+              b = g.project(x + w / 2, y + h);
+            ctx.strokeStyle = p[2];
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(...t);
+            ctx.lineTo(...b);
+            ctx.stroke();
+            disc(a[0] - u * 0.2, a[1], u * 0.06, u * 0.09, "#b48a50");
+            disc(a[0] + u * 0.2, a[1], u * 0.06, u * 0.09, "#b48a50");
+            if (i.type === "bookcase")
+              for (let k = 0.3; k < w - 0.1; k += 0.4)
+                cube(
+                  x + k,
+                  y + h - 0.35,
+                  0.25,
+                  0.22,
+                  z * 0.85,
+                  colors[k % 1 > 0.5 ? "sage" : "rose"],
+                );
+          }
+        }
+        if (box) hits.push({ ...box, itemId: i.id });
+        if (opt.selected === i.id)
+          plane(x, y, w, h, 0.03, "#a6668355", "#a66683");
+      }
+      if (city) {
+        const painter = {
+          ctx,
+          g,
+          width,
+          height,
+          opt,
+          plane,
+          poly,
+          cube,
+          disc,
+          label,
+          plant,
+          hits,
+          entities,
+          points: actionPoints,
+        };
+        Landscape.ground(painter);
+        Landscape.entities(painter);
+        lots.concat(shops.map((p) => p.slice(0, 2))).forEach(([x, y], i) =>
+          entities.push({
+            depth: x + y + 8,
+            paint() {
+              const h = (s.houses || []).find((h) => h.lot === i),
+                tone = h?.palette || ["honey", "sage", "rose", "sky"][i % 4];
+              const rendered = Art?.scenery(
+                ctx,
+                "house-" + tone,
+                g,
+                x + 3,
+                y + 2,
+                opt.artImages,
+              );
+              if (rendered) {
+                hits.push({ ...rendered, point: actionPoints[i] });
+                const [l, m] = g.project(x + 3, y + 4.3);
+                if (g.u > 5.5)
+                  label(
+                    i < 12
+                      ? h
+                        ? h.owner.display_name + "的小家"
+                        : "待入住"
+                      : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
+                    l,
+                    m + 18,
+                  );
+                return;
+              }
+              const home = (s.houses || []).find((h) => h.lot === i),
+                p =
+                  colors[home?.palette] ||
+                  colors[["honey", "sage", "rose", "sky"][i % 4]],
+                box = cube(x, y, 6, 4, 3.7, [p[1], "#fff1d9", "#d1b397"]),
+                a = g.project(x - 0.3, y - 0.3, 3.8),
+                b = g.project(x + 6.3, y + 4.3, 3.8),
+                c = g.project(x - 0.3, y + 4.3, 3.8),
+                d = g.project(x + 6.3, y - 0.3, 3.8),
+                e = g.project(x + 3, y - 0.3, 6),
+                f = g.project(x + 3, y + 4.3, 6);
+              poly([a, e, f, c], p[1]);
+              poly([e, d, b, f], p[0]);
+              poly(
+                [
+                  g.project(x + 2, y + 4),
+                  g.project(x + 3.2, y + 4),
+                  g.project(x + 3.2, y + 4, 2.7),
+                  g.project(x + 2, y + 4, 2.7),
+                ],
+                "#98785f",
+              );
+              plant(x + 5, y + 4, 0.9, true);
+              hits.push({
+                ...box,
+                top: Math.min(e[1], f[1]),
+                point: actionPoints[i],
+              });
+              const [l, m] = g.project(x + 3, y + 4.3);
+              if (g.u > 5.5)
+                label(
+                  i < 12
+                    ? home
+                      ? home.owner.display_name + "的小家"
+                      : "待入住"
+                    : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
+                  l,
+                  m + 18,
+                );
+            },
+          }),
+        );
+      } else {
+        for (const [x, y, scale] of [
+          [-1, 2, 0.75],
+          [25, 2, 0.85],
+          [-1, 17, 0.6],
+          [25, 18, 0.65],
+        ])
+          Art?.scenery(ctx, "tree-spring", g, x, y, opt.artImages, scale);
+        for (const [x, y] of [
+          [1, 18],
+          [5, 18],
+          [17, 18],
+          [24, 13],
+        ])
+          Art?.scenery(ctx, "flowers", g, x, y, opt.artImages);
+        const hasShell = Art?.shell(ctx, room, g, opt.artImages);
+        if (!hasShell) {
+          const wall = colors[room.wall] || colors.cream;
+          poly(
+            [
+              g.project(1, 1),
+              g.project(23, 1),
+              g.project(23, 1, 4.5),
+              g.project(1, 1, 4.5),
+            ],
+            wall[1],
+          );
+          poly(
+            [
+              g.project(1, 1),
+              g.project(1, 17),
+              g.project(1, 17, 4.5),
+              g.project(1, 1, 4.5),
+            ],
+            wall[0],
+          );
+          const f = {
+            oak: ["#e9cfab", "#e3c39b"],
+            walnut: ["#ab846b", "#b48c73"],
+            ivory: ["#f4ead7", "#ebdfc7"],
+          }[room.floor] || ["#e9cfab", "#e3c39b"];
+          for (let y = 1; y < 17; y++)
+            for (let x = 1; x < 23; x++)
+              plane(x, y, 1, 1, 0, f[(x + Math.floor(y / 2)) % 2], "#c5a78655");
+          plane(10, 16, 3, 1, 0.02, "#b99780");
+          poly(
+            [
+              g.project(1, 5, 1.5),
+              g.project(1, 8, 1.5),
+              g.project(1, 8, 3.8),
+              g.project(1, 5, 3.8),
+            ],
+            "#d3e5dc",
+            "#fff8e8",
+          );
+        }
+        for (const i of room.items) {
+          if (Room.catalog[i.type].height === 0) furnishing(i);
+          else {
+            const [w, h] = Room.dimensions(i);
+            const support = Art?.support(room, i),
+              baseDepth = support
+                ? support.x +
+                  support.y +
+                  Room.dimensions(support).reduce((a, b) => a + b, 0) +
+                  0.1
+                : i.x + i.y + w + h;
+            entities.push({
+              depth: baseDepth,
+              paint: () => furnishing(i),
+            });
+          }
         }
       }
-    }
-    for (const p of s.players || [])
-      entities.push({
-        depth: (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
-        paint() {
-          const [a, b] = g.project(
-              (p.drawX ?? p.x) + 0.5,
-              (p.drawY ?? p.y) + 0.5,
-            ),
-            mine = p.user?.id === opt.myId,
-            size = u * (city ? 2.8 : 3.3),
-            bob =
-              p.moving && opt.time ? Math.sin(opt.time / 85) * size * 0.035 : 0;
-          disc(a, b, u * 0.45, v * 0.4, "#4d62522b");
-          const view = {
-              down: "front",
-              up: "back",
-              left: "left",
-              right: "right",
-            }[p.direction || "down"],
-            img = opt.images?.get(p.avatar_images?.[view]);
-          if (img)
-            ctx.drawImage(
-              img,
-              a - size * 0.4,
-              b - size + bob,
-              size * 0.8,
-              size,
-            );
-          else {
-            const c = colors[p.outfit] || colors.rose;
-            for (const d of [-1, 1])
-              disc(
-                a + d * size * 0.13,
-                b - size * 0.05,
-                size * 0.1,
-                size * 0.06,
-                "#897165",
+      for (const p of s.players || [])
+        entities.push({
+          depth: (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
+          paint() {
+            const [a, b] = g.project(
+                (p.drawX ?? p.x) + 0.5,
+                (p.drawY ?? p.y) + 0.5,
+              ),
+              mine = p.user?.id === opt.myId,
+              size = u * (city ? 2.8 : 3.3),
+              bob =
+                p.moving && opt.time
+                  ? Math.sin(opt.time / 85) * size * 0.035
+                  : 0;
+            disc(a, b, u * 0.45, v * 0.4, "#4d62522b");
+            const view = {
+                down: "front",
+                up: "back",
+                left: "left",
+                right: "right",
+              }[p.direction || "down"],
+              img = opt.images?.get(p.avatar_images?.[view]);
+            if (img)
+              ctx.drawImage(
+                img,
+                a - size * 0.4,
+                b - size + bob,
+                size * 0.8,
+                size,
               );
-            disc(a, b - size * 0.31 + bob, size * 0.25, size * 0.25, c[0]);
-            disc(
-              a,
-              b - size * 0.68 + bob,
-              size * 0.3,
-              size * 0.29,
-              { brown: "#816555", black: "#4b4550", cream: "#dfcda4" }[
-                p.hair
-              ] || "#816555",
-            );
-            if (p.direction !== "up") {
-              disc(
-                a,
-                b - size * 0.64 + bob,
-                size * 0.24,
-                size * 0.21,
-                { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[
-                  p.skin
-                ] || "#f5d6bd",
-              );
+            else {
+              const c = colors[p.outfit] || colors.rose;
               for (const d of [-1, 1])
                 disc(
-                  a + d * size * 0.085,
-                  b - size * 0.66 + bob,
-                  size * 0.022,
-                  size * 0.034,
-                  "#5e4c46",
+                  a + d * size * 0.13,
+                  b - size * 0.05,
+                  size * 0.1,
+                  size * 0.06,
+                  "#897165",
+                );
+              disc(a, b - size * 0.31 + bob, size * 0.25, size * 0.25, c[0]);
+              disc(
+                a,
+                b - size * 0.68 + bob,
+                size * 0.3,
+                size * 0.29,
+                { brown: "#816555", black: "#4b4550", cream: "#dfcda4" }[
+                  p.hair
+                ] || "#816555",
+              );
+              if (p.direction !== "up") {
+                disc(
+                  a,
+                  b - size * 0.64 + bob,
+                  size * 0.24,
+                  size * 0.21,
+                  { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[
+                    p.skin
+                  ] || "#f5d6bd",
+                );
+                for (const d of [-1, 1])
+                  disc(
+                    a + d * size * 0.085,
+                    b - size * 0.66 + bob,
+                    size * 0.022,
+                    size * 0.034,
+                    "#5e4c46",
+                  );
+              }
+              for (const d of [-1, 1])
+                disc(
+                  a + d * size * 0.24,
+                  b - size * 0.34 + bob,
+                  size * 0.07,
+                  size * 0.12,
+                  "#f1ccb1",
                 );
             }
-            for (const d of [-1, 1])
-              disc(
-                a + d * size * 0.24,
-                b - size * 0.34 + bob,
-                size * 0.07,
-                size * 0.12,
-                "#f1ccb1",
-              );
-          }
-          hits.push({
-            left: a - size * 0.4,
-            right: a + size * 0.4,
-            top: b - size,
-            bottom: b,
-            player: p,
-          });
-          if (mine || city)
-            label(p.user?.display_name || "旅行者", a, b - size - 8);
+            hits.push({
+              left: a - size * 0.4,
+              right: a + size * 0.4,
+              top: b - size,
+              bottom: b,
+              player: p,
+            });
+            if (mine || city)
+              label(p.user?.display_name || "旅行者", a, b - size - 8);
+          },
+        });
+      entities.sort((a, b) => a.depth - b.depth).forEach((e) => e.paint());
+      if (city) Landscape.labels({ ctx, g, label });
+      if (opt.target) {
+        const [a, b] = g.project(opt.target[0] + 0.5, opt.target[1] + 0.5);
+        disc(a, b, u * 0.3, v * 0.4, "#a6668388");
+      }
+      if (opt.night) {
+        ctx.fillStyle = "#45496a28";
+        ctx.fillRect(0, 0, width, height);
+      }
+      return {
+        ...g,
+        tile: u * 2,
+        offsetX: g.ox,
+        offsetY: g.oy,
+        hit(px, py) {
+          return [...hits]
+            .reverse()
+            .find(
+              (h) =>
+                px >= h.left && px <= h.right && py >= h.top && py <= h.bottom,
+            );
         },
-      });
-    entities.sort((a, b) => a.depth - b.depth).forEach((e) => e.paint());
-    if (opt.target) {
-      const [a, b] = g.project(opt.target[0] + 0.5, opt.target[1] + 0.5);
-      disc(a, b, u * 0.3, v * 0.4, "#a6668388");
-    }
-    if (opt.night) {
-      ctx.fillStyle = "#45496a28";
-      ctx.fillRect(0, 0, width, height);
+      };
     }
     return {
-      ...g,
-      tile: u * 2,
-      offsetX: g.ox,
-      offsetY: g.oy,
-      hit(px, py) {
-        return [...hits]
-          .reverse()
-          .find(
-            (h) =>
-              px >= h.left && px <= h.right && py >= h.top && py <= h.bottom,
-          );
-      },
+      lots,
+      shops,
+      town: Terrain.data,
+      furniture: Room.initial()
+        .items.filter((i) => Room.catalog[i.type].solid)
+        .map((i) => [i.x, i.y, ...Room.dimensions(i)]),
+      colors,
+      requiredAssets: (s, l) => Art?.required(s, l) || [],
+      configure,
+      layout,
+      walkable,
+      path,
+      points,
+      nearest,
+      projection,
+      draw,
     };
-  }
-  return {
-    lots,
-    shops,
-    furniture: Room.initial()
-      .items.filter((i) => Room.catalog[i.type].solid)
-      .map((i) => [i.x, i.y, ...Room.dimensions(i)]),
-    colors,
-    requiredAssets: (s, l) => Art?.required(s, l) || [],
-    configure,
-    layout,
-    walkable,
-    path,
-    points,
-    nearest,
-    projection,
-    draw,
-  };
-});
+  },
+);

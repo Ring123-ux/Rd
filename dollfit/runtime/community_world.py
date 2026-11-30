@@ -4,12 +4,12 @@ from collections import deque
 import re
 import time
 
-from . import auth, community as social, world_room as rooms, world_avatar as avatars
+from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town
 
-WIDTH, HEIGHT = 44, 36
+WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 HOME_WIDTH, HOME_HEIGHT = 24, 18
-LOTS = [(x, y) for y in (3, 11, 19) for x in (4, 14, 24, 34)]
-SHOPS = [(x, 27, 6, 4) for x in (4, 14, 24, 34)]
+LOTS = town.DATA['lots']
+SHOPS = town.DATA['shops']
 FURNITURE = [(3, 3, 4, 4), (16, 2, 5, 3), (10, 3, 3, 2), (3, 11, 4, 3), (18, 11, 2, 2)]
 TTL = 25
 PALETTES = ('rose', 'sage', 'sky', 'honey')
@@ -75,9 +75,7 @@ def walkable(room, x, y, layout=None):
     if type(x) is not int or type(y) is not int:
         return False
     if room == 'city':
-        return (1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1
-                and not any(inside(x, y, (a, b, 6, 4)) for a, b in LOTS)
-                and not any(inside(x, y, r) for r in SHOPS + [(20, 26, 3, 3)]))
+        return town.walkable(x,y)
     return (1 <= x < HOME_WIDTH - 1 and 1 <= y < HOME_HEIGHT - 1
             and not rooms.blocked(layout or rooms.default(), x, y))
 
@@ -160,6 +158,11 @@ def snapshot(conn, user, client_id):
     me = current(conn, viewer, client_id)
     own = home(conn, viewer)
     ejected = False
+    repositioned = False
+    if me['room']=='city' and not walkable('city',me['x'],me['y']):
+        relocate(conn,viewer,'city',me['neighborhood'])
+        me=current(conn,viewer,client_id)
+        repositioned = True
     if me['room'] != 'city':
         target = home(conn, me['room'][5:])
         if not can_visit(conn, viewer, target):
@@ -188,7 +191,8 @@ def snapshot(conn, user, client_id):
             'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
             'home': describe(conn, viewer, own, True), 'ejected': ejected,
             'visiting': describe(conn, viewer, home(conn, me['room'][5:]), True) if me['room'] != 'city' else None,
-            'presence_ttl': TTL, 'sync_mode': 'polling'}
+            'presence_ttl': TTL, 'sync_mode': 'polling', 'map_version':town.DATA['version'],
+            'map_size':{'width':WIDTH,'height':HEIGHT},'motion_corrected':repositioned}
 
 
 def read(path, user, query):

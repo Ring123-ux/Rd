@@ -369,5 +369,40 @@
     "multiplayer_load_tested": false,
     "new_paid_generations": 0,
     "render_deployed_verified": false
+  },
+  "riverside_release": {
+    "version": "2026.11.30-riverside",
+    "frontend_native_checks_passed": 110,
+    "backend_world_checks_passed": 19,
+    "map_width": 110,
+    "map_height": 72,
+    "map_area": 7920,
+    "old_map_area": 1584,
+    "area_multiplier": 5,
+    "guide_places": 20,
+    "reachable_land_cells": 5965,
+    "reachable_home_and_shop_doors": 16,
+    "all_7920_client_server_cells_match": true,
+    "water_blocks_movement_and_bridges_connect_banks": true,
+    "legacy_obstructed_position_relocated_and_home_preserved": true,
+    "park_playground_river_bridges_and_town_amenities_rendered": true,
+    "guide_view_does_not_teleport": true,
+    "walk_to_park_arrival_verified": true,
+    "region_camera_fits_park": true,
+    "ground_uses_regions_instead_of_7920_tile_repaints": true,
+    "browser_mobile_viewports": [
+      "390x844",
+      "320x568"
+    ],
+    "browser_guide_no_scroll_overflow": true,
+    "browser_console_errors": 0,
+    "original_handoff_wxml_compiled": 23,
+    "original_handoff_wxss_compiled": 18,
+    "original_handoff_files_synced": 8,
+    "shared_town_terrain_renderer_camera_identical": true,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }

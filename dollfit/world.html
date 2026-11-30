@@ -7,18 +7,21 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.11.30-joystick" />
+    <meta name="dollfit-frontend-version" content="2026.11.30-riverside" />
     <title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261130-joystick" />
+    <link rel="stylesheet" href="world.css?v=20261130-riverside" />
     <script defer src="world-room.js?v=20261130-mosslight2"></script>
     <script defer src="mosslight-art.js?v=20261130-mosslight2"></script>
     <script defer src="world-art.js?v=20261130-mosslight2"></script>
-    <script defer src="world-camera.js?v=20261130-camera"></script>
-    <script defer src="world-map.js?v=20261130-camera"></script>
+    <script defer src="world-town-data.js?v=20261130-riverside"></script>
+    <script defer src="world-terrain.js?v=20261130-riverside"></script>
+    <script defer src="world-landscape.js?v=20261130-riverside"></script>
+    <script defer src="world-camera.js?v=20261130-riverside"></script>
+    <script defer src="world-map.js?v=20261130-riverside"></script>
     <script defer src="world-features.js?v=20261130-camera"></script>
     <script defer src="world-motion.js?v=20261130-joystick"></script>
     <script defer src="world-joystick.js?v=20261130-joystick"></script>
-    <script defer src="world.js?v=20261130-joystick"></script>
+    <script defer src="world.js?v=20261130-riverside"></script>
   </head>
   <body>
     <header class="world-header">
@@ -48,6 +51,7 @@
       </div>
       <div class="presence-pill" id="presence" role="status">地图预览</div>
       <div class="camera-controls" role="group" aria-label="地图视角">
+        <button id="camera-places" type="button">地点</button>
         <button id="camera-out" type="button" aria-label="缩小地图">−</button>
         <span id="camera-zoom" aria-label="当前地图缩放">100%</span>
         <button id="camera-in" type="button" aria-label="放大地图">＋</button>

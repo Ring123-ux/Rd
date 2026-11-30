@@ -120,8 +120,8 @@ def test_authoritative_moves_reject_walls_teleports_and_invalid_coordinates(clie
     for steps in ([[18, 3]], [[True, 12]], [[11.0, 12]], [[11, 10]], [[11,12]]*5):
         assert command(client, token, 'move', steps=steps).status_code == 400
     assert not world.walkable('home:x', 18, 3)
-    assert not world.walkable('city', 5, 4)
-    assert not world.walkable('city', 21, 27)
+    assert not world.walkable('city', 7, 7)
+    assert not world.walkable('city', 37, 41)
     assert world.walkable('city', 21, 32)
 
 

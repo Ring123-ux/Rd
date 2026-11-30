@@ -547,6 +547,7 @@
   });
   function open(title, subtitle = "小衣镇") {
     stopJoystick();
+    $("#world-dialog").classList.remove("town-guide");
     $("#world-dialog").classList.remove("house-settings");
     $("#world-dialog").classList.remove("furniture-library");
     held = "";
@@ -645,6 +646,15 @@
   async function interact(point) {
     if (!point) return;
     motion.stop();
+    if (point.kind === "place") {
+      const box = open(point.title, "小镇漫游");
+      box.append(node("p", point.description, "muted"));
+      controls(box, [
+        ["继续逛逛", () => $("#world-dialog").close()],
+        ["小镇导览", () => openPlaces()],
+      ]);
+      return;
+    }
     if (mode === "live" && netOffline)
       throw Error("当前离线，可以继续走动；衣柜、聊天与进门需要联网。");
     path = [];
@@ -716,6 +726,52 @@
       return;
     }
     help();
+  }
+  function openPlaces(page = 0) {
+    const box = open("小镇导览", "花溪河畔 · 公园、生活街和自己的小家"),
+      places = map.town.places;
+    $("#world-dialog").classList.add("town-guide");
+    for (const p of places.slice(page * 4, page * 4 + 4)) {
+      const row = node("article", undefined, "town-place-row"),
+        copy = node("div");
+      copy.append(node("strong", p.name), node("small", p.description));
+      row.append(copy);
+      const actions = node("div", undefined, "town-place-actions");
+      actions.append(
+        button("查看", () => visitPlace(p, false)),
+        button("步行前往", () => visitPlace(p, true), true),
+      );
+      row.append(actions);
+      box.append(row);
+    }
+    const nav = node("div", undefined, "pagination"),
+      prev = button("上一页", () => openPlaces(page - 1)),
+      next = button("下一页", () => openPlaces(page + 1));
+    prev.disabled = page === 0;
+    next.disabled = (page + 1) * 4 >= places.length;
+    nav.append(
+      prev,
+      node("span", page + 1 + " / " + Math.ceil(places.length / 4)),
+      next,
+    );
+    box.append(nav);
+  }
+  async function visitPlace(place, walk) {
+    if (!active) {
+      $("#intro").hidden = true;
+      active = true;
+    }
+    if (state.room !== "city") await enter("city");
+    $("#world-dialog").close();
+    if (place.view) camera.frame(state, ...cameraSize(), place.view);
+    else camera.locate({ ...state, x: place.target[0], y: place.target[1] });
+    cameraLabel();
+    if (walk) {
+      const p = map.points(state).find((p) => p.placeId === place.id);
+      route([p.x, p.y], p);
+      toast("正在步行前往" + place.name + "，可用摇杆或方向键改变路线。");
+    } else toast("正在查看" + place.name + "；可点定位我找回自己。");
+    updateScene();
   }
   async function neighbors() {
     if (!active) {
@@ -1548,6 +1604,7 @@
     camera.locate(state);
     cameraLabel();
   };
+  $("#camera-places").onclick = () => openPlaces();
   const directions = {
     ArrowUp: "up",
     ArrowDown: "down",

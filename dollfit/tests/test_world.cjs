@@ -70,6 +70,12 @@ async function page(signed = false, settings = {}) {
     this.dispatchEvent(new w.Event("close"));
   };
   w.HTMLCanvasElement.prototype.getContext = () => ({ setTransform() {} });
+  w.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width: 900,
+    height: 600,
+  });
   w.HTMLElement.prototype.setPointerCapture = function () {};
   w.requestAnimationFrame = (callback) => {
     raf = callback;
@@ -145,6 +151,9 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-room.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "mosslight-art.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-art.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-town-data.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-terrain.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-landscape.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
@@ -195,7 +204,7 @@ async function page(signed = false, settings = {}) {
 
 test("pathfinder routes around houses, furniture and fountain without diagonal teleporting", () => {
   for (const [room, start, end] of [
-    ["city", [21, 32], [6, 7]],
+    ["city", [21, 32], [8, 10]],
     ["home:x", [11, 14], [18, 5]],
   ]) {
     const result = map.path(room, start, end);
@@ -212,7 +221,7 @@ test("pathfinder routes around houses, furniture and fountain without diagonal t
     assert.deepEqual(previous, end);
   }
   assert.deepEqual(map.path("home:x", [11, 14], [18, 3]), []);
-  assert.equal(map.walkable("city", 21, 27), false);
+  assert.equal(map.walkable("city", 37, 41), false);
 });
 
 test("web and native town share the exact isometric renderer", () => {
@@ -748,6 +757,42 @@ test("web joystick ignores a second finger and cancels on interruption or openin
     const stopped = JSON.stringify(p.self());
     await p.advance(800);
     assert.equal(JSON.stringify(p.self()), stopped);
+  } finally {
+    p.close();
+  }
+});
+test("town guide pages stay compact and viewing a place does not teleport the player", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    p.click("#go-city");
+    await p.settle();
+    await p.advance(32);
+    const before = JSON.stringify(p.self());
+    p.click("#camera-places");
+    assert.equal(p.w.document.querySelectorAll(".town-place-row").length, 4);
+    const park = [...p.w.document.querySelectorAll(".town-place-row")].find(
+      (row) => row.textContent.includes("风铃公园"),
+    );
+    [...park.querySelectorAll("button")]
+      .find((b) => b.textContent === "查看")
+      .click();
+    await p.settle();
+    await p.advance(32);
+    assert.ok(p.camera().zoom > 1);
+    assert.equal(JSON.stringify(p.self()), before);
+    p.click("#camera-places");
+    [...p.w.document.querySelectorAll(".town-place-row")]
+      .find((row) => row.textContent.includes("风铃公园"))
+      .querySelector(".primary")
+      .click();
+    await p.settle();
+    await p.advance(160 * 140);
+    assert.equal(
+      p.w.document.querySelector("#dialog-title").textContent,
+      "风铃公园",
+    );
   } finally {
     p.close();
   }

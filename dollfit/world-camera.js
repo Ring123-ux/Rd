@@ -1,8 +1,9 @@
 /* Shared local camera and touch math. Camera state never moves the player. */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.DollTownCamera = factory();
-})(typeof window === "object" ? window : this, function () {
+  if (typeof module === "object" && module.exports)
+    module.exports = factory(require("./world-town-data"));
+  else root.DollTownCamera = factory(root.DollTownData);
+})(typeof window === "object" ? window : this, function (Town) {
   const MIN_ZOOM = 0.5,
     MAX_ZOOM = 8;
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -10,7 +11,12 @@
     s.room + (s.room === "city" ? ":" + (s.neighborhood || 0) : "");
   function bounds(s) {
     return s.room === "city"
-      ? { left: -38, right: 46, top: -7, bottom: 42 }
+      ? {
+          left: -Town.height - 3,
+          right: Town.width + 3,
+          top: -7,
+          bottom: (Town.width + Town.height) / 2 + 4,
+        }
       : { left: -22, right: 30, top: -6, bottom: 23 };
   }
   function initial(s) {
@@ -84,6 +90,19 @@
       get,
       pan,
       zoomAt,
+      frame(s, width, height, r) {
+        const view = get(s),
+          base = projection(s, width, height, initial(s)),
+          pad = Math.min(32, width * 0.06);
+        const unit = Math.min(
+          (width - pad * 2) / (r[2] + r[3] + 4),
+          (height - pad * 2) / ((r[2] + r[3]) / 2 + 8),
+        );
+        view.zoom = clamp(unit / base.u, MIN_ZOOM, MAX_ZOOM);
+        view.cx = r[0] - r[1] + (r[2] - r[3]) / 2;
+        view.cy = (r[0] + r[1]) / 2 + (r[2] + r[3]) / 4 - 2;
+        constrain(s, view);
+      },
       reset(s) {
         views.set(key(s), initial(s));
       },
@@ -91,7 +110,7 @@
         const view = get(s);
         view.cx = s.x - s.y;
         view.cy = (s.x + s.y) / 2;
-        view.zoom = Math.max(view.zoom, s.room === "city" ? 3 : 1.6);
+        view.zoom = Math.max(view.zoom, s.room === "city" ? 6 : 1.6);
         constrain(s, view);
       },
       clear() {

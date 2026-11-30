@@ -81,6 +81,8 @@ function load(api = {}, wxOverrides = {}) {
   };
   p.setData = (v) => Object.assign(p.data, v);
   p.onLoad();
+  p.width = 390;
+  p.height = 650;
   p.visible = true;
   p.account = { user: { id: owner } };
   p.live = true;
@@ -392,4 +394,23 @@ test("native backgrounding cancels the joystick and returns its thumb to the cen
   assert.equal(p.data.stickActive, false);
   assert.equal(p.data.stickX, 0);
   assert.ok(p.motion.idle());
+});
+test("native town guide views and walks to a destination without calling a generation API", async () => {
+  const p = load();
+  p.scene = { ...p.scene, room: "city", x: 21, y: 32, visiting: null };
+  p.scene.players[0] = { ...p.scene.players[0], x: 21, y: 32 };
+  p.motion.reset(p.scene);
+  p.openPlaces();
+  assert.equal(p.data.townPlaces.length, 4);
+  const before = JSON.stringify(p.scene);
+  await p.visitPlace({ currentTarget: { dataset: { id: "park" } } });
+  assert.equal(JSON.stringify(p.scene), before);
+  assert.ok(p.camera.get(p.scene).zoom > 1);
+  p.openPlaces();
+  await p.visitPlace({
+    currentTarget: { dataset: { id: "park", walk: true } },
+  });
+  p.advance(160 * 140);
+  assert.equal(p.scene.x, 78);
+  assert.equal(p.scene.y, 36);
 });

@@ -780,6 +780,17 @@ Page({
   },
   async interact(p) {
     if (!p) return;
+    if (p.kind === "place") {
+      this.stopJoystick();
+      this.motion.pause();
+      wx.showModal({
+        title: p.title,
+        content: p.description,
+        showCancel: false,
+        confirmText: "继续逛逛",
+      });
+      return;
+    }
     if (this.live && this.netOffline) {
       wx.showToast({ title: "当前离线，互动需要联网", icon: "none" });
       return;
@@ -928,6 +939,54 @@ Page({
       hair: ["brown", "black", "cream"].indexOf(h.hair),
       skin: ["peach", "tan", "cocoa"].indexOf(h.skin),
     });
+  },
+  openPlaces() {
+    this.stopJoystick();
+    this.motion.pause();
+    this.setData({ sheet: "places", placePage: 0 });
+    this.updatePlaces();
+  },
+  updatePlaces() {
+    const page = this.data.placePage || 0;
+    this.setData({
+      townPlaces: map.town.places.slice(page * 4, page * 4 + 4),
+      placePages: Math.ceil(map.town.places.length / 4),
+    });
+  },
+  placePage(e) {
+    this.setData({
+      placePage: this.data.placePage + Number(e.currentTarget.dataset.step),
+    });
+    this.updatePlaces();
+  },
+  async visitPlace(e) {
+    const place = map.town.places.find(
+      (p) => p.id === e.currentTarget.dataset.id,
+    );
+    if (!place) return;
+    try {
+      if (this.scene.room !== "city") {
+        await this.enter("city");
+        if (this.scene.room !== "city") return;
+      }
+      this.closeSheet();
+      this.setData({ intro: false });
+      if (place.view)
+        this.camera.frame(this.scene, ...this.cameraSize(), place.view);
+      else
+        this.camera.locate({
+          ...this.scene,
+          x: place.target[0],
+          y: place.target[1],
+        });
+      this.cameraLabel();
+      if (e.currentTarget.dataset.walk) {
+        const p = map.points(this.scene).find((p) => p.placeId === place.id);
+        this.route([p.x, p.y], p);
+      }
+    } catch (e) {
+      this.fail(e);
+    }
   },
   changeSettingTab(e) {
     this.setData({ decorTab: e.currentTarget.dataset.tab === "style" });

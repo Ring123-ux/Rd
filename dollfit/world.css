@@ -1323,3 +1323,79 @@ dialog::backdrop {
     transition: none;
   }
 }
+.town-place-row {
+  padding: 10px 12px;
+  border: 1px solid #e5d9cb;
+  border-radius: 16px;
+  background: #f4f3e8;
+  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.town-place-row > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.town-place-row strong {
+  font-size: 15px;
+}
+.town-place-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6d625a;
+}
+.town-place-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.town-place-actions button {
+  font-size: 12px;
+  min-height: 34px;
+  padding: 5px 9px;
+}
+@media (max-width: 760px) {
+  .town-place-row {
+    display: block;
+    padding: 8px 10px;
+  }
+  .town-place-row small {
+    display: none;
+  }
+  .town-place-actions {
+    margin-top: 6px;
+    justify-content: flex-end;
+  }
+}
+/* Keep four destinations visible even on short phones. */
+.town-guide .dialog-head > div {
+  min-width: 0;
+}
+.town-guide .eyebrow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.town-guide .town-place-row {
+  display: flex;
+  align-items: center;
+}
+.town-guide .town-place-actions {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .town-guide .town-place-row {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+  .town-guide .town-place-row strong {
+    font-size: 13px;
+  }
+  .town-guide .town-place-actions button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+}
