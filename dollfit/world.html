@@ -7,17 +7,18 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.11.30-camera" />
+    <meta name="dollfit-frontend-version" content="2026.11.30-joystick" />
     <title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261130-camera" />
+    <link rel="stylesheet" href="world.css?v=20261130-joystick" />
     <script defer src="world-room.js?v=20261130-mosslight2"></script>
     <script defer src="mosslight-art.js?v=20261130-mosslight2"></script>
     <script defer src="world-art.js?v=20261130-mosslight2"></script>
     <script defer src="world-camera.js?v=20261130-camera"></script>
     <script defer src="world-map.js?v=20261130-camera"></script>
     <script defer src="world-features.js?v=20261130-camera"></script>
-    <script defer src="world-motion.js?v=20261129-local"></script>
-    <script defer src="world.js?v=20261130-camera"></script>
+    <script defer src="world-motion.js?v=20261130-joystick"></script>
+    <script defer src="world-joystick.js?v=20261130-joystick"></script>
+    <script defer src="world.js?v=20261130-joystick"></script>
   </head>
   <body>
     <header class="world-header">
@@ -89,6 +90,23 @@
         ><button data-move="left" aria-label="向左走">◀</button
         ><button data-move="down" aria-label="向下走">▼</button
         ><button data-move="right" aria-label="向右走">▶</button>
+      </div>
+      <div
+        id="joystick"
+        class="virtual-joystick"
+        role="group"
+        aria-label="移动摇杆"
+        hidden
+      >
+        <span class="stick-guides" aria-hidden="true">✦</span>
+        <button
+          class="stick-knob"
+          type="button"
+          aria-label="按住拖动摇杆行走，轻推慢走；也可轻点地图移动"
+        >
+          <span aria-hidden="true">✿</span>
+        </button>
+        <small>拖动行走</small>
       </div>
       <button class="interact" id="interact" hidden>
         <kbd>E</kbd><span>互动</span>

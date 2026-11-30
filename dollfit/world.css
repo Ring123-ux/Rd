@@ -1244,3 +1244,82 @@ dialog::backdrop {
     margin-top: 6px;
   }
 }
+/* Thumb stick is local movement; the canvas beside it keeps pan/pinch gestures. */
+.virtual-joystick {
+  display: none;
+  position: absolute;
+  left: 20px;
+  bottom: 52px;
+  width: 116px;
+  height: 116px;
+  border: 1px solid #fffdf9d9;
+  border-radius: 50%;
+  background: #fffdf98c;
+  box-shadow:
+    inset 0 0 0 13px #f7eef177,
+    0 6px 25px #68505b18;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 3;
+}
+.virtual-joystick[hidden],
+#game.editing .virtual-joystick {
+  display: none !important;
+}
+.stick-guides {
+  position: absolute;
+  inset: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 90px;
+  color: #a6668324;
+  pointer-events: none;
+}
+.virtual-joystick .stick-knob {
+  position: absolute;
+  left: calc(50% - 26px);
+  top: calc(50% - 26px);
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  min-height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #fffdf9;
+  background: linear-gradient(145deg, #f6e3e9, #cfa8b8);
+  color: #7e4c62;
+  font-size: 24px;
+  box-shadow: 0 5px 12px #8b61713b;
+  transform: translate3d(var(--stick-x, 0px), var(--stick-y, 0px), 0);
+  transition: transform 140ms ease-out;
+  touch-action: none;
+}
+.virtual-joystick.engaged .stick-knob {
+  transition: none;
+  background: #dbb5c5;
+}
+.virtual-joystick small {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #6b555f;
+  pointer-events: none;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .move-pad {
+    display: none;
+  }
+  .virtual-joystick {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .virtual-joystick .stick-knob {
+    transition: none;
+  }
+}

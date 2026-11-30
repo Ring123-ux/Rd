@@ -157,6 +157,7 @@ async function page(signed = false, settings = {}) {
     };
   };
   w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-joystick.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world.js"), "utf8"));
   const settle = async () => {
     for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
@@ -687,6 +688,66 @@ test("web two-touch zoom and finger handoff never become a map action", async ()
     await p.advance(32);
     assert.equal(JSON.stringify(p.self()), before);
     assert.equal(p.calls.length, requests);
+  } finally {
+    p.close();
+  }
+});
+test("web joystick steers locally, clamps the thumb, and releases even outside its base", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    const s = p.w.document.querySelector("#joystick");
+    s.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    });
+    await p.advance(32);
+    const before = p.self();
+    pointer(p.w, s, "pointerdown", 50, 50);
+    pointer(p.w, s, "pointermove", 140, 50);
+    await p.advance(800);
+    assert.ok(p.self().x > before.x);
+    assert.ok(s.classList.contains("engaged"));
+    assert.equal(p.calls.filter((c) => c.url.endsWith("/sync")).length, 0);
+    pointer(p.w, s, "pointerup", 180, 40);
+    await p.advance(500);
+    const stopped = JSON.stringify(p.self());
+    await p.advance(1000);
+    assert.equal(JSON.stringify(p.self()), stopped);
+    assert.equal(s.style.getPropertyValue("--stick-x"), "0px");
+  } finally {
+    p.close();
+  }
+});
+test("web joystick ignores a second finger and cancels on interruption or opening a dialog", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    const s = p.w.document.querySelector("#joystick");
+    s.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    });
+    pointer(p.w, s, "pointerdown", 90, 50, 1);
+    pointer(p.w, s, "pointerdown", 50, 5, 2);
+    pointer(p.w, s, "pointerup", 50, 5, 2);
+    assert.ok(s.classList.contains("engaged"));
+    pointer(p.w, s, "pointercancel", 90, 50, 1);
+    assert.equal(s.classList.contains("engaged"), false);
+    pointer(p.w, s, "pointerdown", 90, 50, 3);
+    p.click("#settings");
+    await p.settle();
+    assert.equal(s.classList.contains("engaged"), false);
+    await p.advance(500);
+    const stopped = JSON.stringify(p.self());
+    await p.advance(800);
+    assert.equal(JSON.stringify(p.self()), stopped);
   } finally {
     p.close();
   }

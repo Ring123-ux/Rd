@@ -442,3 +442,62 @@ page {
 .town-editor-heading text {
   font-size: 24rpx;
 }
+.town-joystick {
+  position: absolute;
+  left: 30rpx;
+  bottom: 192rpx;
+  width: 216rpx;
+  z-index: 3;
+}
+.town-stick-base {
+  position: relative;
+  width: 216rpx;
+  height: 216rpx;
+  box-sizing: border-box;
+  border: 2rpx solid #fffdf9d9;
+  border-radius: 50%;
+  background: #fffdf98c;
+  box-shadow:
+    inset 0 0 0 24rpx #f7eef177,
+    0 10rpx 40rpx #68505b18;
+}
+.town-stick-guides {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10rpx;
+  text-align: center;
+  font-size: 200rpx;
+  line-height: 216rpx;
+  color: #a6668324;
+  pointer-events: none;
+}
+.town-stick-knob {
+  position: absolute;
+  left: calc(50% - 48rpx);
+  top: calc(50% - 48rpx);
+  width: 96rpx;
+  height: 96rpx;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4rpx solid #fffdf9;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #f6e3e9, #cfa8b8);
+  box-shadow: 0 10rpx 24rpx #8b61713b;
+  color: #7e4c62;
+  font-size: 44rpx;
+  transition: transform 140ms ease-out;
+}
+.engaged .town-stick-knob {
+  transition: none;
+  background: #dbb5c5;
+}
+.town-stick-label {
+  display: block;
+  text-align: center;
+  font-size: 22rpx;
+  color: #6b555f;
+  margin-top: 8rpx;
+}

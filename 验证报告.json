@@ -338,5 +338,36 @@
     "multiplayer_load_tested": false,
     "new_paid_generations": 0,
     "render_deployed_verified": false
+  },
+  "joystick_release": {
+    "version": "2026.11.30-joystick",
+    "frontend_native_checks_passed": 103,
+    "new_joystick_regression_checks": 11,
+    "backend_world_checks_passed": 14,
+    "local_server_health_verified": true,
+    "original_handoff_wxml_compiled": 23,
+    "original_handoff_wxss_compiled": 18,
+    "original_handoff_files_synced": 5,
+    "shared_joystick_and_motion_identical": true,
+    "screen_direction_isometric_conversion": true,
+    "dead_zone_and_thumb_clamp": true,
+    "gentle_push_slow_walk": true,
+    "existing_speed_cap_preserved": true,
+    "collision_safe_cardinal_steps_only": true,
+    "browser_hold_and_reverse_verified": true,
+    "browser_release_recenters_thumb": true,
+    "browser_mobile_viewports": [
+      "390x844",
+      "320x568"
+    ],
+    "browser_no_page_overflow": true,
+    "browser_console_errors": 0,
+    "desktop_keyboard_and_dpad_preserved": true,
+    "native_async_measurement_cannot_restart_after_release": true,
+    "map_gestures_exclude_joystick_finger": true,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }

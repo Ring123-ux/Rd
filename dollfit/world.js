@@ -56,6 +56,9 @@
   }
   let extras;
   const motion = DollTownMotion.create(state);
+  const stick = $("#joystick");
+  let stickPointer = null,
+    stickBounds = null;
   const camera = DollTownCamera.create(),
     cameraGesture = DollTownCamera.gesture(camera),
     pointers = new Map();
@@ -168,6 +171,7 @@
     return task;
   }
   function clearPrivate() {
+    stopJoystick();
     camera.clear();
     cancelCameraGesture();
     active = false;
@@ -283,6 +287,7 @@
       destination = null;
       pendingPoint = null;
       if (changed) {
+        stopJoystick();
         cancelCameraGesture();
         visuals.clear();
         sceneEpoch++;
@@ -341,6 +346,7 @@
       extras?.editing() ||
       document.querySelector("dialog[open]")
     ) {
+      stopJoystick();
       motion.pause();
       return;
     }
@@ -369,6 +375,7 @@
     };
   }
   function updateScene() {
+    stick.hidden = !active;
     cameraLabel();
     const own = state.room === "home:" + myId();
     $("#scene-name").textContent =
@@ -539,6 +546,7 @@
     $("#auth-password").value = "";
   });
   function open(title, subtitle = "小衣镇") {
+    stopJoystick();
     $("#world-dialog").classList.remove("house-settings");
     $("#world-dialog").classList.remove("furniture-library");
     held = "";
@@ -593,6 +601,7 @@
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
+    stopJoystick();
     motion.pause();
     pendingPoint = null;
     destination = null;
@@ -623,6 +632,7 @@
     }
   }
   function route(to, point) {
+    stopJoystick();
     if (transitioning) return;
     if (!motion.route(to, Date.now())) {
       toast("那里走不过去，请选择空地或使用街坊列表。");
@@ -1237,7 +1247,7 @@
     const tips = [
       [
         "走动与互动",
-        "点空地自动绕开建筑和家具；点击门牌会走到门前。方向键、WASD 或屏幕方向键走动，E 打开附近物品，Esc 停止行走。",
+        "手机按住左下摇杆拖动，轻推慢走、推远正常走，松手后不再继续迈步。点空地可自动绕开建筑和家具；点击门牌会走到门前。电脑方向键、WASD 或屏幕方向键走动，E 打开附近物品，Esc 停止行走。",
       ],
       [
         "视角与总览",
@@ -1304,6 +1314,7 @@
   $("#preview").onclick = () => {
     $("#intro").hidden = true;
     active = true;
+    stick.hidden = false;
     canvas.focus();
   };
   $("#account").onclick = () =>
@@ -1548,6 +1559,7 @@
     d: "right",
   };
   function beginDirection(direction) {
+    stopJoystick();
     if (transitioning) return;
     pendingPoint = null;
     destination = null;
@@ -1569,6 +1581,7 @@
       e.preventDefault();
       if (!e.repeat) run(null, () => interact(map.nearest(state)));
     } else if (e.key === "Escape") {
+      stopJoystick();
       motion.stop();
       path = [];
       held = "";
@@ -1579,6 +1592,7 @@
     if (directions[e.key] || directions[e.key.toLowerCase()]) motion.release();
   });
   window.addEventListener("blur", () => {
+    stopJoystick();
     cancelCameraGesture();
     motion.pause();
     held = "";
@@ -1602,7 +1616,62 @@
       }
     });
   });
+  function stopJoystick() {
+    if (stickPointer === null) return;
+    stickPointer = null;
+    stickBounds = null;
+    stick.classList.remove("engaged");
+    stick.style.setProperty("--stick-x", "0px");
+    stick.style.setProperty("--stick-y", "0px");
+    motion.stop();
+  }
+  function steerJoystick(e) {
+    if (stickPointer !== e.pointerId || !stickBounds) return;
+    const r = stickBounds;
+    const value = DollTownJoystick.sample(
+      e.clientX - r.left - r.width / 2,
+      e.clientY - r.top - r.height / 2,
+      r.width * 0.31,
+    );
+    stick.style.setProperty("--stick-x", value.x.toFixed(2) + "px");
+    stick.style.setProperty("--stick-y", value.y.toFixed(2) + "px");
+    motion.steer(value.vx, value.vy, value.strength, Date.now());
+    advanceLocal(Date.now());
+  }
+  stick.addEventListener("pointerdown", (e) => {
+    if (
+      stickPointer !== null ||
+      !active ||
+      transitioning ||
+      extras?.editing() ||
+      document.querySelector("dialog[open]") ||
+      e.button !== 0
+    )
+      return;
+    e.preventDefault();
+    stickPointer = e.pointerId;
+    stickBounds = stick.getBoundingClientRect();
+    stick.setPointerCapture?.(e.pointerId);
+    stick.classList.add("engaged");
+    pendingPoint = null;
+    destination = null;
+    path = [];
+    motion.stop();
+    steerJoystick(e);
+  });
+  stick.addEventListener("pointermove", (e) => {
+    if (e.pointerId === stickPointer) {
+      e.preventDefault();
+      steerJoystick(e);
+    }
+  });
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+    stick.addEventListener(event, (e) => {
+      if (e.pointerId === stickPointer) stopJoystick();
+    });
+  stick.addEventListener("contextmenu", (e) => e.preventDefault());
   function resize() {
+    stopJoystick();
     cancelCameraGesture();
     const r = canvas.getBoundingClientRect(),
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1720,6 +1789,7 @@
   let lastChatPoll = 0,
     timer = setInterval(tick, 420);
   document.addEventListener("visibilitychange", () => {
+    stopJoystick();
     motion.pause();
     held = "";
     path = [];
@@ -1732,6 +1802,7 @@
     }
   });
   window.addEventListener("pagehide", () => {
+    stopJoystick();
     cancelAnimationFrame(frameId);
     frameId = 0;
     clearInterval(timer);

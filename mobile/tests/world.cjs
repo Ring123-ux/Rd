@@ -33,7 +33,7 @@ function state() {
     players: [{ user, x: 11, y: 14 }],
   };
 }
-function load(api = {}) {
+function load(api = {}, wxOverrides = {}) {
   let definition;
   let clock = 10000;
   class ClockDate extends Date {
@@ -41,7 +41,12 @@ function load(api = {}) {
       return clock;
     }
   }
-  const wx = { showToast() {}, navigateTo() {}, showModal() {} };
+  const wx = {
+    showToast() {},
+    navigateTo() {},
+    showModal() {},
+    ...wxOverrides,
+  };
   vm.runInNewContext(
     fs.readFileSync(
       path.join(__dirname, "../wechat/pages/world/index.js"),
@@ -57,15 +62,17 @@ function load(api = {}) {
       clearTimeout() {},
       setTimeout,
       require: (name) =>
-        name.endsWith("/world-camera")
-          ? require("../wechat/services/world-camera")
-          : name.endsWith("/world-features")
-            ? require("../wechat/services/world-features")
-            : name.endsWith("/world-map")
-              ? map
-              : name.endsWith("/world-motion")
-                ? Motion
-                : { forMode: () => api },
+        name.endsWith("/world-joystick")
+          ? require("../wechat/services/world-joystick")
+          : name.endsWith("/world-camera")
+            ? require("../wechat/services/world-camera")
+            : name.endsWith("/world-features")
+              ? require("../wechat/services/world-features")
+              : name.endsWith("/world-map")
+                ? map
+                : name.endsWith("/world-motion")
+                  ? Motion
+                  : { forMode: () => api },
     },
   );
   const p = {
@@ -309,4 +316,80 @@ test("native pinching during decoration cancels furniture dragging without chang
   });
   assert.equal(JSON.stringify(p.draft), before);
   assert.ok(p.camera.get(p.scene).zoom > 1);
+});
+test("native joystick walks offline, filters other fingers, and stops after release", () => {
+  const p = load();
+  p.netOffline = true;
+  p.stickBounds = { left: 20, top: 600, width: 100, height: 100 };
+  const touch = (identifier, clientX, clientY) => ({
+    identifier,
+    clientX,
+    clientY,
+    x: clientX,
+    y: clientY,
+  });
+  const center = touch(7, 70, 650),
+    right = touch(7, 110, 650),
+    other = touch(8, 100, 100);
+  p.joystickStart({ touches: [center], changedTouches: [center] });
+  p.advance(160);
+  assert.equal(p.scene.x, 11);
+  assert.equal(p.scene.y, 14);
+  p.joystickMove({ touches: [other, right] });
+  p.advance(800);
+  assert.ok(p.scene.x > 11);
+  assert.ok(p.data.stickX > 0);
+  assert.equal(p.data.stickY, 0);
+  const mapEvent = p.mapTouches({
+    touches: [other, right],
+    changedTouches: [other],
+  });
+  assert.equal(mapEvent.touches.length, 1);
+  assert.equal(mapEvent.touches[0].identifier, 8);
+  p.joystickEnd({ touches: [right], changedTouches: [other] });
+  assert.equal(p.data.stickActive, true);
+  p.joystickEnd({ touches: [], changedTouches: [right] });
+  p.advance(500);
+  const stopped = JSON.stringify(p.scene);
+  p.advance(800);
+  assert.equal(JSON.stringify(p.scene), stopped);
+  assert.equal(p.data.stickX, 0);
+  assert.equal(p.data.stickActive, false);
+});
+test("a late native joystick measurement cannot restart movement after the finger was released", () => {
+  let done;
+  const query = {
+    in() {
+      return this;
+    },
+    select() {
+      return this;
+    },
+    boundingClientRect() {
+      return this;
+    },
+    exec(fn) {
+      done = fn;
+    },
+  };
+  const p = load({}, { createSelectorQuery: () => query }),
+    t = { identifier: 4, clientX: 110, clientY: 650 };
+  p.joystickStart({ touches: [t], changedTouches: [t] });
+  p.joystickEnd({ touches: [], changedTouches: [t] });
+  done([{ left: 20, top: 600, width: 100, height: 100 }]);
+  p.advance(1000);
+  assert.equal(p.scene.x, 11);
+  assert.equal(p.scene.y, 14);
+  assert.ok(p.motion.idle());
+});
+test("native backgrounding cancels the joystick and returns its thumb to the center", () => {
+  const p = load();
+  p.stickBounds = { left: 20, top: 600, width: 100, height: 100 };
+  const t = { identifier: 4, clientX: 110, clientY: 650 };
+  p.joystickStart({ touches: [t], changedTouches: [t] });
+  p.advance(80);
+  p.onHide();
+  assert.equal(p.data.stickActive, false);
+  assert.equal(p.data.stickX, 0);
+  assert.ok(p.motion.idle());
 });

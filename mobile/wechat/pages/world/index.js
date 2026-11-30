@@ -1,6 +1,7 @@
 const map = require("../../services/world-map");
 const Motion = require("../../services/world-motion");
 const Camera = require("../../services/world-camera");
+const Joystick = require("../../services/world-joystick");
 const social = require("../../services/social");
 const cozy = require("../../services/world-features");
 const vectors = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
@@ -70,6 +71,9 @@ Page({
     signed: false,
     editing: false,
     cameraZoom: "100%",
+    stickX: 0,
+    stickY: 0,
+    stickActive: false,
   },
   onLoad() {
     this.api = social.forMode(false);
@@ -77,6 +81,9 @@ Page({
     this.motion = Motion.create(this.scene);
     this.camera = Camera.create();
     this.cameraGesture = Camera.gesture(this.camera);
+    this.joystickTouchId = null;
+    this.joystickEpoch = 0;
+    this.stickBounds = null;
     this.motionSequence = 0;
     this.netOffline = false;
     this.retryAt = 0;
@@ -96,6 +103,8 @@ Page({
     this.resizeCanvas();
   },
   onResize() {
+    this.stopJoystick();
+    this.stickBounds = null;
     this.cancelTouch();
     this.resizeCanvas();
   },
@@ -142,6 +151,7 @@ Page({
     this.stop();
   },
   stop() {
+    this.stopJoystick();
     this.cancelTouch();
     clearTimeout(this.avatarTimer);
     if (this.data.editing) this.cancelDecor();
@@ -285,6 +295,7 @@ Page({
       next.room !== this.scene.room ||
       next.neighborhood !== this.scene.neighborhood
     ) {
+      this.stopJoystick();
       this.cancelTouch();
       this.path = [];
       this.point = null;
@@ -348,6 +359,7 @@ Page({
       this.data.editing ||
       this.transitioning
     ) {
+      this.stopJoystick();
       this.motion.pause();
       return;
     }
@@ -425,6 +437,8 @@ Page({
     this.frame = this.canvas.requestAnimationFrame(loop);
   },
   touchStart(e) {
+    e = this.mapTouches(e);
+    if (!e.touches.length) return;
     if (this.data.intro || this.data.sheet || !this.geometry) return;
     if (this.data.editing && this.geometry && e.touches.length === 1) {
       const t = e.touches[0],
@@ -467,6 +481,7 @@ Page({
     this.cameraLabel();
   },
   touchMove(e) {
+    e = this.mapTouches(e);
     if (this.data.intro || this.data.sheet || !this.geometry) return;
     if (this.data.editing && this.drag && e.touches.length === 1)
       return this.touchDecor(e);
@@ -475,6 +490,7 @@ Page({
     this.cameraLabel();
   },
   touchEnd(e) {
+    e = this.mapTouches(e);
     if (this.drag) {
       this.drag = null;
       this.cameraGesture.cancel();
@@ -534,6 +550,7 @@ Page({
     this.route(point ? [point.x, point.y] : [x, y], point);
   },
   route(target, point) {
+    this.stopJoystick();
     if (this.transitioning || this.data.editing) return;
     if (!this.motion.route(target, Date.now())) {
       wx.showToast({ title: "那里走不过去", icon: "none" });
@@ -544,6 +561,7 @@ Page({
     this.advanceLocal(Date.now());
   },
   startMove(e) {
+    this.stopJoystick();
     if (this.transitioning || this.data.editing) return;
     this.point = null;
     this.target = null;
@@ -552,6 +570,99 @@ Page({
   },
   stopMove() {
     this.motion.release();
+  },
+  mapTouches(e) {
+    if (this.joystickTouchId === null) return e;
+    const keep = (t) => (t.identifier ?? 0) !== this.joystickTouchId;
+    return {
+      ...e,
+      touches: (e.touches || []).filter(keep),
+      changedTouches: (e.changedTouches || []).filter(keep),
+    };
+  },
+  joystickStart(e) {
+    if (
+      this.joystickTouchId !== null ||
+      !this.visible ||
+      this.data.intro ||
+      this.data.sheet ||
+      this.data.busy ||
+      this.data.editing ||
+      this.transitioning
+    )
+      return;
+    const t = e.changedTouches?.[0] || e.touches?.[0];
+    if (!t) return;
+    this.joystickTouchId = t.identifier ?? 0;
+    const epoch = ++this.joystickEpoch;
+    this.latestStickPoint = t;
+    this.point = null;
+    this.target = null;
+    this.path = [];
+    this.motion.stop();
+    this.setData({ stickActive: true });
+    if (this.stickBounds) return this.steerJoystick(t);
+    wx.createSelectorQuery()
+      .in(this)
+      .select("#world-joystick-base")
+      .boundingClientRect()
+      .exec((rows) => {
+        if (epoch !== this.joystickEpoch || this.joystickTouchId === null)
+          return;
+        const r = rows?.[0];
+        if (!r?.width) return this.stopJoystick();
+        this.stickBounds = r;
+        this.steerJoystick(this.latestStickPoint);
+      });
+  },
+  steerJoystick(t) {
+    if (!this.stickBounds || this.joystickTouchId === null) return;
+    if (
+      this.data.intro ||
+      this.data.sheet ||
+      this.data.busy ||
+      this.data.editing ||
+      !this.visible ||
+      this.transitioning
+    )
+      return this.stopJoystick();
+    const r = this.stickBounds,
+      value = Joystick.sample(
+        (t.clientX ?? t.x) - r.left - r.width / 2,
+        (t.clientY ?? t.y) - r.top - r.height / 2,
+        r.width * 0.31,
+      );
+    const stickX = Math.round(value.x * 10) / 10,
+      stickY = Math.round(value.y * 10) / 10;
+    if (stickX !== this.data.stickX || stickY !== this.data.stickY)
+      this.setData({ stickX, stickY });
+    this.motion.steer(value.vx, value.vy, value.strength, Date.now());
+    this.advanceLocal(Date.now());
+  },
+  joystickMove(e) {
+    if (this.joystickTouchId === null) return;
+    const t = e.touches?.find(
+      (t) => (t.identifier ?? 0) === this.joystickTouchId,
+    );
+    if (!t) return;
+    this.latestStickPoint = t;
+    this.steerJoystick(t);
+  },
+  joystickEnd(e) {
+    if (
+      e?.type !== "touchcancel" &&
+      e?.touches?.some((t) => (t.identifier ?? 0) === this.joystickTouchId)
+    )
+      return;
+    this.stopJoystick();
+  },
+  stopJoystick() {
+    if (this.joystickTouchId == null) return;
+    this.joystickTouchId = null;
+    this.joystickEpoch++;
+    this.latestStickPoint = null;
+    this.motion.stop();
+    this.setData({ stickActive: false, stickX: 0, stickY: 0 });
   },
   async tick(force = false) {
     if (
@@ -621,6 +732,7 @@ Page({
     }
   },
   async enter(room, neighborhood = this.scene.neighborhood) {
+    this.stopJoystick();
     this.motion.pause();
     if (this.live && this.netOffline) {
       wx.showToast({ title: "离线可走动，进出小家需要联网", icon: "none" });
@@ -856,7 +968,7 @@ Page({
     wx.showModal({
       title: "小镇生活指南",
       content:
-        "单指拖动浏览，双指缩放，轻点地面行走；总览恢复完整场景，定位我只对准人物一次，走路不会带动画面。装修时拖家具摆放、拖空地移视角。走路和视角由设备本地计算，当前场景断网可用；进门、衣柜、聊天与保存需要联网。私人图、尺寸与3D不会自动公开。",
+        "按住左下摇杆行走，轻推慢走、推远正常走，松手后不再继续迈步。地图单指拖动浏览、双指缩放、轻点行走；总览恢复完整场景，定位我只对准一次，走路不带动画面。装修时拖家具摆放。走路与视角在本地计算，当前场景断网可用；进门、聊天、保存和生成需要联网。",
       showCancel: false,
     });
   },
