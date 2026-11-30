@@ -7,6 +7,7 @@
       require("./world-camera"),
       require("./world-terrain"),
       require("./world-landscape"),
+      require("./world-collision"),
     );
   else
     root.DollTown = factory(
@@ -15,10 +16,11 @@
       root.DollTownCamera,
       root.DollTownTerrain,
       root.DollTownLandscape,
+      root.DollTownCollision,
     );
 })(
   typeof window === "object" ? window : this,
-  function (Room, Art, Camera, Terrain, Landscape) {
+  function (Room, Art, Camera, Terrain, Landscape, Collision) {
     "use strict";
     const lots = Terrain.data.lots,
       shops = Terrain.data.shops;
@@ -52,6 +54,7 @@
       );
     }
     function path(room, from, to) {
+      from = from.map((v) => Math.floor(v + 0.5));
       if (!walkable(room, ...to)) return [];
       const key = (p) => p.join(","),
         queue = [from],
@@ -445,6 +448,7 @@
         lots.concat(shops.map((p) => p.slice(0, 2))).forEach(([x, y], i) =>
           entities.push({
             depth: x + y + 8,
+            occlusion: [x - 0.8, y - 0.8, 7.6, 5.6, 8],
             paint() {
               const h = (s.houses || []).find((h) => h.lot === i),
                 tone = h?.palette || ["honey", "sage", "rose", "sky"][i % 4];
@@ -582,6 +586,7 @@
                 : i.x + i.y + w + h;
             entities.push({
               depth: baseDepth,
+              occlusion: [i.x, i.y, w, h, Room.catalog[i.type].height + 1],
               paint: () => furnishing(i),
             });
           }
@@ -676,7 +681,41 @@
               label(p.user?.display_name || "旅行者", a, b - size - 8);
           },
         });
-      entities.sort((a, b) => a.depth - b.depth).forEach((e) => e.paint());
+      const self = (s.players || []).find((p) => p.user?.id === opt.myId);
+      const foot =
+        self &&
+        g.project((self.drawX ?? self.x) + 0.5, (self.drawY ?? self.y) + 0.5);
+      const selfDepth =
+        self && (self.drawX ?? self.x) + (self.drawY ?? self.y) + 1.5;
+      entities
+        .sort((a, b) => a.depth - b.depth)
+        .forEach((e) => {
+          let behind = false;
+          if (foot && e.occlusion && e.depth > selfDepth) {
+            const [x, y, w, h, z] = e.occlusion;
+            const corners = [
+              [x, y],
+              [x + w, y],
+              [x, y + h],
+              [x + w, y + h],
+            ].map((p) => g.project(...p));
+            const left = Math.min(...corners.map((p) => p[0])),
+              right = Math.max(...corners.map((p) => p[0]));
+            const top = Math.min(...corners.map((p) => p[1])) - z * u,
+              bottom = Math.max(...corners.map((p) => p[1]));
+            behind =
+              foot[0] + u * 0.7 > left &&
+              foot[0] - u * 0.7 < right &&
+              foot[1] > top &&
+              foot[1] - u * 2.8 < bottom;
+          }
+          if (behind) {
+            ctx.save();
+            ctx.globalAlpha = 0.32;
+          }
+          e.paint();
+          if (behind) ctx.restore();
+        });
       if (city) Landscape.labels({ ctx, g, label });
       if (opt.target) {
         const [a, b] = g.project(opt.target[0] + 0.5, opt.target[1] + 0.5);
@@ -716,6 +755,7 @@
       path,
       points,
       nearest,
+      occupied: (players) => players.flatMap((p) => Collision.cells(p.x, p.y)),
       projection,
       draw,
     };

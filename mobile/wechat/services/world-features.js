@@ -194,7 +194,7 @@ module.exports = {
           rotation: 0,
           tone: "cream",
         },
-        this.scene.players.map((p) => [p.x, p.y]),
+        map.occupied(this.scene.players),
       );
     if (!p) return this.fail(Error("请先收纳一些家具。"));
     this.draft.items.push(p);
@@ -211,7 +211,7 @@ module.exports = {
       R.fits(
         this.draft,
         next,
-        this.scene.players.map((p) => [p.x, p.y]),
+        map.occupied(this.scene.players),
       )
     )
       Object.assign(i, next);
@@ -238,7 +238,7 @@ module.exports = {
       !R.fits(
         this.draft,
         next,
-        this.scene.players.map((p) => [p.x, p.y]),
+        map.occupied(this.scene.players),
       )
     )
       return this.fail(Error("这里放不下，请留出通道。"));

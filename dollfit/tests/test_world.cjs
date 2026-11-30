@@ -138,6 +138,7 @@ async function page(signed = false, settings = {}) {
       result = home;
     } else if (url === "/api/social/conversations")
       result = { conversations: [] };
+    else if (url === "/api/social/member-settings") result = { ok: true };
     else throw Error("Unexpected request " + url);
     const snapshot = JSON.parse(JSON.stringify(result));
     if (url === "/api/social/world/sync" && settings.slow)
@@ -155,6 +156,7 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-terrain.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-landscape.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-collision.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
   w.DollTown.draw = (ctx, s, width, height, options) => {
@@ -329,7 +331,7 @@ test("logging in from wardrobe resumes the same-origin embedded workbench", asyn
   }
 });
 
-test("a quick pointer tap walks locally before syncing the latest position", async () => {
+test("a held pointer moves fractionally and release stops before the next cell", async () => {
   const p = await page(true);
   try {
     p.click("#join");
@@ -338,15 +340,16 @@ test("a quick pointer tap walks locally before syncing the latest position", asy
     b.dispatchEvent(
       new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
     );
-    b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
     await p.advance(80);
-    assert.equal(p.self().drawY, 13.5);
+    b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
+    assert.ok(Math.abs(p.self().drawY - 13.5) < 1e-8);
     assert.equal(p.calls.filter((c) => c.url.endsWith("/sync")).length, 0);
     await p.advance(80);
     await p.poll();
     const calls = p.calls.filter((c) => c.url === "/api/social/world/sync");
     assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].body.target, [11, 13]);
+    assert.ok(Math.abs(calls[0].body.target[1] - 13.5) < 1e-8);
+    assert.equal(calls[0].body.motion_mode, "continuous-v1");
   } finally {
     p.close();
   }
@@ -359,7 +362,7 @@ test("settings persist actual privacy flags and palette rather than only changin
     await p.settle();
     p.click("#settings");
     await p.settle();
-    p.w.document.querySelector('[name="title"]').value = "新的测试小家";
+    p.w.document.querySelector('[name="nickname"]').value = "新的账户昵称";
     p.w.document.querySelector('[name="access"]').value = "private";
     p.w.document.querySelector('[name="show_wardrobe"]').checked = false;
     p.w.document
@@ -367,7 +370,15 @@ test("settings persist actual privacy flags and palette rather than only changin
       .dispatchEvent(new p.w.Event("submit", { cancelable: true }));
     await p.settle();
     const request = p.calls.find((c) => c.url === "/api/social/world/settings");
-    assert.equal(request.body.title, "新的测试小家");
+    assert.equal(request.body.title, "测试小家");
+    assert.equal(
+      p.calls.find((c) => c.url.endsWith("/member-settings")).body.nickname,
+      "新的账户昵称",
+    );
+    assert.equal(
+      p.w.document.querySelector("#account").textContent,
+      "新的账户昵称",
+    );
     assert.equal(request.body.access, "private");
     assert.equal(request.body.show_wardrobe, false);
   } finally {
@@ -452,13 +463,13 @@ test("a delayed server response cannot freeze or rewind locally predicted walkin
     const pending = p.poll();
     await p.settle();
     await p.advance(480);
-    assert.equal(p.self().y, 10);
+    assert.ok(Math.abs(p.self().y - 10) < 1e-8);
     b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
     p.resolveSync();
     await pending;
     await p.advance(16);
     assert.ok(
-      p.self().y <= 10,
+      p.self().y <= 10 + 1e-8,
       "older acknowledged tile must not rewind the local avatar",
     );
     assert.equal(p.calls.filter((c) => c.url.endsWith("/sync")).length, 1);
@@ -481,7 +492,7 @@ test("network failure leaves local walking active and prevents offline room chan
     );
     await p.advance(480);
     b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
-    assert.equal(p.self().x, 8);
+    assert.ok(Math.abs(p.self().x - 8) < 1e-8);
     p.click("#go-city");
     await p.settle();
     assert.ok(!p.calls.some((c) => c.url.endsWith("/enter")));
@@ -796,4 +807,13 @@ test("town guide pages stay compact and viewing a place does not teleport the pl
   } finally {
     p.close();
   }
+});
+test('entering town focuses self once, while subsequent walking and sync preserve a panned camera',async()=>{
+ const p=await page(true);try{
+  p.click('#join');await p.settle();p.click('#go-city');await p.settle();await p.advance(32);
+  assert.ok(p.camera().zoom>=6);assert.equal(p.camera().cx,21-32);assert.equal(p.camera().cy,(21+32)/2);
+  const canvas=p.w.document.querySelector('#town');pointer(p.w,canvas,'pointerdown',400,300);pointer(p.w,canvas,'pointermove',460,340);pointer(p.w,canvas,'pointerup',460,340);await p.advance(16);
+  const view={...p.camera()};const b=p.w.document.querySelector('[data-move="left"]');b.dispatchEvent(new p.w.Event('pointerdown',{bubbles:true,cancelable:true}));await p.advance(160);b.dispatchEvent(new p.w.Event('pointerup',{bubbles:true}));await p.poll();await p.advance(16);assert.deepEqual(p.camera(),view);
+  p.click('#go-home');await p.settle();p.click('#go-city');await p.settle();await p.advance(16);assert.equal(p.camera().cx,-11);
+ }finally{p.close();}
 });

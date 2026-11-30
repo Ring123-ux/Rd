@@ -37,33 +37,31 @@ test("joystick headings correspond to screen directions on the isometric map", (
     assert.ok(sx * x + sy * y > 0);
   }
 });
-test("analog travel stays on collision-safe cardinal cells and respects the existing speed cap", () => {
+test("analog travel uses precise collision-safe coordinates with a fixed speed cap", () => {
   const room = "home:stick-open";
-  map.configure(room, { items: [], wall: "cream", floor: "oak" });
+  map.configure(room, { items: [] });
   const m = Motion.create({ room, x: 11, y: 10 }),
     s = Stick.sample(36, 0);
   m.steer(s.vx, s.vy, 1, 0);
-  let previous = m.position(0),
-    steps = 0;
+  let previous = m.position(),
+    distance = 0;
+  const Collision = require("../world-collision");
   for (let t = 16; t <= 1600; t += 16) {
-    const p = m.advance(t),
-      d = Math.abs(p.x - previous.x) + Math.abs(p.y - previous.y);
-    assert.ok(d <= 1);
-    assert.ok(map.walkable(room, p.x, p.y));
-    steps += d;
+    const p = m.advance(t);
+    distance += Math.hypot(p.x - previous.x, p.y - previous.y);
+    assert.ok(Collision.stand((x, y) => map.walkable(room, x, y), p.x, p.y));
     previous = p;
   }
-  assert.equal(steps, 10);
-  assert.equal(previous.x, 16);
-  assert.equal(previous.y, 5);
+  assert.ok(Math.abs(distance - 10) < 1e-7);
+  assert.ok(Math.abs(previous.x - 11 - 10 / Math.sqrt(2)) < 1e-7);
+  assert.ok(Math.abs(previous.y - 10 + 10 / Math.sqrt(2)) < 1e-7);
   assert.equal(previous.direction, "right");
   m.release();
-  advance(m, 2400, 1616);
-  const stopped = m.position(2400);
-  advance(m, 3200, 2416);
-  assert.deepEqual(m.position(3200), stopped);
+  advance(m, 3200, 1616);
   assert.ok(m.idle());
+  assert.equal(m.position().x, previous.x);
 });
+
 test("gentle push is slower and a blocked diagonal component slides along the wall", () => {
   const room = "home:stick-speed";
   map.configure(room, { items: [], wall: "cream", floor: "oak" });
@@ -83,7 +81,13 @@ test("gentle push is slower and a blocked diagonal component slides along the wa
   const m = Motion.create({ room: wall, x: 11, y: 7 });
   m.steer(1, 1, 1, 0);
   const p = advance(m, 480);
-  assert.ok(map.walkable(wall, p.x, p.y));
+  assert.ok(
+    require("../world-collision").stand(
+      (x, y) => map.walkable(wall, x, y),
+      p.x,
+      p.y,
+    ),
+  );
   assert.ok(p.y > 7);
   assert.ok(p.x < 12 || p.y >= 9);
 });

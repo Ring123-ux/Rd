@@ -114,3 +114,9 @@ test("viewing a district fits its entire grounds instead of zooming into only th
     }
   }
 });
+test('foreground houses turn translucent around the local avatar without changing collisions',()=>{
+ const self={user:{id:'me',display_name:'自己'},x:21,y:32};let faded=0;
+ const ctx=new Proxy({measureText:t=>({width:t.length*6}),createRadialGradient:()=>({addColorStop(){}})}, {get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>{if(k==='globalAlpha'&&v<1)faded++;o[k]=v;return true;}});
+ map.draw(ctx,{room:'city',x:21,y:32,players:[self],houses:[]},900,600,{myId:'me',artImages:new Map(),time:0});
+ assert.ok(faded>0);assert.equal(map.walkable('city',21,32),true);
+});

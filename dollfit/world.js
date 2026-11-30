@@ -271,6 +271,7 @@
   const myId = () => (mode === "live" ? account.user?.id : "preview");
   function useState(next, hard = false) {
     if (!next) return;
+    next = DollTownMotion.snapshot(next);
     if (state.room !== next.room && extras?.editing()) extras.cancel();
     const revised =
       state.visiting?.layout_revision !== next.visiting?.layout_revision;
@@ -310,6 +311,7 @@
     const ids = new Set(next.players.map((p) => p.user.id));
     for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
     state = { ...next };
+    if (changed && next.room === "city") camera.locate(next);
     for (const p of next.players)
       for (const url of Object.values(p.avatar_images || {})) {
         if (spriteImages.has(url) || spritePending.has(url)) continue;
@@ -354,7 +356,13 @@
       oldY = state.y;
     motion.advance(now);
     applyLocal(now);
-    if (oldX !== state.x || oldY !== state.y) updateScene();
+    if (
+      (oldX !== state.x || oldY !== state.y) &&
+      now - (advanceLocal.uiAt || 0) >= 150
+    ) {
+      advanceLocal.uiAt = now;
+      updateScene();
+    }
     if (
       pendingPoint &&
       motion.idle() &&
@@ -430,7 +438,8 @@
     if (expected !== latest.user?.id) {
       account = latest;
       clearPrivate();
-      $("#account").textContent = account.user?.name || "登录 / 注册";
+      $("#account").textContent =
+        account.user?.display_name || account.user?.name || "登录 / 注册";
       toast("账号状态已变化，请重新进入小世界。");
       return false;
     }
@@ -617,6 +626,10 @@
       };
       next.players = [{ ...state.players[0], x: next.x, y: next.y }];
       useState(next, true);
+      if (room === "city") {
+        camera.locate(state);
+        cameraLabel();
+      }
       return;
     }
     if (netOffline)
@@ -626,6 +639,10 @@
     try {
       const next = await worldCall("enter", { room, neighborhood });
       useState(next, true);
+      if (room === "city") {
+        camera.locate(state);
+        cameraLabel();
+      }
       lastSent = "";
       connection("");
     } finally {
@@ -1180,7 +1197,7 @@
   async function settings() {
     return ensure(async () => {
       const h = state.home,
-        box = open("装扮我的小家", "家门权限与角色外观会自动保存到你的账号"),
+        box = open("账户与小家", "账户昵称用于门牌与聊天，不会更改小镇名称"),
         form = node("form", undefined, "settings-form");
       controls(box, [
         ["布置家具", () => extras.decorate()],
@@ -1197,7 +1214,12 @@
         form.append(l);
         return i;
       }
-      input("小家名称", "title", h.title, 24).required = true;
+      input(
+        "账户昵称",
+        "nickname",
+        account.user.display_name || account.user.name,
+        24,
+      ).required = true;
       input("欢迎留言", "welcome", h.welcome, 160);
       const grid = node("div", undefined, "settings-grid");
       function select(label, name, value, choices) {
@@ -1256,7 +1278,7 @@
       const homePage = node("div", undefined, "settings-page"),
         homeGrid = node("div", undefined, "settings-grid");
       homeGrid.append(
-        form.querySelector('[name="title"]').parentElement,
+        form.querySelector('[name="nickname"]').parentElement,
         form.querySelector('[name="access"]').parentElement,
       );
       homePage.append(
@@ -1266,7 +1288,7 @@
         form.querySelector(".muted"),
       );
       const tabs = node("div", undefined, "settings-tabs");
-      const homeTab = button("家门与留言", () => showPage(false)),
+      const homeTab = button("账户与家门", () => showPage(false)),
         styleTab = button("人物与配色", () => showPage(true));
       function showPage(style) {
         homePage.hidden = style;
@@ -1288,11 +1310,18 @@
         e.preventDefault();
         run(save, async () => {
           const data = Object.fromEntries(new FormData(form));
+          const nickname = data.nickname.trim();
+          if (!nickname) throw Error("请填写账户昵称。");
+          await write("member-settings", { nickname });
+          account.user.display_name = nickname;
+          $("#account").textContent = nickname;
+          delete data.nickname;
+          data.title = h.title;
           data.show_wardrobe = check.checked;
           await write("world/settings", data);
           useState(await worldCall("heartbeat"));
           $("#world-dialog").close();
-          toast("小家装扮已保存。");
+          toast("账户昵称与小家设置已保存。");
         });
       };
       box.append(form);
@@ -1307,7 +1336,7 @@
       ],
       [
         "视角与总览",
-        "小镇默认总览，走路时画面保持不动。电脑滚轮以鼠标位置缩放，拖动地图浏览；手机单指拖动、双指缩放。轻点才会行走或互动；总览恢复完整场景，定位我只把视角对准人物一次。装修时拖家具可摆放，拖空地可移动画面，电脑也可按住 Shift 拖动画面。",
+        "进入小镇先定位自己，之后走路时画面保持不动。电脑滚轮以鼠标位置缩放，拖动地图浏览；手机单指拖动、双指缩放。轻点才会行走或互动；总览恢复完整场景，定位我只把视角对准人物一次。装修时拖家具可摆放，拖空地可移动画面，电脑也可按住 Shift 拖动画面。",
       ],
       [
         "衣柜与书桌",
@@ -1371,6 +1400,8 @@
     $("#intro").hidden = true;
     active = true;
     stick.hidden = false;
+    camera.locate(state);
+    cameraLabel();
     canvas.focus();
   };
   $("#account").onclick = () =>
@@ -1646,7 +1677,8 @@
     }
   });
   window.addEventListener("keyup", (e) => {
-    if (directions[e.key] || directions[e.key.toLowerCase()]) motion.release();
+    const direction = directions[e.key] || directions[e.key.toLowerCase()];
+    if (direction) motion.release(direction, Date.now());
   });
   window.addEventListener("blur", () => {
     stopJoystick();
@@ -1664,7 +1696,7 @@
     });
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
       b.addEventListener(event, () => {
-        motion.release();
+        motion.release(b.dataset.move, Date.now());
       });
     b.addEventListener("click", (e) => {
       if (e.detail === 0 && active) {
@@ -1794,16 +1826,21 @@
     if (!force && Date.now() - lastSend < 800) return;
     syncing = true;
     lastSend = Date.now();
-    const epoch = sceneEpoch;
+    const epoch = sceneEpoch,
+      packet = motion.packet();
     try {
       const next = await worldCall("sync", {
+        motion_mode: "continuous-v1",
+        origin: packet.origin,
+        trail: packet.trail,
         room: state.room,
         neighborhood: state.neighborhood,
-        target: [local.x, local.y],
+        target: packet.target,
         direction: local.direction,
         sequence: ++motionSequence,
       });
       if (epoch !== sceneEpoch) return;
+      if (!next.motion_corrected) motion.ack(packet);
       netOffline = false;
       retryAt = 0;
       retryDelay = 3000;

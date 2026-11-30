@@ -246,6 +246,8 @@ Page({
     return this.join();
   },
   startPreview() {
+    this.camera.locate(this.scene);
+    this.cameraLabel();
     this.setData({ intro: false });
   },
   update() {
@@ -280,6 +282,12 @@ Page({
     });
   },
   apply(next, hard = false) {
+    next = Motion.snapshot(next);
+    const enteringCity =
+      next.room === "city" &&
+      (hard ||
+        this.scene.room !== next.room ||
+        this.scene.neighborhood !== next.neighborhood);
     if (this.scene.room !== next.room && this.data.editing) this.cancelDecor();
     const revised =
       this.scene.visiting?.layout_revision !== next.visiting?.layout_revision;
@@ -334,6 +342,7 @@ Page({
     for (const id of this.visuals.keys())
       if (!ids.has(id)) this.visuals.delete(id);
     this.scene = { ...next };
+    if (enteringCity) this.camera.locate(next);
     this.applyLocal(Date.now());
     this.update();
     if (next.ejected) {
@@ -367,7 +376,13 @@ Page({
       oldY = this.scene.y;
     this.motion.advance(now);
     this.applyLocal(now);
-    if (oldX !== this.scene.x || oldY !== this.scene.y) this.update();
+    if (
+      (oldX !== this.scene.x || oldY !== this.scene.y) &&
+      now - (this.motionUiAt || 0) >= 150
+    ) {
+      this.motionUiAt = now;
+      this.update();
+    }
     if (
       this.point &&
       this.motion.idle() &&
@@ -569,7 +584,7 @@ Page({
     this.advanceLocal(Date.now());
   },
   stopMove() {
-    this.motion.release();
+    this.motion.release(undefined, Date.now());
   },
   mapTouches(e) {
     if (this.joystickTouchId === null) return e;
@@ -682,16 +697,21 @@ Page({
     if (!force && Date.now() - this.lastSend < 800) return;
     this.syncing = true;
     this.lastSend = Date.now();
-    const epoch = this.epoch;
+    const epoch = this.epoch,
+      packet = this.motion.packet();
     try {
       const next = await this.world("sync", {
+        motion_mode: "continuous-v1",
+        origin: packet.origin,
+        trail: packet.trail,
         room: this.scene.room,
         neighborhood: this.scene.neighborhood,
-        target: [p.x, p.y],
+        target: packet.target,
         direction: p.direction,
         sequence: ++this.motionSequence,
       });
       if (!this.visible || epoch !== this.epoch) return;
+      if (!next.motion_corrected) this.motion.ack(packet);
       this.netOffline = false;
       this.retryAt = 0;
       this.retryDelay = 3000;
@@ -933,6 +953,7 @@ Page({
       sheet: "settings",
       decorTab: false,
       settings: h,
+      accountNickname: this.account.user.display_name || this.account.user.name,
       access: ["friends", "public", "private"].indexOf(h.access),
       palette: colors.indexOf(h.palette),
       outfit: colors.indexOf(h.outfit),
@@ -1001,8 +1022,12 @@ Page({
     try {
       const d = this.data,
         v = e.detail.value;
+      const nickname = (v.nickname || "").trim();
+      if (!nickname) throw Error("请填写账户昵称。");
+      await this.api.saveMember({ nickname });
+      this.account.user.display_name = nickname;
       await this.api.worldWrite("settings", {
-        title: v.title,
+        title: this.scene.home.title,
         welcome: v.welcome,
         access: ["friends", "public", "private"][d.access],
         show_wardrobe: v.wardrobe.includes("open"),
@@ -1015,7 +1040,7 @@ Page({
       if (this.visible && epoch === this.epoch) {
         this.apply(next);
         this.closeSheet();
-        wx.showToast({ title: "小家装扮已保存", icon: "none" });
+        wx.showToast({ title: "昵称与小家设置已保存", icon: "none" });
       }
     } catch (e) {
       if (this.visible && epoch === this.epoch) this.fail(e);
@@ -1027,7 +1052,7 @@ Page({
     wx.showModal({
       title: "小镇生活指南",
       content:
-        "按住左下摇杆行走，轻推慢走、推远正常走，松手后不再继续迈步。地图单指拖动浏览、双指缩放、轻点行走；总览恢复完整场景，定位我只对准一次，走路不带动画面。装修时拖家具摆放。走路与视角在本地计算，当前场景断网可用；进门、聊天、保存和生成需要联网。",
+        "按住左下摇杆行走，轻推慢走、推远正常走，松手后不再继续迈步。地图单指拖动浏览、双指缩放、轻点行走；总览恢复完整场景，进小镇先定位自己，之后定位我只对准一次，走路不带动画面。装修时拖家具摆放。走路与视角在本地计算，当前场景断网可用；进门、聊天、保存和生成需要联网。",
       showCancel: false,
     });
   },

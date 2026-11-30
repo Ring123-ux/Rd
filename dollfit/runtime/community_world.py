@@ -2,9 +2,10 @@
 from contextlib import closing
 from collections import deque
 import re
+import math
 import time
 
-from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town
+from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 HOME_WIDTH, HOME_HEIGHT = 24, 18
@@ -48,6 +49,9 @@ def init():
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
         if 'motion_sequence' not in columns:
             conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
+        for name in ('precise_x', 'precise_y'):
+            if name not in columns:
+                conn.execute(f'ALTER TABLE world_presence ADD COLUMN {name} REAL')
         columns={r['name'] for r in conn.execute('PRAGMA table_info(world_homes)')}
         for name,definition in [('layout',"TEXT NOT NULL DEFAULT ''"),('layout_revision','INTEGER NOT NULL DEFAULT 0'),('avatar_job_id',"TEXT NOT NULL DEFAULT ''")]:
             if name not in columns:conn.execute(f'ALTER TABLE world_homes ADD COLUMN {name} {definition}')
@@ -149,7 +153,7 @@ def relocate(conn, viewer, room, neighborhood=0):
             raise PermissionError('这扇家门暂未对你开放，可先发送好友申请。')
         neighborhood = (target['id'] - 1) // 12
         x, y = 11, 14
-    conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=? WHERE user_id=?',
+    conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?',
                  (room, neighborhood, x, y, time.time(), time.time(), viewer))
 
 
@@ -172,6 +176,13 @@ def snapshot(conn, user, client_id):
         elif not walkable(me['room'],me['x'],me['y'],rooms.load(target)):
             relocate(conn,viewer,me['room'])
             me=current(conn,viewer,client_id)
+    layout = rooms.load(home(conn, me['room'][5:])) if me['room'] != 'city' else None
+    position = [me['precise_x'] if me['precise_x'] is not None else me['x'],
+                me['precise_y'] if me['precise_y'] is not None else me['y']]
+    if not physics.stand(lambda x,y: walkable(me['room'],x,y,layout), position):
+        relocate(conn, viewer, me['room'], me['neighborhood'])
+        me = current(conn, viewer, client_id)
+        repositioned = True
     start = me['neighborhood'] * 12 + 1
     rows = conn.execute('SELECT * FROM world_homes WHERE id>=? AND id<? ORDER BY id', (start, start + 12)).fetchall()
     houses = [describe(conn, viewer, r) for r in rows if not social.blocks(conn, viewer, r['owner_id'])]
@@ -184,11 +195,15 @@ def snapshot(conn, user, client_id):
         if p['user_id'] != viewer and social.blocks(conn, viewer, p['user_id']):
             continue
         players.append({**{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin')},
+                        'fx': p['precise_x'] if p['precise_x'] is not None else p['x'],
+                        'fy': p['precise_y'] if p['precise_y'] is not None else p['y'],
                         'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
                         'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id'])})
     count = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
     return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': (count - 1) // 12 + 1,
             'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
+            'fx': me['precise_x'] if me['precise_x'] is not None else me['x'],
+            'fy': me['precise_y'] if me['precise_y'] is not None else me['y'],
             'home': describe(conn, viewer, own, True), 'ejected': ejected,
             'visiting': describe(conn, viewer, home(conn, me['room'][5:]), True) if me['room'] != 'city' else None,
             'presence_ttl': TTL, 'sync_mode': 'polling', 'map_version':town.DATA['version'],
@@ -250,7 +265,9 @@ def write(path, body, user, request_id):
             if current_room['room']!='home:'+viewer:raise PermissionError('请回到自己的小家后布置，不能修改别人的房间。')
             own=home(conn,viewer)
             if body.get('revision')!=own['layout_revision']:raise ValueError('房间已在另一处更新，请重新载入后布置。')
-            occupied=[(r['x'],r['y']) for r in conn.execute('SELECT x,y FROM world_presence WHERE room=? AND seen>?',(current_room['room'],time.time()-TTL))]
+            occupied=[p for r in conn.execute('SELECT x,y,precise_x,precise_y FROM world_presence WHERE room=? AND seen>?',(current_room['room'],time.time()-TTL))
+                      for p in physics.cells(r['precise_x'] if r['precise_x'] is not None else r['x'],
+                                             r['precise_y'] if r['precise_y'] is not None else r['y'])]
             value=rooms.validate(body.get('layout'),occupied)
             conn.execute('UPDATE world_homes SET layout=?,layout_revision=layout_revision+1 WHERE owner_id=?',(__import__('json').dumps(value,ensure_ascii=False),viewer))
             return describe(conn,viewer,home(conn,viewer),True)
@@ -264,7 +281,7 @@ def write(path, body, user, request_id):
             own = home(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?, ?,11,14,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
-                room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved,motion_sequence=0''',
+                room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
                          (viewer, client_id, 'home:' + viewer, (own['id'] - 1) // 12, time.time(), time.time()))
             return snapshot(conn, user, client_id)
         if path == 'settings':
@@ -316,11 +333,19 @@ def write(path, body, user, request_id):
                 result.update(motion_ack=sequence, motion_corrected=True)
                 return result
             target = body.get('target')
-            if not isinstance(target, list) or len(target) != 2 or any(type(v) is not int for v in target):
+            continuous = body.get('motion_mode') == 'continuous-v1'
+            if continuous:
+                physics.point(target)
+            elif not isinstance(target, list) or len(target) != 2 or any(type(v) is not int for v in target):
                 raise ValueError('行走位置无效。')
             same_room = body.get('room') == me['room'] and body.get('neighborhood') == me['neighborhood']
             layout=rooms.load(home(conn,me['room'][5:])) if me['room']!='city' else None
-            distance = route_distance(me['room'], (me['x'], me['y']), target,layout) if same_room else None
+            if continuous:
+                start = [me['precise_x'] if me['precise_x'] is not None else me['x'],
+                         me['precise_y'] if me['precise_y'] is not None else me['y']]
+                distance = physics.distance(body, start, lambda x,y: walkable(me['room'],x,y,layout)) if same_room else None
+            else:
+                distance = route_distance(me['room'], (me['x'], me['y']), target,layout) if same_room else None
             elapsed = min(60, max(0, time.time() - me['moved']))
             budget = 1 + int(elapsed * 8)
             accepted = distance is not None and distance <= budget
@@ -330,8 +355,10 @@ def write(path, body, user, request_id):
                     raise ValueError('行走方向无效。')
                 # Retain unused elapsed walking time; idle heartbeats don't erase distance credit.
                 moved = max(time.time() - 60, me['moved'] + distance / 8)
-                conn.execute('UPDATE world_presence SET x=?,y=?,direction=?,moved=? WHERE user_id=?',
-                             (*target, direction, moved, viewer))
+                cell = [math.floor(v+.5) for v in target]
+                precise = target if continuous else [None, None]
+                conn.execute('UPDATE world_presence SET x=?,y=?,precise_x=?,precise_y=?,direction=?,moved=? WHERE user_id=?',
+                             (*cell, *precise, direction, moved, viewer))
             conn.execute('UPDATE world_presence SET motion_sequence=? WHERE user_id=?', (sequence, viewer))
             conn.execute('UPDATE world_presence SET seen=? WHERE user_id=?', (time.time(), viewer))
             result = snapshot(conn, user, client_id)
@@ -355,7 +382,7 @@ def write(path, body, user, request_id):
                     raise ValueError('不能穿过墙壁或家具，请重新选择路线。')
                 direction = 'right' if a > x else 'left' if a < x else 'down' if b > y else 'up'
                 x, y = a, b
-            conn.execute('UPDATE world_presence SET x=?,y=?,direction=?,moved=? WHERE user_id=?', (x, y, direction, now, viewer))
+            conn.execute('UPDATE world_presence SET x=?,y=?,direction=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?', (x, y, direction, now, viewer))
         elif path != 'heartbeat':
             raise FileNotFoundError()
         conn.execute('UPDATE world_presence SET seen=? WHERE user_id=?', (time.time(), viewer))

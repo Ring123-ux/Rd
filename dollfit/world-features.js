@@ -15,7 +15,7 @@
       panel.hidden = true;
       panel.setAttribute("aria-label", "小屋家具编辑");
       $("#game").append(panel);
-      const occupied = () => U.getState().players.map((p) => [p.x, p.y]);
+      const occupied = () => DollTown.occupied(U.getState().players);
       function cancel() {
         draft = null;
         drag = null;

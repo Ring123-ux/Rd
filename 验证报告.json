@@ -404,5 +404,32 @@
     "multiplayer_load_tested": false,
     "new_paid_generations": 0,
     "render_deployed_verified": false
+  },
+  "free_motion_release": {
+    "version": "2026.11.30-free-motion",
+    "frontend_native_checks_passed": 117,
+    "backend_world_checks_passed": 27,
+    "continuous_fractional_motion_and_arbitrary_joystick_angles": true,
+    "diagonal_keyboard_and_immediate_release": true,
+    "offline_local_motion_and_late_reply_no_rewind": true,
+    "lost_ack_polyline_reconciliation_and_legacy_integer_compatibility": true,
+    "swept_foot_collision_client_server": true,
+    "town_entry_focuses_self_once_without_following": true,
+    "foreground_occlusion_translucent_for_self": true,
+    "account_nickname_preserves_login_identity_house_and_profile": true,
+    "browser_mobile_viewports": [
+      "390x844",
+      "320x568"
+    ],
+    "browser_nickname_dialog_no_scroll_overflow": true,
+    "browser_console_errors": 0,
+    "original_handoff_wxml_compiled": 23,
+    "original_handoff_wxss_compiled": 18,
+    "original_handoff_files_synced": 8,
+    "shared_motion_collision_renderer_identical": true,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }

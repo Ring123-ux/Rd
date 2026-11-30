@@ -101,7 +101,7 @@ const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
 };
 
-test("native quick direction tap walks before publishing its latest position", async () => {
+test("native held direction walks before publishing its precise position", async () => {
   let target;
   const p = load({
     worldWrite: async (action, body) => {
@@ -116,13 +116,13 @@ test("native quick direction tap walks before publishing its latest position", a
   });
   p.clientId = "b".repeat(32);
   p.startMove({ currentTarget: { dataset: { direction: "up" } } });
-  p.stopMove();
   p.advance(160);
-  assert.equal(p.scene.y, 13);
+  p.stopMove();
+  assert.ok(Math.abs(p.scene.y - 13) < 1e-8);
   assert.equal(target, undefined);
   await p.tick(true);
-  assert.deepEqual(JSON.parse(JSON.stringify(target)), [11, 13]);
-  assert.equal(p.scene.y, 13);
+  assert.ok(Math.abs(target[1] - 13) < 1e-8);
+  assert.ok(Math.abs(p.scene.y - 13) < 1e-8);
 });
 
 test("native background transition ignores a late movement response", async () => {
@@ -130,8 +130,8 @@ test("native background transition ignores a late movement response", async () =
   const p = load({ worldWrite: () => new Promise((r) => (finish = r)) });
   p.clientId = "b".repeat(32);
   p.startMove({ currentTarget: { dataset: { direction: "up" } } });
-  p.stopMove();
   p.advance(160);
+  p.stopMove();
   const pending = p.tick(true);
   await settle();
   p.onHide();
@@ -140,13 +140,14 @@ test("native background transition ignores a late movement response", async () =
   finish(s);
   await pending;
   await settle();
-  assert.equal(p.scene.y, 13);
+  assert.ok(Math.abs(p.scene.y - 13) < 1e-8);
   assert.equal(p.visible, false);
 });
 
 test("native house settings save real ACLs without exposing private profile fields", async () => {
   const calls = [];
   const p = load({
+    saveMember: async (body) => calls.push({ action: "member-settings", body }),
     worldWrite: async (action, body) => {
       calls.push({ action, body });
       return state();
@@ -155,9 +156,16 @@ test("native house settings save real ACLs without exposing private profile fiel
   p.clientId = "b".repeat(32);
   p.setData({ access: 2, palette: 1, outfit: 2, hair: 1, skin: 2 });
   await p.saveSettings({
-    detail: { value: { title: "我的小屋", welcome: "欢迎来玩", wardrobe: [] } },
+    detail: {
+      value: { nickname: "我的账户", welcome: "欢迎来玩", wardrobe: [] },
+    },
   });
   const request = calls.find((c) => c.action === "settings");
+  assert.equal(request.body.title, "测试小家");
+  assert.equal(
+    calls.find((c) => c.action === "member-settings").body.nickname,
+    "我的账户",
+  );
   assert.equal(request.body.access, "private");
   assert.equal(request.body.show_wardrobe, false);
   assert.equal(request.body.palette, "sage");
@@ -181,9 +189,9 @@ test("native offline walking does not pretend house settings were saved", () => 
   p.openSettings();
   assert.equal(p.data.sheet, "");
   p.startMove({ currentTarget: { dataset: { direction: "left" } } });
-  p.stopMove();
   p.advance(160);
-  assert.equal(p.scene.x, 10);
+  p.stopMove();
+  assert.ok(Math.abs(p.scene.x - 10) < 1e-8);
 });
 
 test("native test entry needs only a nickname and then opens the owned home", async () => {
@@ -413,4 +421,10 @@ test("native town guide views and walks to a destination without calling a gener
   p.advance(160 * 140);
   assert.equal(p.scene.x, 78);
   assert.equal(p.scene.y, 36);
+});
+test('native city entry focuses self and later movement leaves the camera alone',async()=>{
+ const p=load();p.live=false;await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);assert.ok(p.camera.get(p.scene).zoom>=6);
+ p.camera.pan(p.scene,390,650,50,20);const view={...p.camera.get(p.scene)};
+ p.startMove({currentTarget:{dataset:{direction:'left'}}});p.advance(160);p.stopMove();assert.deepEqual(p.camera.get(p.scene),view);
+ await p.enter('home:preview');await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);
 });

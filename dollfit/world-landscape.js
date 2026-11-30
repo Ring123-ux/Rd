@@ -241,6 +241,7 @@
     for (const f of D.facilities)
       items.push({
         depth: f.rect[0] + f.rect[1] + f.rect[2] + f.rect[3] + 1,
+        occlusion: [...f.rect, 8],
         paint() {
           if (!visible(f.rect)) return;
           const [x, y, w, h] = f.rect;
@@ -284,6 +285,7 @@
     for (const o of D.props)
       items.push({
         depth: o.rect[0] + o.rect[1] + o.rect[2] + o.rect[3],
+        occlusion: o.solid ? [...o.rect, 5] : null,
         paint() {
           const r = o.rect;
           if (!visible(r)) return;

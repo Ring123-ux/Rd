@@ -1,194 +1,264 @@
-/* Device-local movement. Network snapshots never set the speed of this clock. */
+/* Local continuous motion; network latency never controls the movement clock. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports)
-    module.exports = factory(require("./world-map"));
-  else root.DollTownMotion = factory(root.DollTown);
-})(typeof window === "object" ? window : this, function (map) {
+    module.exports = factory(
+      require("./world-map"),
+      require("./world-collision"),
+    );
+  else root.DollTownMotion = factory(root.DollTown, root.DollTownCollision);
+})(typeof window === "object" ? window : this, function (map, Collision) {
   const STEP_MS = 160,
+    SPEED = 1000 / STEP_MS,
     vectors = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  function create(snapshot) {
+  function snapshot(s) {
+    function precise(p) {
+      const { fx, fy, ...rest } = p;
+      return {
+        ...rest,
+        x: Number.isFinite(fx) ? fx : p.x,
+        y: Number.isFinite(fy) ? fy : p.y,
+      };
+    }
+    return { ...precise(s), players: (s.players || []).map(precise) };
+  }
+  function create(s) {
     let room,
       x,
       y,
       direction = "down",
-      step = null,
       queue = [],
-      held = "",
+      held = new Set(),
       analog = null,
-      credit = [0, 0],
-      lastTime = null;
+      lastTime = null,
+      moving = false;
+    let generation = 0,
+      serial = 0,
+      trail = [];
+    const open = (a, b) => map.walkable(room, a, b);
     function reset(s) {
+      s = snapshot(s);
       room = s.room;
       x = s.x;
       y = s.y;
-      step = null;
-      queue = [];
-      held = "";
-      analog = null;
-      credit = [0, 0];
-      lastTime = null;
       direction = "down";
+      queue = [];
+      held.clear();
+      analog = null;
+      lastTime = null;
+      moving = false;
+      generation++;
+      trail = [{ id: ++serial, p: [x, y] }];
     }
-    function start(now) {
-      let to = queue.shift();
-      const routed = !!to;
-      if (!to && analog) {
-        const weights = [Math.abs(analog.x), Math.abs(analog.y)];
-        const candidates = [
-          [x + Math.sign(analog.x), y],
-          [x, y + Math.sign(analog.y)],
-        ];
-        const open = candidates.map(
-          (p, i) => weights[i] > 0 && map.walkable(room, ...p),
-        );
-        credit = credit.map((value, i) => value + weights[i]);
-        const preferred = credit[0] >= credit[1] ? 0 : 1;
-        const chosen = open[preferred]
-          ? preferred
-          : open[1 - preferred]
-            ? 1 - preferred
-            : -1;
-        if (chosen < 0) {
-          credit = [0, 0];
-          return;
-        }
-        to = candidates[chosen];
-        if (open[0] && open[1]) credit[chosen] -= 1;
-        else credit = [0, 0];
-      }
-      if (!to && vectors[held]) {
-        const [a, b] = vectors[held];
-        to = [x + a, y + b];
-      }
+    function record(p) {
       if (
-        !to ||
-        !map.walkable(room, ...to) ||
-        Math.abs(to[0] - x) + Math.abs(to[1] - y) !== 1
+        Math.hypot(
+          p[0] - trail[trail.length - 1].p[0],
+          p[1] - trail[trail.length - 1].p[1],
+        ) < 1e-9
       )
         return;
+      const vertex = { id: ++serial, p: [...p] };
+      if (trail.length > 1) {
+        const a = trail[trail.length - 2].p,
+          b = trail[trail.length - 1].p,
+          ux = b[0] - a[0],
+          uy = b[1] - a[1],
+          vx = p[0] - b[0],
+          vy = p[1] - b[1];
+        if (Math.abs(ux * vy - uy * vx) < 1e-8 && ux * vx + uy * vy >= 0) {
+          trail[trail.length - 1] = vertex;
+          return;
+        }
+      }
+      trail.push(vertex);
+    }
+    function face(vx, vy) {
+      const sx = vx - vy,
+        sy = (vx + vy) / 2;
       direction =
-        to[0] > x ? "right" : to[0] < x ? "left" : to[1] > y ? "down" : "up";
-      if (analog && !routed) direction = analog.direction;
-      step = {
-        from: [x, y],
-        to,
-        at: now,
-        duration: STEP_MS / (analog && !routed ? analog.speed : 1),
-      };
+        Math.abs(sx) > Math.abs(sy)
+          ? sx > 0
+            ? "right"
+            : "left"
+          : sy > 0
+            ? "down"
+            : "up";
+    }
+    function input() {
+      if (analog) return analog;
+      let vx = 0,
+        vy = 0;
+      for (const k of held) {
+        vx += vectors[k][0];
+        vy += vectors[k][1];
+      }
+      const length = Math.hypot(vx, vy);
+      return length ? { vx: vx / length, vy: vy / length, speed: 1 } : null;
     }
     function advance(now) {
-      if (lastTime !== null && now - lastTime > 500) {
-        if (step) step.at = now;
+      if (lastTime === null) {
         lastTime = now;
-        return position(now);
+        return position();
       }
+      let dt = now - lastTime;
       lastTime = now;
-      if (!step) start(now);
-      let count = 0;
-      while (step && now - step.at >= step.duration && count++ < 4) {
-        const end = step.at + step.duration;
-        [x, y] = step.to;
-        step = null;
-        start(end);
+      if (dt <= 0) return position();
+      if (dt > 500) {
+        moving = false;
+        return position();
       }
-      return position(now);
+      let remaining = (Math.min(dt, 100) * SPEED) / 1000;
+      moving = false;
+      const v = input();
+      if (v) {
+        face(v.vx, v.vy);
+        const result = Collision.move(
+          open,
+          [x, y],
+          v.vx * remaining * v.speed,
+          v.vy * remaining * v.speed,
+        );
+        moving = Math.hypot(result.x - x, result.y - y) > 1e-8;
+        for (const p of result.trail) record(p);
+        x = result.x;
+        y = result.y;
+      } else {
+        while (queue.length && remaining > 1e-9) {
+          const to = queue[0],
+            dx = to[0] - x,
+            dy = to[1] - y,
+            d = Math.hypot(dx, dy);
+          if (d < 1e-8) {
+            [x, y] = to;
+            queue.shift();
+            continue;
+          }
+          face(dx, dy);
+          const amount = Math.min(d, remaining),
+            p =
+              amount === d
+                ? to
+                : [x + (dx / d) * amount, y + (dy / d) * amount];
+          if (!Collision.straight(open, [x, y], p)) {
+            queue = [];
+            break;
+          }
+          [x, y] = p;
+          record(p);
+          moving = true;
+          remaining -= amount;
+          if (amount === d) queue.shift();
+        }
+      }
+      return position();
     }
-    function position(now) {
-      const f = step
-        ? Math.max(0, Math.min(1, (now - step.at) / step.duration))
-        : 0;
-      return {
-        x,
-        y,
-        direction,
-        drawX: step ? step.from[0] + (step.to[0] - step.from[0]) * f : x,
-        drawY: step ? step.from[1] + (step.to[1] - step.from[1]) * f : y,
-        moving: Boolean(step),
-      };
-    }
+    const position = () => ({ x, y, drawX: x, drawY: y, direction, moving });
     function route(to, now) {
-      const from = step ? step.to : [x, y],
-        result = map.path(room, from, to);
-      if (!result.length && (from[0] !== to[0] || from[1] !== to[1]))
+      advance(now);
+      to = to.map((v) => Math.floor(v + 0.5));
+      if (!Collision.stand(open, ...to)) return false;
+      const result = map.path(room, [x, y], to);
+      if (
+        !result.length &&
+        Math.hypot(x - to[0], y - to[1]) > 0.01 &&
+        !Collision.straight(open, [x, y], to)
+      )
         return false;
-      held = "";
+      const points = result.length ? result : [to],
+        smooth = [];
+      let from = [x, y],
+        i = 0;
+      while (i < points.length) {
+        let far = i;
+        while (
+          far + 1 < points.length &&
+          Collision.straight(open, from, points[far + 1])
+        )
+          far++;
+        if (!Collision.straight(open, from, points[far])) return false;
+        from = points[far];
+        smooth.push(from);
+        i = far + 1;
+      }
+      held.clear();
       analog = null;
-      credit = [0, 0];
-      queue = result;
-      if (!step) start(now);
+      queue = smooth;
+      lastTime = now;
       return true;
     }
     function press(value, now) {
+      if (!vectors[value]) return;
+      advance(now);
       analog = null;
-      credit = [0, 0];
-      held = value;
+      held.add(value);
       queue = [];
-      if (!step) start(now);
+      lastTime = now;
     }
-    function release() {
-      held = "";
+    function release(value, now) {
+      if (Number.isFinite(now)) advance(now);
+      if (value) held.delete(value);
+      else held.clear();
       analog = null;
-      credit = [0, 0];
+      moving = false;
     }
     function steer(vx, vy, strength, now) {
       if (![vx, vy, strength].every(Number.isFinite)) return;
-      const total = Math.abs(vx) + Math.abs(vy);
-      if (total < 1e-6 || strength <= 0) {
-        stop();
-        return;
-      }
-      if (
-        !analog ||
-        Math.sign(vx) !== Math.sign(analog.x) ||
-        Math.sign(vy) !== Math.sign(analog.y)
-      )
-        credit = [0, 0];
-      const sx = vx - vy,
-        sy = (vx + vy) / 2;
-      analog = {
-        x: vx / total,
-        y: vy / total,
-        speed: 0.4 + 0.6 * Math.min(1, strength),
-        direction:
-          Math.abs(sx) > Math.abs(sy)
-            ? sx > 0
-              ? "right"
-              : "left"
-            : sy > 0
-              ? "down"
-              : "up",
-      };
-      held = "";
+      advance(now);
+      const length = Math.hypot(vx, vy);
+      held.clear();
       queue = [];
-      if (!step) start(now);
+      analog =
+        length > 1e-6 && strength > 0
+          ? {
+              vx: vx / length,
+              vy: vy / length,
+              speed: 0.15 + 0.85 * Math.min(1, strength),
+            }
+          : null;
+      if (!analog) moving = false;
+      lastTime = now;
     }
     function stop() {
-      held = "";
-      queue = [];
+      held.clear();
       analog = null;
-      credit = [0, 0];
+      queue = [];
+      moving = false;
     }
     function pause() {
       stop();
-      step = null;
       lastTime = null;
     }
-    function idle() {
-      return !step && !queue.length && !held && !analog;
+    function packet() {
+      return {
+        generation,
+        cutId: trail[trail.length - 1].id,
+        origin: [...trail[0].p],
+        trail: trail.slice(1).map((v) => [...v.p]),
+        target: [x, y],
+      };
     }
-    reset(snapshot);
+    function ack(p) {
+      if (p.generation !== generation) return;
+      trail = [
+        { id: p.cutId, p: [...p.target] },
+        ...trail.filter((v) => v.id > p.cutId),
+      ];
+    }
+    reset(s);
     return {
       reset,
       advance,
       position,
       route,
       press,
-      steer,
       release,
+      steer,
       stop,
       pause,
-      idle,
+      idle: () => !queue.length && !input(),
+      packet,
+      ack,
     };
   }
-  return { create, STEP_MS };
+  return { create, snapshot, STEP_MS };
 });

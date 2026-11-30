@@ -14,7 +14,7 @@
     // Invert the isometric projection: screen X=x-y, screen Y=(x+y)/2.
     const vx = dx + dy * 2,
       vy = dy * 2 - dx,
-      total = Math.abs(vx) + Math.abs(vy);
+      total = Math.hypot(vx, vy);
     result.vx = vx / total;
     result.vy = vy / total;
     result.strength = Math.min(1, (clamped / radius - 0.18) / 0.82);
