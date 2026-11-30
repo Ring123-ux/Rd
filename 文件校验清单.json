@@ -41,8 +41,8 @@
   },
   {
     "path": "dollfit/COZY_WORLD_README.md",
-    "bytes": 5051,
-    "sha256": "74633d136f8ef2a01525b2f09f14df825cd04be21873efe2d7e6e62f302faef9"
+    "bytes": 5050,
+    "sha256": "9df9055734d8658a39546c93b8fd42d7ddf639e706b0d91d02ac376415635215"
   },
   {
     "path": "dollfit/PIXEL_WORLD_README.md",
@@ -531,8 +531,8 @@
   },
   {
     "path": "dollfit/tests/test_cozy.py",
-    "bytes": 6022,
-    "sha256": "12a198a268a3c7d821d8dee796f74e5f45d21fe304d89d2c16c063a0b5db9c50"
+    "bytes": 6021,
+    "sha256": "bdb91b112518af5d807e6d34ac59e39a01351839cd1ec9d5b7a2c568a50e9986"
   },
   {
     "path": "dollfit/tests/test_studio.cjs",

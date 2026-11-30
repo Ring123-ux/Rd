@@ -110,4 +110,3 @@ def test_concurrent_avatar_submissions_reserve_one_job(client,monkeypatch):
     assert result[0]['id']==result[1]['id']
     avatar.recover()
     assert avatar.read(result[0]['id'],owner)['status']=='failed'
-
