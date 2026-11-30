@@ -41,11 +41,109 @@
         DollTown.configure(U.getState().room, draft);
         render();
       }
+      function addItem(type) {
+        if (draft.items.length >= 40) throw Error("房间最多摆放40件家具。");
+        const item = R.place(
+          draft,
+          {
+            type,
+            id: "item-" + Date.now().toString(36),
+            rotation: 0,
+            tone: "cream",
+          },
+          occupied(),
+        );
+        if (!item)
+          throw Error("暂时放不下，请先收纳一些家具；挂画和挂钟需要完整墙边。");
+        draft.items.push(item);
+        selected = item.id;
+        DollTown.configure(U.getState().room, draft);
+        render();
+      }
+      function library(category = "all", page = 0) {
+        const box = U.open(
+          "家具小集",
+          "森间小筑 · 选一件喜欢的小物，放进自己的家",
+        );
+        $("#world-dialog").classList.add("furniture-library");
+        const categories = [
+          ["all", "全部"],
+          ["living", "起居"],
+          ["bedroom", "卧室"],
+          ["study", "书房"],
+          ["green", "绿意"],
+          ["objects", "小物"],
+          ["kitchen", "厨卫"],
+        ];
+        const tabs = U.node("div", undefined, "furniture-categories");
+        for (const [key, label] of categories) {
+          const b = U.button(label, () => library(key, 0));
+          b.setAttribute("aria-pressed", String(key === category));
+          tabs.append(b);
+        }
+        box.append(tabs);
+        const items = Object.entries(R.catalog).filter(
+            ([, v]) => category === "all" || v.category === category,
+          ),
+          pages = Math.max(1, Math.ceil(items.length / 6));
+        const grid = U.node("div", undefined, "furniture-cards");
+        for (const [type, spec] of items.slice(page * 6, page * 6 + 6)) {
+          const card = U.button("", () => {
+              addItem(type);
+              $("#world-dialog").close();
+            }),
+            thumb = U.node("span", undefined, "furniture-thumb"),
+            t = DollTownArt.thumbnail(type);
+          card.setAttribute("aria-label", "添加" + spec.name);
+          if (t) {
+            thumb.style.backgroundImage = 'url("' + t.src + '")';
+            thumb.style.backgroundSize = t.width + "px " + t.height + "px";
+            thumb.style.backgroundPosition = t.left + "px " + t.top + "px";
+          }
+          card.append(
+            thumb,
+            U.node("strong", spec.name),
+            U.node(
+              "small",
+              spec.mount === "wall"
+                ? "靠墙摆放"
+                : spec.small
+                  ? "可放在桌柜上"
+                  : spec.height === 0
+                    ? "铺在家具下面"
+                    : "自由摆放",
+            ),
+          );
+          grid.append(card);
+        }
+        box.append(grid);
+        const nav = U.node("div", undefined, "pagination"),
+          prev = U.button("上一页", () => library(category, page - 1)),
+          next = U.button("下一页", () => library(category, page + 1));
+        prev.disabled = page === 0;
+        next.disabled = page === pages - 1;
+        nav.append(prev, U.node("span", page + 1 + " / " + pages), next);
+        box.append(nav);
+      }
       function render() {
         panel.replaceChildren();
         const heading = U.node("div", undefined, "editor-heading");
         heading.append(
           U.node("strong", "布置我的小家"),
+          U.button("家具小集", () => library()),
+          U.button("森间样板", async () => {
+            U.useState(
+              await U.worldCall("enter", {
+                room: "home:" + U.getAccount().user.id,
+              }),
+              true,
+            );
+            draft = R.initial();
+            selected = "";
+            DollTown.configure(U.getState().room, draft);
+            render();
+            U.toast("已放入森间样板草稿；保存后生效，取消可还原。");
+          }),
           U.button("取消", cancel),
           U.button(
             "保存",
@@ -101,6 +199,8 @@
             oak: "浅橡木",
             walnut: "胡桃木",
             ivory: "象牙白",
+            tile: "薄荷砖",
+            terracotta: "陶土砖",
           };
           for (const c of choices) {
             const o = U.node("option", labels[c]);

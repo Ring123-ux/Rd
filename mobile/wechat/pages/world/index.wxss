@@ -363,3 +363,58 @@ page {
 .town-avatar-pictures text {
   font-size: 22rpx;
 }
+
+.town-furniture-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-bottom: 16rpx;
+}
+.town-furniture-categories button {
+  font-size: 22rpx;
+  min-height: 56rpx;
+  padding: 8rpx 16rpx;
+  background: #eef2e3;
+}
+.town-furniture-categories button[aria-pressed="true"] {
+  background: #607b56;
+  color: #fff;
+}
+.town-furniture-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10rpx;
+}
+.town-furniture-cards button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f1f3e7;
+  padding: 8rpx;
+  min-width: 0;
+  font-size: 22rpx;
+  color: #4b6244;
+}
+.town-furniture-thumb {
+  position: relative;
+  overflow: hidden;
+  width: 72px;
+  height: 72px;
+}
+.town-furniture-thumb image {
+  position: absolute;
+  max-width: none;
+}
+.town-furniture-cards .town-small {
+  font-size: 20rpx;
+}
+.town-editor-heading {
+  gap: 6rpx;
+}
+.town-editor-heading button {
+  font-size: 20rpx;
+  padding: 8rpx;
+}
+.town-editor-heading text {
+  font-size: 24rpx;
+}

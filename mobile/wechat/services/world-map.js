@@ -1,9 +1,9 @@
 /* Original soft isometric art and shared geometry. No external game assets. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports)
-    module.exports = factory(require("./world-room"));
-  else root.DollTown = factory(root.DollRoom);
-})(typeof window === "object" ? window : this, function (Room) {
+    module.exports = factory(require("./world-room"), require("./world-art"));
+  else root.DollTown = factory(root.DollRoom, root.DollTownArt);
+})(typeof window === "object" ? window : this, function (Room, Art) {
   "use strict";
   const lots = [3, 11, 19].flatMap((y) => [4, 14, 24, 34].map((x) => [x, y])),
     shops = [4, 14, 24, 34].map((x) => [x, 27, 6, 4]);
@@ -274,6 +274,13 @@
         p = colors[i.tone] || colors.cream,
         x = i.x,
         y = i.y;
+      const rendered = Art?.furniture(ctx, i, room, g, opt.artImages);
+      if (rendered) {
+        hits.push({ ...rendered, itemId: i.id });
+        if (opt.selected === i.id)
+          plane(x, y, w, h, 0.03, "#a6668344", "#a66683");
+        return;
+      }
       const turn = (a, b) =>
         i.rotation === 1
           ? [x + spec.h - b, y + a]
@@ -420,6 +427,30 @@
         entities.push({
           depth: x + y + 8,
           paint() {
+            const h = (s.houses || []).find((h) => h.lot === i),
+              tone = h?.palette || ["honey", "sage", "rose", "sky"][i % 4];
+            const rendered = Art?.scenery(
+              ctx,
+              "house-" + tone,
+              g,
+              x + 3,
+              y + 2,
+              opt.artImages,
+            );
+            if (rendered) {
+              hits.push({ ...rendered, point: actionPoints[i] });
+              const [l, m] = g.project(x + 3, y + 4.3);
+              label(
+                i < 12
+                  ? h
+                    ? h.owner.display_name + "的小家"
+                    : "待入住"
+                  : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
+                l,
+                m + 18,
+              );
+              return;
+            }
             const home = (s.houses || []).find((h) => h.lot === i),
               p =
                 colors[home?.palette] ||
@@ -462,54 +493,84 @@
         }),
       );
       for (let x = 1; x < 44; x += 5)
-        entities.push({ depth: x + 1, paint: () => plant(x, 0, 3.6) });
+        entities.push({
+          depth: x + 1,
+          paint: () => {
+            if (!Art?.scenery(ctx, "tree-spring", g, x, 0.5, opt.artImages))
+              plant(x, 0, 3.6);
+          },
+        });
       cube(20, 26, 3, 3, 0.5, colors.cream);
       plane(20.2, 26.2, 2.6, 2.6, 0.51, "#b1d4d0");
     } else {
-      const wall = colors[room.wall] || colors.cream;
-      poly(
-        [
-          g.project(1, 1),
-          g.project(23, 1),
-          g.project(23, 1, 4.5),
-          g.project(1, 1, 4.5),
-        ],
-        wall[1],
-      );
-      poly(
-        [
-          g.project(1, 1),
-          g.project(1, 17),
-          g.project(1, 17, 4.5),
-          g.project(1, 1, 4.5),
-        ],
-        wall[0],
-      );
-      const f = {
-        oak: ["#e9cfab", "#e3c39b"],
-        walnut: ["#ab846b", "#b48c73"],
-        ivory: ["#f4ead7", "#ebdfc7"],
-      }[room.floor] || ["#e9cfab", "#e3c39b"];
-      for (let y = 1; y < 17; y++)
-        for (let x = 1; x < 23; x++)
-          plane(x, y, 1, 1, 0, f[(x + Math.floor(y / 2)) % 2], "#c5a78655");
-      plane(10, 16, 3, 1, 0.02, "#b99780");
-      poly(
-        [
-          g.project(1, 5, 1.5),
-          g.project(1, 8, 1.5),
-          g.project(1, 8, 3.8),
-          g.project(1, 5, 3.8),
-        ],
-        "#d3e5dc",
-        "#fff8e8",
-      );
+      for (const [x, y, scale] of [
+        [-1, 2, 0.75],
+        [25, 2, 0.85],
+        [-1, 17, 0.6],
+        [25, 18, 0.65],
+      ])
+        Art?.scenery(ctx, "tree-spring", g, x, y, opt.artImages, scale);
+      for (const [x, y] of [
+        [1, 18],
+        [5, 18],
+        [17, 18],
+        [24, 13],
+      ])
+        Art?.scenery(ctx, "flowers", g, x, y, opt.artImages);
+      const hasShell = Art?.shell(ctx, room, g, opt.artImages);
+      if (!hasShell) {
+        const wall = colors[room.wall] || colors.cream;
+        poly(
+          [
+            g.project(1, 1),
+            g.project(23, 1),
+            g.project(23, 1, 4.5),
+            g.project(1, 1, 4.5),
+          ],
+          wall[1],
+        );
+        poly(
+          [
+            g.project(1, 1),
+            g.project(1, 17),
+            g.project(1, 17, 4.5),
+            g.project(1, 1, 4.5),
+          ],
+          wall[0],
+        );
+        const f = {
+          oak: ["#e9cfab", "#e3c39b"],
+          walnut: ["#ab846b", "#b48c73"],
+          ivory: ["#f4ead7", "#ebdfc7"],
+        }[room.floor] || ["#e9cfab", "#e3c39b"];
+        for (let y = 1; y < 17; y++)
+          for (let x = 1; x < 23; x++)
+            plane(x, y, 1, 1, 0, f[(x + Math.floor(y / 2)) % 2], "#c5a78655");
+        plane(10, 16, 3, 1, 0.02, "#b99780");
+        poly(
+          [
+            g.project(1, 5, 1.5),
+            g.project(1, 8, 1.5),
+            g.project(1, 8, 3.8),
+            g.project(1, 5, 3.8),
+          ],
+          "#d3e5dc",
+          "#fff8e8",
+        );
+      }
       for (const i of room.items) {
-        if (i.type === "rug") furnishing(i);
+        if (Room.catalog[i.type].height === 0) furnishing(i);
         else {
           const [w, h] = Room.dimensions(i);
+          const support = Art?.support(room, i),
+            baseDepth = support
+              ? support.x +
+                support.y +
+                Room.dimensions(support).reduce((a, b) => a + b, 0) +
+                0.1
+              : i.x + i.y + w + h;
           entities.push({
-            depth: i.x + i.y + w + h,
+            depth: baseDepth,
             paint: () => furnishing(i),
           });
         }
@@ -633,6 +694,7 @@
       .items.filter((i) => Room.catalog[i.type].solid)
       .map((i) => [i.x, i.y, ...Room.dimensions(i)]),
     colors,
+    requiredAssets: (s, l) => Art?.required(s, l) || [],
     configure,
     layout,
     walkable,

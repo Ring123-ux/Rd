@@ -1,6 +1,112 @@
 const R = require("./world-room"),
   map = require("./world-map");
 module.exports = {
+  async applyMossTemplate() {
+    try {
+      this.apply(
+        await this.world("enter", { room: "home:" + this.account.user.id }),
+        true,
+      );
+      this.draft = R.initial();
+      this.setData({ selected: "", wall: 0, floor: 0 });
+      map.configure(this.scene.room, this.draft);
+      wx.showToast({ title: "样板已放入草稿，保存后生效", icon: "none" });
+    } catch (e) {
+      this.fail(e);
+    }
+  },
+  openFurniture() {
+    this.setData({
+      sheet: "furniture",
+      furnitureCategory: "all",
+      furniturePage: 0,
+    });
+    this.refreshFurniture();
+    const t = require("./world-art").thumbnail("bed");
+    if (t) this.loadArtwork(t.src);
+  },
+  furnitureCategory(e) {
+    this.setData({
+      furnitureCategory: e.currentTarget.dataset.category,
+      furniturePage: 0,
+    });
+    this.refreshFurniture();
+  },
+  furniturePage(e) {
+    this.setData({
+      furniturePage:
+        this.data.furniturePage + Number(e.currentTarget.dataset.step),
+    });
+    this.refreshFurniture();
+  },
+  refreshFurniture() {
+    const category = this.data.furnitureCategory || "all",
+      items = Object.entries(R.catalog).filter(
+        ([, s]) => category === "all" || s.category === category,
+      ),
+      page = this.data.furniturePage || 0;
+    this.setData({
+      furnitureCategories: [
+        ["all", "全部"],
+        ["living", "起居"],
+        ["bedroom", "卧室"],
+        ["study", "书房"],
+        ["green", "绿意"],
+        ["objects", "小物"],
+        ["kitchen", "厨卫"],
+      ].map(([key, label]) => ({ key, label })),
+      furniturePages: Math.max(1, Math.ceil(items.length / 6)),
+      furnitureCards: items.slice(page * 6, page * 6 + 6).map(([type, s]) => {
+        const t = require("./world-art").thumbnail(type);
+        return {
+          type,
+          name: s.name,
+          note:
+            s.mount === "wall"
+              ? "靠墙摆放"
+              : s.small
+                ? "可放在桌柜上"
+                : s.height === 0
+                  ? "铺在家具下"
+                  : "自由摆放",
+          ...(t
+            ? {
+                thumbSrc: this.artPaths.get(t.src) || "",
+                thumbStyle:
+                  "width:" +
+                  t.width +
+                  "px;height:" +
+                  t.height +
+                  "px;left:" +
+                  t.left +
+                  "px;top:" +
+                  t.top +
+                  "px;",
+              }
+            : {}),
+        };
+      }),
+    });
+  },
+  chooseFurniture(e) {
+    this.addFurniture(e);
+    this.setData({ sheet: "" });
+  },
+  loadArtwork(url) {
+    if (!this.canvas || this.artImages.has(url) || this.artPending.has(url))
+      return;
+    this.artPending.add(url);
+    this.api
+      .artwork(url)
+      .then((path) => {
+        this.artPaths.set(url, path);
+        const im = this.canvas.createImage();
+        im.onload = () => this.artImages.set(url, im);
+        im.src = path;
+        if (this.data.sheet === "furniture") this.refreshFurniture();
+      })
+      .catch(() => {});
+  },
   nicknameInput(e) {
     this.setData({ nickname: e.detail.value });
   },
@@ -52,7 +158,14 @@ module.exports = {
           name: s.name,
         })),
         wallLabels: ["奶油", "鼠尾草", "莓果", "晴空"],
-        floorLabels: ["浅橡木", "胡桃木", "象牙白"],
+        floorLabels: [
+          "浅橡木",
+          "胡桃木",
+          "象牙白",
+          "蜂蜜木",
+          "薄荷砖",
+          "陶土砖",
+        ],
         wall: R.walls.indexOf(this.draft.wall),
         floor: R.floors.indexOf(this.draft.floor),
       });

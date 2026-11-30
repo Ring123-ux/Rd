@@ -19,6 +19,7 @@ function forMode(local) {
     worldWrite: (path, body, key) => write('world/' + path, body, key),
     bootstrap: client.bootstrap,
     enterTest: client.enterTest,
+    artwork(path){if(!/^\/assets\/mosslight\/[A-Za-z0-9_-]+\.(webp|png)(\?v=[a-f0-9]{10})?$/.test(path))return Promise.reject(new Error('小屋素材地址无效。'));return client.download(path);},
     async previewLogin(username) {
       if (!local || !['tailor_alice', 'tailor_bob'].includes(username)) throw new Error('测试账号无效。');
       return client.authenticate(false, { username, local_preview: true });

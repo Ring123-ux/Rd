@@ -41,8 +41,13 @@
   },
   {
     "path": "dollfit/COZY_WORLD_README.md",
-    "bytes": 5050,
-    "sha256": "9df9055734d8658a39546c93b8fd42d7ddf639e706b0d91d02ac376415635215"
+    "bytes": 5179,
+    "sha256": "baa053d8b85d6a17d327f2a94a3ed844c8294335c5a05df9161e95bac3a334a8"
+  },
+  {
+    "path": "dollfit/MOSSLIGHT_WORLD_README.md",
+    "bytes": 4210,
+    "sha256": "73a79aa52db098de0847d4c352cc6ba036512c0259e22ecff10d0bd58ca274cf"
   },
   {
     "path": "dollfit/PIXEL_WORLD_README.md",
@@ -198,6 +203,186 @@
     "path": "dollfit/assets/fonts/round.ttf",
     "bytes": 9611828,
     "sha256": "ebeb471ae9778a26012a18136f8a9ae99450832cd8bb259265684720d60839f0"
+  },
+  {
+    "path": "dollfit/assets/mosslight/ASSET_ORIGIN.md",
+    "bytes": 1392,
+    "sha256": "29de70b33eda8665de1dfb2c94b2fc7368a0561b12c3d34ae07f5ac8716d4e1d"
+  },
+  {
+    "path": "dollfit/assets/mosslight/THIRD_PARTY_NOTICES.txt",
+    "bytes": 2241,
+    "sha256": "4029eaa87fae4fdafd0acb09542478fcbdcde5b7df72cc80c45cd6808028713a"
+  },
+  {
+    "path": "dollfit/assets/mosslight/furniture-cream.webp",
+    "bytes": 150606,
+    "sha256": "752eb4f62f57eb651254bd561d0e37f83db86e49184d51f0920d6e1cc55374d8"
+  },
+  {
+    "path": "dollfit/assets/mosslight/furniture-honey.webp",
+    "bytes": 149142,
+    "sha256": "2d72a872c793d4a8c2199668f0120a20295280743538652fef487a75729e4058"
+  },
+  {
+    "path": "dollfit/assets/mosslight/furniture-rose.webp",
+    "bytes": 152246,
+    "sha256": "3410280008d58b0154931fd3574f120bdf96a67d276cc5a9aac9b130751a5955"
+  },
+  {
+    "path": "dollfit/assets/mosslight/furniture-sage.webp",
+    "bytes": 149406,
+    "sha256": "26eb9646eca33e85b4a59fde7af261cf214a13d39a7d0b327fddead157d1afa3"
+  },
+  {
+    "path": "dollfit/assets/mosslight/furniture-sky.webp",
+    "bytes": 148820,
+    "sha256": "6f6aceb57349c24bda7a8afa6a8fe9c706a323891732dccc4e2b9929a14dd3fe"
+  },
+  {
+    "path": "dollfit/assets/mosslight/manifest.json",
+    "bytes": 53214,
+    "sha256": "a9ad091cdbd56e55416f1a0aede2f275b76ee53787afd3974e5a1ec492e4e2fc"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-cream-honey.webp",
+    "bytes": 92534,
+    "sha256": "e4511acdaa07b3103da09f6f4b84a96f57eaeb2293951e67b321640d87bd081d"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-cream-ivory.webp",
+    "bytes": 79336,
+    "sha256": "2d20c3c3fddcb779195dcb0fab04f863b2fa128175ef78f6fd5ab24aae5d73e7"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-cream-oak.webp",
+    "bytes": 94860,
+    "sha256": "fea8eb4ebd79827f20f6ed8e78060f816951d4e403d918554bd2a1ef6f26fdc6"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-cream-terracotta.webp",
+    "bytes": 78448,
+    "sha256": "ea24256c08bb7c95fb2e13bbd3bfefa47f5b59a510a037903f2b239ece3f4ea0"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-cream-tile.webp",
+    "bytes": 75512,
+    "sha256": "eab550a11151521fa16e5f23bf401a0e857eaa1a372335c98de7651f7ec113a3"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-cream-walnut.webp",
+    "bytes": 101432,
+    "sha256": "0cfef66f1901e9f434d5df63515adc85671548c81bea9600bb41a94c4e0e3cfc"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-rose-honey.webp",
+    "bytes": 90906,
+    "sha256": "d38a73c087f09e147aa2eb27ebdd4b7611d02bf31e88a685be98c380fb5cca31"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-rose-ivory.webp",
+    "bytes": 78022,
+    "sha256": "3730127074cc452016c7c705e5cf4aab525263955391302c49e9bd9f1b5aff42"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-rose-oak.webp",
+    "bytes": 93052,
+    "sha256": "e268d3de86a276b9fc5026151b7d1b184a87127be04739fd3317e05968e22748"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-rose-terracotta.webp",
+    "bytes": 78830,
+    "sha256": "c6d3a57eeead6bbe51ebc76475efcb8892c3c1dfefc131d1b177565ba82f7954"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-rose-tile.webp",
+    "bytes": 75196,
+    "sha256": "4bbd8d00fa84b8ac17f38a9c91039532f2c4622e03751583a2dfde7709c17c6a"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-rose-walnut.webp",
+    "bytes": 98932,
+    "sha256": "c406ffc5b09c4b6f33b901fe0d6bd0d6dddc8ccb930ec4dd87b9a84aeea856fe"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sage-honey.webp",
+    "bytes": 92748,
+    "sha256": "d736689a18f558e7b086fbb3145b682f9640e673d0bb997c0b7e4f9ee17583e4"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sage-ivory.webp",
+    "bytes": 82288,
+    "sha256": "16cbec6cfec9dd8a72206f0825918512176a9f777c362614c1fae07b179c9cf5"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sage-oak.webp",
+    "bytes": 95438,
+    "sha256": "2952b3e845b6c4950d06f6912d8fa98c5d3f9745ba19cb929cb8c02631fe751f"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sage-terracotta.webp",
+    "bytes": 81016,
+    "sha256": "478daab444ea09f83832bc8afd742e8d8405a18ad36e9388df23436a356012b9"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sage-tile.webp",
+    "bytes": 76288,
+    "sha256": "7510fb0c9696f2fc94ba3bea6e50bd99065eb444c6d27cfaa265a4965fef7f1e"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sage-walnut.webp",
+    "bytes": 101764,
+    "sha256": "3568ef03f9d294758e55c3ab3512365309ad91d592f90471a002c5512c66db49"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sky-honey.webp",
+    "bytes": 94532,
+    "sha256": "eb6ac3026ceeff202b8c1300084beb0b851ea75839edc9e112525bbb94cfc0ee"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sky-ivory.webp",
+    "bytes": 81356,
+    "sha256": "47990493de5e6d813fd7630bfcecb19bc13bfc0fb7ce09a767dd974b9e78839a"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sky-oak.webp",
+    "bytes": 97272,
+    "sha256": "2b67ea966cc655a30d431831c3affaa9e4a4da412e915f0ff47a73a8b0d3db5e"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sky-terracotta.webp",
+    "bytes": 83204,
+    "sha256": "855ef061034146ab727bcc751b4554a22d2412a44c089f8f711d5080ba020fa2"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sky-tile.webp",
+    "bytes": 77944,
+    "sha256": "b16a178b98b9bbb574a863728bbb6104673d81b6bbcf846415be676ebef002be"
+  },
+  {
+    "path": "dollfit/assets/mosslight/room-sky-walnut.webp",
+    "bytes": 104796,
+    "sha256": "e670bb57c627647b232bb18449877d3ab62d0a621fae1f964cf7f8f3c6c97988"
+  },
+  {
+    "path": "dollfit/assets/mosslight/scenery.webp",
+    "bytes": 23376,
+    "sha256": "503710e26797e86e358b626befe1ed29e9bab4dc298f0fbbb9433166796ba0eb"
+  },
+  {
+    "path": "dollfit/assets/mosslight/source/data.js",
+    "bytes": 8408,
+    "sha256": "b5ce01679de1132e308401fb35c2fc3e9c1d2c7444f4954677620ff5b4f3d760"
+  },
+  {
+    "path": "dollfit/assets/mosslight/source/models.js",
+    "bytes": 16872,
+    "sha256": "f4206a197d853ce4945c24807811a7851c90b5bba7c0f68ce57a54b99dfe9af0"
+  },
+  {
+    "path": "dollfit/assets/mosslight/source/scene.js",
+    "bytes": 24565,
+    "sha256": "16589dc00836af02341ae9edcc04d2506a135f42f4f718194bd32924fa6c450b"
   },
   {
     "path": "dollfit/assets/vine.svg",
@@ -385,6 +570,11 @@
     "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
   },
   {
+    "path": "dollfit/mosslight-art.js",
+    "bytes": 28001,
+    "sha256": "b56f3591ed424a387fa8dbb16cd9962a589863b90bfed559499ce76522b39f49"
+  },
+  {
     "path": "dollfit/notebook.css",
     "bytes": 3210,
     "sha256": "9d1f26cd532fd1082d87762978d62fc244b4080a4441c90a686682badd229dc0"
@@ -416,8 +606,8 @@
   },
   {
     "path": "dollfit/runtime/cloud_app.py",
-    "bytes": 41837,
-    "sha256": "d039e10127c95480ec08e50738664f4fc75d2db778a801b7b4876747d99f3798"
+    "bytes": 41974,
+    "sha256": "9fb32d8bbf8425186e599ecc12d12abccf0e4f52bc8588f36651cb3c30170ce7"
   },
   {
     "path": "dollfit/runtime/cloud_measure.py",
@@ -496,8 +686,8 @@
   },
   {
     "path": "dollfit/runtime/world_room.py",
-    "bytes": 4676,
-    "sha256": "877177f743e96e239d93337269f4b62c8bdf840bf6574450fbc16a6aef2bd9d6"
+    "bytes": 9735,
+    "sha256": "a704ca02e353ab46f7688e81fa3f29b64238aa17077326d7fb18bdd937c0e843"
   },
   {
     "path": "dollfit/studio-ui.js",
@@ -521,8 +711,8 @@
   },
   {
     "path": "dollfit/tests/test_cloud.py",
-    "bytes": 27371,
-    "sha256": "df88c2847d1ea3a30e43b7a109b057331b024c685e6f8137338d79023751b450"
+    "bytes": 27548,
+    "sha256": "6b13063230e86ddfb12fe6e348f17b3f5ce19fe1af0acc93146289406739aea7"
   },
   {
     "path": "dollfit/tests/test_community.py",
@@ -533,6 +723,16 @@
     "path": "dollfit/tests/test_cozy.py",
     "bytes": 6021,
     "sha256": "bdb91b112518af5d807e6d34ac59e39a01351839cd1ec9d5b7a2c568a50e9986"
+  },
+  {
+    "path": "dollfit/tests/test_mosslight.cjs",
+    "bytes": 2571,
+    "sha256": "c18132eb4ab144d753784d4fd2451371e74fdf8c5c888ed3b692db32289eaa3a"
+  },
+  {
+    "path": "dollfit/tests/test_mosslight.py",
+    "bytes": 2039,
+    "sha256": "62446987921673925fafc90b8f9341b950560954c8ff573d99364dd711215623"
   },
   {
     "path": "dollfit/tests/test_studio.cjs",
@@ -551,8 +751,8 @@
   },
   {
     "path": "dollfit/tests/test_world.cjs",
-    "bytes": 16502,
-    "sha256": "07e7155ef9bc749ea7006012b70b126b13e9a16beea0bec88f29f8349e1113f0"
+    "bytes": 18188,
+    "sha256": "5ba6b36781b2c7f189a28d66604104d12ca786dc6536cb5eab9b28dcd30da563"
   },
   {
     "path": "dollfit/tests/test_world.py",
@@ -605,14 +805,19 @@
     "sha256": "bb577c514bfc3ce4d27ed72dd89fbdab268e2062f95838de630a9d95e1895ddb"
   },
   {
+    "path": "dollfit/world-art.js",
+    "bytes": 5068,
+    "sha256": "bbc3d142b0841bf6344f2e37ea72ee2a44409028c0fb5f838821f81571641c8d"
+  },
+  {
     "path": "dollfit/world-features.js",
-    "bytes": 13089,
-    "sha256": "36e1f6857df950dfd0023d45611956582dbedfe4c0707c76ae4a504d974f145e"
+    "bytes": 16888,
+    "sha256": "32e953eb3bf1c14fff1cb6419c869a01ddec050ecd44b5cd097b075fc9f53b34"
   },
   {
     "path": "dollfit/world-map.js",
-    "bytes": 19771,
-    "sha256": "d4249f493d02f8d4006cf91e395aefb0c55e4b1bb6de3588a28c17855488f8d1"
+    "bytes": 21925,
+    "sha256": "b7d1d114a13c5fc746780e4bd47eb52054cb651c41da8865a99f6b2083685d86"
   },
   {
     "path": "dollfit/world-motion.js",
@@ -621,23 +826,23 @@
   },
   {
     "path": "dollfit/world-room.js",
-    "bytes": 3587,
-    "sha256": "4d38c7b70c43118ea8ae377e6a5de5b98b62439e957ca1322be5b7697a0d1f8c"
+    "bytes": 8492,
+    "sha256": "7e2959628400c7b1e873709f203e9f6521b4c458a8a5cb15cc4ed254dd02cfdc"
   },
   {
     "path": "dollfit/world.css",
-    "bytes": 18829,
-    "sha256": "f6b2c0fcb87c613e934531b4e78c862d0570df93a6ab739f2a48bf77924adec3"
+    "bytes": 20938,
+    "sha256": "6b10a16e5f63f32969b24e43b49ad40ae9c4ab8e8649d12562c50aba64b7841a"
   },
   {
     "path": "dollfit/world.html",
-    "bytes": 8183,
-    "sha256": "0c4c97a9ce26caa24ab11ef2d8e77d13b2cc32bf4404f51ff132a69b9f81075e"
+    "bytes": 8374,
+    "sha256": "10bebd4e74f0f5680ce21124385596c1de16e75a8917d42cab51dc3fb1006814"
   },
   {
     "path": "dollfit/world.js",
-    "bytes": 52019,
-    "sha256": "f4888f499ead9db13167c8d08c837bb404993402174f5d2d571fc9099831f3ea"
+    "bytes": 52467,
+    "sha256": "6aeb3ca50ad47cc4598adedb0b65ddd714d93d9782188e69a4fcaee71b387d99"
   },
   {
     "path": "mobile/tests/pages.cjs",
@@ -646,8 +851,8 @@
   },
   {
     "path": "mobile/tests/social_contract.cjs",
-    "bytes": 9334,
-    "sha256": "461a96ca0278c78d4fedac7bd617535a188dae25949656073d1098c3cbab2273"
+    "bytes": 9729,
+    "sha256": "55968b92c1f375532222fc02822152d46adfff2fc32034a4934d013dc025b5ee"
   },
   {
     "path": "mobile/tests/world.cjs",
@@ -1076,8 +1281,8 @@
   },
   {
     "path": "mobile/wechat/pages/world/index.js",
-    "bytes": 23484,
-    "sha256": "055139ece7077d27d88a00ada2c40a82ed67567765ddedfcd2cb177e1fb71f00"
+    "bytes": 23710,
+    "sha256": "81d10a82c37ad48cc73664413f60852f6f36e2fce51c5be5d22d8b6aefc68df8"
   },
   {
     "path": "mobile/wechat/pages/world/index.json",
@@ -1086,13 +1291,13 @@
   },
   {
     "path": "mobile/wechat/pages/world/index.wxml",
-    "bytes": 8959,
-    "sha256": "ccee9e19b5605f888f4c1e9769a9551589d80c4116be473e7282147529f281af"
+    "bytes": 10079,
+    "sha256": "48f51af376f517b8768ccc6b050c15020f7187fe395f4ac0145ebabf965d5681"
   },
   {
     "path": "mobile/wechat/pages/world/index.wxss",
-    "bytes": 6289,
-    "sha256": "de2f63db97a8cbbc2024026b9db0fb2871cdd49c30c66cfd242981f65a4afe8a"
+    "bytes": 7294,
+    "sha256": "4902bcf5871f718570024d18b535e0a4bb2b2b4b196c124000ae8aa2d7d10b0b"
   },
   {
     "path": "mobile/wechat/project.config.json",
@@ -1101,8 +1306,8 @@
   },
   {
     "path": "mobile/wechat/services/connection.js",
-    "bytes": 7702,
-    "sha256": "6036f7945c36e1d3c3ab144ffea1ee33defe3dcd58b6bf85452170e43001bc52"
+    "bytes": 7741,
+    "sha256": "e72c756ace9e96b6db0512f3b36f5aaee95eb0881c57bdacaaff30c18f5bba77"
   },
   {
     "path": "mobile/wechat/services/designs.js",
@@ -1120,14 +1325,19 @@
     "sha256": "eaf11b0415148616a64a618664940bc06c4f7eef6ca31bf2ba00d64559e76359"
   },
   {
+    "path": "mobile/wechat/services/mosslight-art.js",
+    "bytes": 28001,
+    "sha256": "b56f3591ed424a387fa8dbb16cd9962a589863b90bfed559499ce76522b39f49"
+  },
+  {
     "path": "mobile/wechat/services/photos.js",
     "bytes": 2775,
     "sha256": "7aef7e1a6fd26ec1685d6f44b2f3f4500fc5e2f2a3d5a359bdf7e428eb195592"
   },
   {
     "path": "mobile/wechat/services/social.js",
-    "bytes": 8959,
-    "sha256": "7f4ccc37f1e04eb976d7439c5e665cb80f4a431894d9418a72c6ab386b462e5d"
+    "bytes": 9160,
+    "sha256": "76be4211abe501dee6785d3249f796fff76620646f61f83b4ff47400f03f7d6c"
   },
   {
     "path": "mobile/wechat/services/studio-ui.js",
@@ -1135,14 +1345,19 @@
     "sha256": "cb3122a3e2794df31e9e43cab01ae58ed936a9d65670261b79dc71b6ac351418"
   },
   {
+    "path": "mobile/wechat/services/world-art.js",
+    "bytes": 5068,
+    "sha256": "bbc3d142b0841bf6344f2e37ea72ee2a44409028c0fb5f838821f81571641c8d"
+  },
+  {
     "path": "mobile/wechat/services/world-features.js",
-    "bytes": 7250,
-    "sha256": "60e7edce7af51fdeb58d82d8a97d47e609ccaa78cae30607717ea0219d5641ec"
+    "bytes": 10452,
+    "sha256": "3185eae3de73439fddf7096f4079581db3c9c0d19b9a9b3bbbd55bd823ce41ef"
   },
   {
     "path": "mobile/wechat/services/world-map.js",
-    "bytes": 19771,
-    "sha256": "d4249f493d02f8d4006cf91e395aefb0c55e4b1bb6de3588a28c17855488f8d1"
+    "bytes": 21925,
+    "sha256": "b7d1d114a13c5fc746780e4bd47eb52054cb651c41da8865a99f6b2083685d86"
   },
   {
     "path": "mobile/wechat/services/world-motion.js",
@@ -1151,8 +1366,8 @@
   },
   {
     "path": "mobile/wechat/services/world-room.js",
-    "bytes": 3587,
-    "sha256": "4d38c7b70c43118ea8ae377e6a5de5b98b62439e957ca1322be5b7697a0d1f8c"
+    "bytes": 8492,
+    "sha256": "7e2959628400c7b1e873709f203e9f6521b4c458a8a5cb15cc4ed254dd02cfdc"
   },
   {
     "path": "render.production.yaml",
@@ -1165,8 +1380,23 @@
     "sha256": "215274b39486ca98cd57c8c6a50da5853b49926a8e472139d0cd6b643fa52a00"
   },
   {
+    "path": "tools/mosslight-export.cjs",
+    "bytes": 6961,
+    "sha256": "b26863d3d66b01bd258ea396e4c948149084628f4f27780295de55a75850fb11"
+  },
+  {
+    "path": "tools/mosslight-export.js",
+    "bytes": 11408,
+    "sha256": "997e0d012b7c6112b73cc149c3684bd7655fe6d7f58c6a7b6bbb37207bc9f14e"
+  },
+  {
+    "path": "tools/mosslight-finalize.py",
+    "bytes": 2970,
+    "sha256": "40a483b24c3ec29e835954ec9ac242fdaf469149e5619abf6698412fdbf1f7ad"
+  },
+  {
     "path": "验证报告.json",
-    "bytes": 10290,
-    "sha256": "61ac48be44e7e0eaf77a98ec94916d37beee02b6e1c7ba10d6ca6411ce4a6e2c"
+    "bytes": 11543,
+    "sha256": "cd620e113f7b7db0b485979c3de328edde1af9c729aeb3e5f0cdfd2249d0a260"
   }
 ]

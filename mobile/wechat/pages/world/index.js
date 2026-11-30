@@ -81,6 +81,9 @@ Page({
     this.path = [];
     this.visuals = new Map();
     this.spriteImages = new Map();
+    this.artImages = new Map();
+    this.artPending = new Set();
+    this.artPaths = new Map();
     this.spritePending = new Set();
     this.epoch = 0;
     this.command = Promise.resolve();
@@ -385,10 +388,13 @@ Page({
         time,
         target: this.target,
         images: this.spriteImages,
+        artImages: this.artImages,
         layout: this.draft,
         selected: this.data.selected,
       },
     );
+    for (const url of map.requiredAssets(this.scene, this.draft))
+      this.loadArtwork(url);
   },
   animate() {
     if (!this.visible || !this.canvas || this.frame) return;

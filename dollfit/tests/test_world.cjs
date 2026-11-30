@@ -142,6 +142,8 @@ async function page(signed = false, settings = {}) {
     };
   };
   w.eval(fs.readFileSync(path.join(root, "world-room.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "mosslight-art.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-art.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
   w.DollTown.draw = (ctx, s) => {
@@ -213,6 +215,51 @@ test("web and native town share the exact isometric renderer", () => {
       "utf8",
     ),
   );
+});
+
+test("the real model library filters six preview cards and returns the chosen furniture to the room draft", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    p.click("#settings");
+    await p.settle();
+    [...p.w.document.querySelectorAll("#dialog-body button")]
+      .find((b) => b.textContent === "布置家具")
+      .click();
+    await p.settle();
+    [...p.w.document.querySelectorAll(".editor-heading button")]
+      .find((b) => b.textContent === "家具小集")
+      .click();
+    await p.settle();
+    assert.equal(
+      p.w.document.querySelectorAll(".furniture-cards>button").length,
+      6,
+    );
+    [...p.w.document.querySelectorAll(".furniture-categories button")]
+      .find((b) => b.textContent === "绿意")
+      .click();
+    await p.settle();
+    assert.ok(
+      p.w.document
+        .querySelectorAll(".furniture-thumb")[0]
+        .style.backgroundImage.includes("/assets/mosslight/"),
+    );
+    p.w.document.querySelector('[aria-label="添加窗边小雏菊"]').click();
+    await p.settle();
+    assert.equal(p.w.document.querySelector("#world-dialog").open, false);
+    [...p.w.document.querySelectorAll(".editor-heading button")]
+      .find((b) => b.textContent === "保存")
+      .click();
+    await p.settle();
+    assert.equal(
+      p.calls.find((c) => c.url.endsWith("/room-save")).body.layout.items.at(-1)
+        .type,
+      "flowers",
+    );
+  } finally {
+    p.close();
+  }
 });
 
 test("guest preview never enrolls users or claims fabricated online players", async () => {
@@ -471,7 +518,10 @@ test("decoration saves a real layout and cancel never sends another save", async
       .click();
     await p.settle();
     const save = p.calls.find((c) => c.url.endsWith("/room-save"));
-    assert.equal(save.body.layout.items.length, 13);
+    assert.equal(
+      save.body.layout.items.length,
+      require("../world-room").initial().items.length + 1,
+    );
     assert.equal(save.body.revision, 0);
     p.click("#settings");
     await p.settle();

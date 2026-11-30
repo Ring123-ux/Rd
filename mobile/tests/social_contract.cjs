@@ -63,6 +63,12 @@ async function main() {
   const a = (await (quick ? alice.api.enterTest('原生昵称联调') : alice.api.authenticate(false, { username: 'previewowner', password: 'DollFit-local-preview-only' }))).user;
   const b = (await (quick ? bob.api.enterTest('原生昵称联调') : bob.api.authenticate(false, { username: 'previewfriend', password: 'DollFit-local-preview-only' }))).user;
   if (quick) {
+    const art=require('../wechat/services/mosslight-art');
+    const artPath=await alice.social.artwork(art.atlases.cream),afterFirst=alice.downloads;
+    assert.ok(fs.statSync(artPath).size>10000);
+    assert.equal(await alice.social.artwork(art.atlases.cream),artPath);
+    assert.equal(alice.downloads,afterFirst);
+    await assert.rejects(()=>alice.social.artwork('/assets/../.env'));
     assert.notEqual(a.id, b.id);
     assert.equal((await alice.api.bootstrap()).user.id, a.id);
     const token = 'c'.repeat(32), town = await alice.social.worldWrite('join', {client_id:token});

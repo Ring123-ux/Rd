@@ -24,6 +24,9 @@ from runtime import cloud_app as cloud, auth, wardrobe_jobs as jobs, tripo_selle
 @pytest.fixture
 def client():
     with TestClient(cloud.app) as connection:
+        # Cases share the disposable database; login throttling is per test, not suite history.
+        with auth.db() as conn:
+            conn.execute('DELETE FROM attempts')
         yield connection
 
 

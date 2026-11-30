@@ -4,30 +4,41 @@
   else root.DollRoom = factory();
 })(typeof window === "object" ? window : this, function () {
   const catalog = {
-    bed: { name: "木框软床", w: 4, h: 4, height: 3, solid: true },
+    bed: {
+      name: "森林好梦床",
+      w: 4,
+      h: 4,
+      height: 3,
+      solid: true,
+      category: "bedroom",
+    },
     wardrobe: {
-      name: "奶油衣柜",
+      name: "百叶衣橱",
       w: 5,
       h: 3,
       height: 5,
       solid: true,
       action: "wardrobe",
+      category: "bedroom",
     },
     bookcase: {
-      name: "娃娃相册柜",
+      name: "满满故事书架",
       w: 3,
       h: 2,
       height: 4,
       solid: true,
       action: "album",
+      category: "study",
     },
     desk: {
-      name: "手作书桌",
+      name: "橡木写字台",
       w: 4,
       h: 3,
       height: 2,
       solid: true,
       action: "design",
+      category: "study",
+      surface: 1.5228,
     },
     mailbox: {
       name: "小小信箱",
@@ -36,15 +47,270 @@
       height: 2,
       solid: true,
       action: "mail",
+      category: "objects",
     },
-    sofa: { name: "云朵沙发", w: 4, h: 2, height: 2, solid: true },
-    table: { name: "圆角茶几", w: 3, h: 2, height: 1, solid: true },
-    chair: { name: "木背小椅", w: 1, h: 1, height: 2, solid: true },
-    plant: { name: "龟背竹", w: 1, h: 1, height: 3, solid: true },
-    flowers: { name: "花束与陶瓶", w: 1, h: 1, height: 2, solid: true },
-    lamp: { name: "暖光落地灯", w: 1, h: 1, height: 4, solid: true },
-    rug: { name: "柔软圆毯", w: 6, h: 4, height: 0, solid: false },
-    stool: { name: "圆木凳", w: 1, h: 1, height: 1, solid: true },
+    sofa: {
+      name: "苔绿双人沙发",
+      w: 4,
+      h: 2,
+      height: 2,
+      solid: true,
+      category: "living",
+    },
+    table: {
+      name: "圆角茶几",
+      w: 3,
+      h: 2,
+      height: 1,
+      solid: true,
+      category: "living",
+      surface: 0.94,
+    },
+    chair: {
+      name: "弯木靠背椅",
+      w: 1,
+      h: 1,
+      height: 2,
+      solid: true,
+      category: "study",
+    },
+    plant: {
+      name: "龟背竹朋友",
+      w: 1,
+      h: 1,
+      height: 3,
+      solid: true,
+      category: "green",
+    },
+    flowers: {
+      name: "窗边小雏菊",
+      w: 1,
+      h: 1,
+      height: 2,
+      solid: true,
+      category: "green",
+    },
+    lamp: {
+      name: "蘑菇落地灯",
+      w: 1,
+      h: 1,
+      height: 4,
+      solid: true,
+      category: "living",
+    },
+    rug: {
+      name: "云朵圆地毯",
+      w: 6,
+      h: 4,
+      height: 0,
+      solid: false,
+      category: "living",
+    },
+    stool: {
+      name: "圆木凳",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: true,
+      category: "living",
+    },
+    armchair: {
+      name: "午后阅读椅",
+      w: 2,
+      h: 2,
+      height: 3,
+      solid: true,
+      category: "living",
+    },
+    roundtable: {
+      name: "小圆餐桌",
+      w: 3,
+      h: 3,
+      height: 2,
+      solid: true,
+      category: "living",
+      surface: 1.5416,
+    },
+    console: {
+      name: "藤编边柜",
+      w: 3,
+      h: 1,
+      height: 2,
+      solid: true,
+      category: "living",
+      surface: 1.4476,
+    },
+    wovenrug: {
+      name: "手织方地毯",
+      w: 5,
+      h: 4,
+      height: 0,
+      solid: false,
+      category: "living",
+    },
+    nightstand: {
+      name: "床头小柜",
+      w: 2,
+      h: 2,
+      height: 2,
+      solid: true,
+      category: "bedroom",
+      surface: 1.128,
+    },
+    catbed: {
+      name: "奶糖的小窝",
+      w: 2,
+      h: 2,
+      height: 1,
+      solid: true,
+      category: "bedroom",
+    },
+    fern: {
+      name: "蓬松小蕨",
+      w: 2,
+      h: 2,
+      height: 2,
+      solid: true,
+      category: "green",
+    },
+    rubber: {
+      name: "橡皮树",
+      w: 2,
+      h: 2,
+      height: 4,
+      solid: true,
+      category: "green",
+    },
+    cactus: {
+      name: "软萌仙人掌",
+      w: 1,
+      h: 1,
+      height: 2,
+      solid: false,
+      category: "green",
+      small: true,
+    },
+    pothos: {
+      name: "小小绿萝",
+      w: 1,
+      h: 1,
+      height: 2,
+      solid: false,
+      category: "green",
+      small: true,
+    },
+    tablelamp: {
+      name: "布罩床头灯",
+      w: 1,
+      h: 1,
+      height: 2,
+      solid: false,
+      category: "objects",
+      small: true,
+    },
+    books: {
+      name: "翻开的故事",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: false,
+      category: "objects",
+      small: true,
+    },
+    mug: {
+      name: "冒热气的茶",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: false,
+      category: "objects",
+      small: true,
+    },
+    radio: {
+      name: "复古小收音机",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: false,
+      category: "objects",
+      small: true,
+    },
+    candle: {
+      name: "暖香蜡烛",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: false,
+      category: "objects",
+      small: true,
+    },
+    painting: {
+      name: "森林小画框",
+      w: 2,
+      h: 1,
+      height: 2,
+      solid: false,
+      category: "objects",
+      mount: "wall",
+    },
+    clock: {
+      name: "木边小挂钟",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: false,
+      category: "objects",
+      mount: "wall",
+    },
+    piano: {
+      name: "旧时光立式琴",
+      w: 3,
+      h: 2,
+      height: 3,
+      solid: true,
+      category: "study",
+    },
+    kitchen: {
+      name: "乡间料理台",
+      w: 4,
+      h: 2,
+      height: 3,
+      solid: true,
+      category: "kitchen",
+      surface: 1.7296,
+    },
+    fridge: {
+      name: "奶油小冰箱",
+      w: 2,
+      h: 2,
+      height: 4,
+      solid: true,
+      category: "kitchen",
+    },
+    bathtub: {
+      name: "泡泡浴缸",
+      w: 4,
+      h: 2,
+      height: 2,
+      solid: true,
+      category: "kitchen",
+    },
+    basin: {
+      name: "清晨洗手台",
+      w: 2,
+      h: 2,
+      height: 2,
+      solid: true,
+      category: "kitchen",
+    },
+    catfood: {
+      name: "奶糖的饭碗",
+      w: 1,
+      h: 1,
+      height: 1,
+      solid: true,
+      category: "objects",
+    },
   };
   const defaults = [
     ["bed", 3, 3],
@@ -59,6 +325,16 @@
     ["plant", 21, 13],
     ["flowers", 2, 9],
     ["lamp", 8, 3],
+    ["kitchen", 16, 7],
+    ["fridge", 21, 7],
+    ["armchair", 8, 11],
+    ["nightstand", 8, 5],
+    ["pothos", 8, 5],
+    ["tablelamp", 9, 5],
+    ["books", 4, 11],
+    ["mug", 14, 9],
+    ["catbed", 18, 14],
+    ["catfood", 20, 14],
   ];
   function initial() {
     return {
@@ -94,6 +370,14 @@
     const [w, h] = dimensions(item);
     if (item.x < 1 || item.y < 1 || item.x + w > 23 || item.y + h > 17)
       return false;
+    if (catalog[item.type].mount === "wall" && item.x !== 1 && item.y !== 1)
+      return false;
+    if (
+      catalog[item.type].mount === "wall" &&
+      ((item.y === 1 && item.x < 9 && item.x + w > 5) ||
+        (item.x === 1 && item.y < 9 && item.y + h > 5))
+    )
+      return false;
     if (!catalog[item.type].solid) return true;
     for (let x = item.x; x < item.x + w; x++)
       for (let y = item.y; y < item.y + h; y++) {
@@ -111,9 +395,15 @@
     return true;
   }
   function place(layout, item, occupied = []) {
-    for (let y = 2; y < 16; y++)
-      for (let x = 2; x < 22; x++) {
-        const p = { ...item, x, y };
+    const wall = catalog[item.type].mount === "wall";
+    for (let y = wall ? 1 : 2; y < 16; y++)
+      for (let x = wall ? 1 : 2; x < 22; x++) {
+        const p = {
+          ...item,
+          x,
+          y,
+          rotation: wall ? (y === 1 ? 0 : 3) : item.rotation,
+        };
         if (fits(layout, p, occupied)) return p;
       }
     return null;
@@ -127,6 +417,6 @@
     place,
     tones: ["cream", "sage", "rose", "sky", "honey"],
     walls: ["cream", "sage", "rose", "sky"],
-    floors: ["oak", "walnut", "ivory"],
+    floors: ["oak", "walnut", "ivory", "honey", "tile", "terracotta"],
   };
 });

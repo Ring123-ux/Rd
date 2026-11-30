@@ -45,6 +45,15 @@
   const storageAcknowledged = new Set();
   const spriteImages = new Map(),
     spritePending = new Set();
+  const artImages = new Map(),
+    artPending = new Set();
+  function loadArtwork(url) {
+    if (artImages.has(url) || artPending.has(url)) return;
+    artPending.add(url);
+    const img = new Image();
+    img.onload = () => artImages.set(url, img);
+    img.src = url;
+  }
   let extras;
   const motion = DollTownMotion.create(state);
   let motionSequence = 0,
@@ -523,6 +532,7 @@
   });
   function open(title, subtitle = "小衣镇") {
     $("#world-dialog").classList.remove("house-settings");
+    $("#world-dialog").classList.remove("furniture-library");
     held = "";
     path = [];
     pendingPoint = null;
@@ -1489,6 +1499,7 @@
             };
           });
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
+        artImages,
         images: spriteImages,
         layout: extras?.draft(),
         selected: extras?.selected(),
@@ -1498,6 +1509,8 @@
         target: destination,
         night,
       });
+      for (const url of map.requiredAssets(state, extras?.draft()))
+        loadArtwork(url);
     }
     frameId = requestAnimationFrame(frame);
   }

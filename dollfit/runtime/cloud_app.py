@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.11.30-cozy-homes'
+VERSION = '2026.11.30-mosslight'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -781,5 +781,6 @@ def static_file(path: str, request: Request):
     if not target.is_file():
         return fail('页面不存在。', 404)
     if target.suffix.lower() in ('.png', '.jpg', '.webp', '.svg'):
-        return cached_media(request, target)
+        types = {'.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml'}
+        return cached_media(request, target, types[target.suffix.lower()])
     return FileResponse(target, media_type='application/wasm' if target.suffix == '.wasm' else None)
