@@ -18,6 +18,7 @@ function forMode(local) {
     worldRead: (path) => read('world/' + path),
     worldWrite: (path, body, key) => write('world/' + path, body, key),
     bootstrap: client.bootstrap,
+    enterTest: client.enterTest,
     async previewLogin(username) {
       if (!local || !['tailor_alice', 'tailor_bob'].includes(username)) throw new Error('测试账号无效。');
       return client.authenticate(false, { username, local_preview: true });
@@ -34,6 +35,7 @@ function forMode(local) {
     comments: (post, before) => read('comments/' + post + '?before=' + before),
     deleteComment: (post, comment) => write('delete-comment', { post_id: post, comment_id: comment }),
     photo(path) {
+      if (/^\/api\/social\/world\/avatar-media\/[a-f0-9]{32}\/[a-f0-9]{32}\/(front|left|back|right)$/.test(path)) return client.download(path);
       if (!/^\/api\/social\/(photo\/[1-9][0-9]*\/[0-2]|member-media\/[a-f0-9]{32}\/(avatar|cover)\/[1-9][0-9]*|message-photo\/[1-9][0-9]*|group-photo\/[a-f0-9]{32}\/[1-9][0-9]*|studio\/doll-photo\/[a-f0-9]{32}\/[1-9][0-9]*|studio\/event-photo\/[a-f0-9]{32}\/[1-9][0-9]*|studio\/request-photo\/[a-f0-9]{32}\/[0-6]|studio\/progress-photo\/[a-f0-9]{32}\/[1-9][0-9]*)$/.test(path)) {
         return Promise.reject(new Error('社区图片地址无效。'));
       }

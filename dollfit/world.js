@@ -43,6 +43,9 @@
     matches: false,
   };
   const storageAcknowledged = new Set();
+  const spriteImages = new Map(),
+    spritePending = new Set();
+  let extras;
   const motion = DollTownMotion.create(state);
   let motionSequence = 0,
     netOffline = false,
@@ -160,6 +163,9 @@
     chat = null;
     chatRows = [];
     visuals.clear();
+    spriteImages.clear();
+    spritePending.clear();
+    extras?.cancel();
     state = previewState();
     motion.reset(state);
     netOffline = false;
@@ -246,10 +252,18 @@
   const myId = () => (mode === "live" ? account.user?.id : "preview");
   function useState(next, hard = false) {
     if (!next) return;
+    if (state.room !== next.room && extras?.editing()) extras.cancel();
+    const revised =
+      state.visiting?.layout_revision !== next.visiting?.layout_revision;
+    if (!extras?.editing())
+      map.configure(
+        next.room,
+        next.visiting?.room_layout || next.home?.room_layout,
+      );
     const changed =
       state.room !== next.room || state.neighborhood !== next.neighborhood;
     const now = performance.now();
-    if (hard || changed || next.motion_corrected) {
+    if (hard || changed || revised || next.motion_corrected) {
       motion.reset(next);
       destination = null;
       pendingPoint = null;
@@ -275,6 +289,20 @@
     const ids = new Set(next.players.map((p) => p.user.id));
     for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
     state = { ...next };
+    for (const p of next.players)
+      for (const url of Object.values(p.avatar_images || {})) {
+        if (spriteImages.has(url) || spritePending.has(url)) continue;
+        spritePending.add(url);
+        const img = new Image();
+        const identity = account.user?.id;
+        img.onload = () => {
+          if (identity === account.user?.id) spriteImages.set(url, img);
+        };
+        img.onerror = () => {
+          // Avoid an image request loop on every presence poll; retry on a fresh visit.
+        };
+        img.src = url;
+      }
     applyLocal(Date.now());
     updateScene();
     if (next.ejected) {
@@ -291,7 +319,12 @@
     );
   }
   function advanceLocal(now) {
-    if (!active || transitioning || document.querySelector("dialog[open]")) {
+    if (
+      !active ||
+      transitioning ||
+      extras?.editing() ||
+      document.querySelector("dialog[open]")
+    ) {
       motion.pause();
       return;
     }
@@ -350,7 +383,9 @@
   }
   async function bootstrap() {
     account = await api("bootstrap");
-    $("#account").textContent = account.user?.name || "登录 / 注册";
+    $("#account").textContent =
+      account.user?.display_name || account.user?.name || "昵称进入";
+    $("[data-auth='play']").hidden = !account.test_entry;
     $("#storage-warning").hidden =
       !account.ephemeral_storage ||
       mode !== "live" ||
@@ -428,13 +463,21 @@
   function openAuth(resume, context = "登录后回到小镇，继续刚才的操作。") {
     authResume = resume;
     $("#auth-context").textContent = context;
-    setAuth("login");
+    setAuth(account.test_entry ? "play" : "login");
     $("#auth-error").hidden = true;
     $("#world-auth").showModal();
   }
   function setAuth(value) {
     authMode = value;
     const reg = value === "register";
+    const play = value === "play";
+    $("#nickname-label").hidden = !play;
+    $("#test-entry-help").hidden = !play;
+    $("#auth-nickname").required = play;
+    for (const id of ["auth-name", "auth-password"]) {
+      $("#" + id).parentElement.hidden = play;
+      $("#" + id).required = !play;
+    }
     $("#auth-title").textContent = reg ? "加入小衣镇" : "登录小衣镇";
     $("#invite-label").hidden = !reg;
     $("#invite-help").hidden = !reg;
@@ -444,6 +487,10 @@
       ? "new-password"
       : "current-password";
     $("#auth-submit").textContent = reg ? "注册并返回小镇" : "登录并返回小镇";
+    if (play) {
+      $("#auth-title").textContent = "欢迎来到小衣镇";
+      $("#auth-submit").textContent = "进入小世界";
+    }
     document
       .querySelectorAll("[data-auth]")
       .forEach((b) =>
@@ -455,6 +502,7 @@
     run($("#auth-submit"), async () => {
       $("#auth-error").hidden = true;
       await api("auth/" + authMode, {
+        nickname: $("#auth-nickname").value.trim(),
         username: $("#auth-name").value,
         password: $("#auth-password").value,
         invite_code: $("#auth-invite").value,
@@ -1050,6 +1098,10 @@
       const h = state.home,
         box = open("装扮我的小家", "家门权限与角色外观会自动保存到你的账号"),
         form = node("form", undefined, "settings-form");
+      controls(box, [
+        ["布置家具", () => extras.decorate()],
+        ["我的娃娃角色", () => extras.avatars()],
+      ]);
       $("#world-dialog").classList.add("house-settings");
       function input(label, name, value, limit) {
         const l = node("label", label),
@@ -1250,6 +1302,8 @@
           true,
         ],
         ["小家装扮", settings],
+        ["布置家具", () => extras.decorate()],
+        ["我的娃娃角色", () => extras.avatars()],
         [
           "退出登录",
           async () => {
@@ -1306,6 +1360,12 @@
     if (!active || document.querySelector("dialog[open]")) return;
     const r = canvas.getBoundingClientRect(),
       [x, y] = geometry.at(e.clientX - r.left, e.clientY - r.top);
+    const hit = geometry.hit?.(e.clientX - r.left, e.clientY - r.top);
+    if (extras?.pointer(e, hit, [x, y])) return;
+    if (hit?.player && hit.player.user.id !== myId()) {
+      run(null, () => person(hit.player.user.id));
+      return;
+    }
     const player = state.players.find(
       (p) =>
         p.user.id !== myId() &&
@@ -1316,15 +1376,20 @@
       run(null, () => person(player.user.id));
       return;
     }
-    const point = map
-      .points(state)
-      .find(
-        (p) =>
-          x >= p.rect[0] &&
-          y >= p.rect[1] &&
-          x < p.rect[0] + p.rect[2] &&
-          y < p.rect[1] + p.rect[3],
-      );
+    const point =
+      hit?.point ||
+      (hit?.itemId
+        ? map.points(state).find((p) => p.itemId === hit.itemId)
+        : null) ||
+      map
+        .points(state)
+        .find(
+          (p) =>
+            x >= p.rect[0] &&
+            y >= p.rect[1] &&
+            x < p.rect[0] + p.rect[2] &&
+            y < p.rect[1] + p.rect[3],
+        );
     route(point ? [point.x, point.y] : [x, y], point);
     canvas.focus({ preventScroll: true });
   });
@@ -1424,6 +1489,9 @@
             };
           });
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
+        images: spriteImages,
+        layout: extras?.draft(),
+        selected: extras?.selected(),
         myId: myId(),
         tile: r.width < 760 ? 29 : 35,
         time: reduced.matches ? 0 : now,
@@ -1547,6 +1615,27 @@
         if (account.user) await join();
       }
     });
+  extras = DollTownFeatures.mount({
+    getState: () => state,
+    getAccount: () => account,
+    ensure,
+    write,
+    read,
+    api,
+    worldCall,
+    useState,
+    open,
+    controls,
+    node,
+    button,
+    image,
+    toast,
+    run,
+    canvas,
+    getGeometry: () => geometry,
+    pause: () => motion.pause(),
+    settings,
+  });
   updateScene();
   bootstrap().catch((e) => connection(e.message + " 示意地图仍可游览。"));
 })();

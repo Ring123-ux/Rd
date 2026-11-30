@@ -4,7 +4,7 @@ from collections import deque
 import re
 import time
 
-from . import auth, community as social
+from . import auth, community as social, world_room as rooms, world_avatar as avatars
 
 WIDTH, HEIGHT = 44, 36
 HOME_WIDTH, HOME_HEIGHT = 24, 18
@@ -48,6 +48,9 @@ def init():
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
         if 'motion_sequence' not in columns:
             conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
+        columns={r['name'] for r in conn.execute('PRAGMA table_info(world_homes)')}
+        for name,definition in [('layout',"TEXT NOT NULL DEFAULT ''"),('layout_revision','INTEGER NOT NULL DEFAULT 0'),('avatar_job_id',"TEXT NOT NULL DEFAULT ''")]:
+            if name not in columns:conn.execute(f'ALTER TABLE world_homes ADD COLUMN {name} {definition}')
 
 
 def integer(value, low, high):
@@ -68,7 +71,7 @@ def inside(x, y, rect):
     return a <= x < a + w and b <= y < b + h
 
 
-def walkable(room, x, y):
+def walkable(room, x, y, layout=None):
     if type(x) is not int or type(y) is not int:
         return False
     if room == 'city':
@@ -76,7 +79,7 @@ def walkable(room, x, y):
                 and not any(inside(x, y, (a, b, 6, 4)) for a, b in LOTS)
                 and not any(inside(x, y, r) for r in SHOPS + [(20, 26, 3, 3)]))
     return (1 <= x < HOME_WIDTH - 1 and 1 <= y < HOME_HEIGHT - 1
-            and not any(inside(x, y, r) for r in FURNITURE))
+            and not rooms.blocked(layout or rooms.default(), x, y))
 
 
 def home(conn, owner):
@@ -101,7 +104,8 @@ def describe(conn, viewer, row, details=False):
                   mine=viewer == row['owner_id'], can_visit=bool(can_visit(conn, viewer, row)),
                   lot=(row['id'] - 1) % 12, neighborhood=(row['id'] - 1) // 12)
     if details and result['can_visit']:
-        result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']))
+        result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']),room_layout=rooms.load(row),layout_revision=row['layout_revision'])
+    result['avatar_job_id']=row['avatar_job_id']
     return result
 
 
@@ -114,9 +118,9 @@ def current(conn, viewer, client_id):
     return row
 
 
-def route_distance(room, start, target):
+def route_distance(room, start, target, layout=None):
     """Bounded BFS on the same grid as clients; crossing a wall is never a valid shortcut."""
-    if not walkable(room, *target):
+    if not walkable(room, *target, layout):
         return None
     queue, visited = deque([(start[0], start[1], 0)]), {tuple(start)}
     while queue:
@@ -125,7 +129,7 @@ def route_distance(room, start, target):
             return distance
         for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
             point = (x + dx, y + dy)
-            if point not in visited and walkable(room, *point):
+            if point not in visited and walkable(room, *point, layout):
                 visited.add(point)
                 queue.append((*point, distance + 1))
     return None
@@ -162,11 +166,14 @@ def snapshot(conn, user, client_id):
             relocate(conn, viewer, 'city', me['neighborhood'])
             me = current(conn, viewer, client_id)
             ejected = True
+        elif not walkable(me['room'],me['x'],me['y'],rooms.load(target)):
+            relocate(conn,viewer,me['room'])
+            me=current(conn,viewer,client_id)
     start = me['neighborhood'] * 12 + 1
     rows = conn.execute('SELECT * FROM world_homes WHERE id>=? AND id<? ORDER BY id', (start, start + 12)).fetchall()
     houses = [describe(conn, viewer, r) for r in rows if not social.blocks(conn, viewer, r['owner_id'])]
     players = []
-    for p in conn.execute('''SELECT p.*,h.outfit,h.hair,h.skin FROM world_presence p
+    for p in conn.execute('''SELECT p.*,h.outfit,h.hair,h.skin,h.avatar_job_id FROM world_presence p
         JOIN world_homes h ON h.owner_id=p.user_id
         WHERE p.room=? AND p.neighborhood=? AND p.seen>?
         ORDER BY (p.user_id=?) DESC,p.user_id LIMIT 80''',
@@ -174,7 +181,8 @@ def snapshot(conn, user, client_id):
         if p['user_id'] != viewer and social.blocks(conn, viewer, p['user_id']):
             continue
         players.append({**{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin')},
-                        'user': social.find_user(conn, viewer, p['user_id'], allow_self=True)})
+                        'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
+                        'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id'])})
     count = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
     return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': (count - 1) // 12 + 1,
             'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
@@ -186,6 +194,16 @@ def snapshot(conn, user, client_id):
 def read(path, user, query):
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN')
+        if path.startswith('avatar-media/'):
+            return avatars.media(conn,user,path.removeprefix('avatar-media/').split('/'))
+        if path.startswith('avatar/'):
+            return avatars.view(avatars.read(path.removeprefix('avatar/'),user))
+        if path=='avatars':
+            jobs=[]
+            for p in avatars.JOBS.glob('*/job.json'):
+                job=avatars.wardrobe.read_json(p)
+                if job['owner_id']==user['id']:jobs.append(job)
+            return {'jobs':[avatars.view(j) for j in sorted(jobs,key=lambda j:j['created_at'],reverse=True)[:8]]}
         if path == 'bootstrap':
             row = conn.execute('SELECT * FROM world_homes WHERE owner_id=?', (user['id'],)).fetchone()
             return {'enrolled': bool(row), 'home': describe(conn, user['id'], row, True) if row else None}
@@ -207,8 +225,31 @@ def read(path, user, query):
 
 def write(path, body, user, request_id):
     viewer = user['id']
+    if path=='avatar-create':
+        from .cloud_app import queue
+        job=avatars.create(user,body,request_id)
+        if job['status']=='queued':queue('avatar:'+job['id'],lambda:avatars.run(job['id']))
+        return avatars.view(job)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path=='avatar-use':
+            if body.get('job_id'):
+                job=avatars.read(body.get('job_id'),user)
+                if job['status']!='review' or body.get('confirmed') is not True:raise ValueError('请先预览四方向，并确认使用这个Q版角色。')
+                jid=job['id']
+            else:jid=''
+            home(conn,viewer)
+            conn.execute('UPDATE world_homes SET avatar_job_id=? WHERE owner_id=?',(jid,viewer))
+            return {'ok':True,'avatar_job_id':jid}
+        if path == 'room-save':
+            current_room=current(conn,viewer,body.get('client_id'))
+            if current_room['room']!='home:'+viewer:raise PermissionError('请回到自己的小家后布置，不能修改别人的房间。')
+            own=home(conn,viewer)
+            if body.get('revision')!=own['layout_revision']:raise ValueError('房间已在另一处更新，请重新载入后布置。')
+            occupied=[(r['x'],r['y']) for r in conn.execute('SELECT x,y FROM world_presence WHERE room=? AND seen>?',(current_room['room'],time.time()-TTL))]
+            value=rooms.validate(body.get('layout'),occupied)
+            conn.execute('UPDATE world_homes SET layout=?,layout_revision=layout_revision+1 WHERE owner_id=?',(__import__('json').dumps(value,ensure_ascii=False),viewer))
+            return describe(conn,viewer,home(conn,viewer),True)
         if path == 'join':
             client_id = body.get('client_id')
             if not isinstance(client_id, str) or not re.fullmatch('[a-f0-9]{32}', client_id):
@@ -274,7 +315,8 @@ def write(path, body, user, request_id):
             if not isinstance(target, list) or len(target) != 2 or any(type(v) is not int for v in target):
                 raise ValueError('行走位置无效。')
             same_room = body.get('room') == me['room'] and body.get('neighborhood') == me['neighborhood']
-            distance = route_distance(me['room'], (me['x'], me['y']), target) if same_room else None
+            layout=rooms.load(home(conn,me['room'][5:])) if me['room']!='city' else None
+            distance = route_distance(me['room'], (me['x'], me['y']), target,layout) if same_room else None
             elapsed = min(60, max(0, time.time() - me['moved']))
             budget = 1 + int(elapsed * 8)
             accepted = distance is not None and distance <= budget
@@ -304,7 +346,8 @@ def write(path, body, user, request_id):
                 if not isinstance(point, list) or len(point) != 2:
                     raise ValueError('行走路径无效。')
                 a, b = point
-                if not walkable(me['room'], a, b) or abs(a - x) + abs(b - y) != 1:
+                layout=rooms.load(home(conn,me['room'][5:])) if me['room']!='city' else None
+                if not walkable(me['room'], a, b,layout) or abs(a - x) + abs(b - y) != 1:
                     raise ValueError('不能穿过墙壁或家具，请重新选择路线。')
                 direction = 'right' if a > x else 'left' if a < x else 'down' if b > y else 'up'
                 x, y = a, b

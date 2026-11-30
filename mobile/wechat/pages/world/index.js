@@ -1,6 +1,7 @@
 const map = require("../../services/world-map");
 const Motion = require("../../services/world-motion");
 const social = require("../../services/social");
+const cozy = require("../../services/world-features");
 const vectors = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
 const colors = ["rose", "sage", "sky", "honey"];
 function preview() {
@@ -34,6 +35,7 @@ function preview() {
   };
 }
 Page({
+  ...cozy,
   data: {
     live: false,
     ready: false,
@@ -62,6 +64,10 @@ Page({
     posts: [],
     more: null,
     ephemeral: false,
+    nickname: "",
+    testEntry: true,
+    signed: false,
+    editing: false,
   },
   onLoad() {
     this.api = social.forMode(false);
@@ -74,6 +80,8 @@ Page({
     this.lastSent = "";
     this.path = [];
     this.visuals = new Map();
+    this.spriteImages = new Map();
+    this.spritePending = new Set();
     this.epoch = 0;
     this.command = Promise.resolve();
   },
@@ -120,6 +128,8 @@ Page({
     this.stop();
   },
   stop() {
+    clearTimeout(this.avatarTimer);
+    if (this.data.editing) this.cancelDecor();
     this.visible = false;
     this.epoch++;
     this.held = "";
@@ -133,8 +143,17 @@ Page({
     try {
       const account = await this.api.bootstrap();
       if (!this.visible || epoch !== this.epoch) return;
+      if (this.account?.user?.id !== account.user?.id) {
+        this.spriteImages.clear();
+        this.spritePending.clear();
+        this.visuals.clear();
+      }
       this.account = account;
-      this.setData({ ephemeral: account.ephemeral_storage });
+      this.setData({
+        ephemeral: account.ephemeral_storage,
+        testEntry: account.test_entry,
+        signed: !!account.user,
+      });
       if (!account.user) {
         this.live = false;
         this.scene = preview();
@@ -166,9 +185,16 @@ Page({
     const epoch = this.epoch;
     try {
       if (!this.account?.user) {
-        this.pendingJoin = true;
-        wx.navigateTo({ url: "/pages/profiles/index" });
-        return;
+        if (this.account?.test_entry) {
+          const nickname = this.data.nickname.trim();
+          if (!nickname) throw Error("先输入一个喜欢的昵称吧。");
+          this.account = await this.api.enterTest(nickname);
+          this.setData({ signed: true });
+        } else {
+          this.pendingJoin = true;
+          wx.navigateTo({ url: "/pages/profiles/index" });
+          return;
+        }
       }
       this.clientId = Array.from({ length: 32 }, () =>
         Math.floor(Math.random() * 16).toString(16),
@@ -228,6 +254,17 @@ Page({
     });
   },
   apply(next, hard = false) {
+    if (this.scene.room !== next.room && this.data.editing) this.cancelDecor();
+    const revised =
+      this.scene.visiting?.layout_revision !== next.visiting?.layout_revision;
+    if (!this.data.editing)
+      map.configure(
+        next.room,
+        next.visiting?.room_layout || next.home?.room_layout,
+      );
+    for (const p of next.players)
+      for (const url of Object.values(p.avatar_images || {}))
+        this.loadSprite(url);
     if (
       next.room !== this.scene.room ||
       next.neighborhood !== this.scene.neighborhood
@@ -238,6 +275,7 @@ Page({
     }
     if (
       hard ||
+      revised ||
       next.motion_corrected ||
       next.room !== this.scene.room ||
       next.neighborhood !== this.scene.neighborhood
@@ -290,6 +328,7 @@ Page({
       this.data.intro ||
       this.data.sheet ||
       this.data.busy ||
+      this.data.editing ||
       this.transitioning
     ) {
       this.motion.pause();
@@ -339,12 +378,15 @@ Page({
       this.ctx,
       { ...this.scene, players },
       this.width,
-      this.height,
+      this.height - (this.data.editing ? 190 : 0),
       {
         myId: this.live ? this.account.user.id : "preview",
         tile: 29,
         time,
         target: this.target,
+        images: this.spriteImages,
+        layout: this.draft,
+        selected: this.data.selected,
       },
     );
   },
@@ -363,14 +405,34 @@ Page({
   },
   touchStart(e) {
     this.touch = e.touches[0];
+    if (this.data.editing && this.geometry) {
+      const t = e.touches[0],
+        hit = this.geometry.hit(t.x, t.y),
+        at = this.geometry.at(t.x, t.y);
+      if (hit?.itemId) {
+        this.setData({ selected: hit.itemId });
+        const i = this.draft.items.find((i) => i.id === hit.itemId);
+        this.drag = { dx: at[0] - i.x, dy: at[1] - i.y };
+      }
+      return;
+    }
   },
   tapMap(e) {
+    if (this.data.editing) {
+      this.drag = null;
+      return;
+    }
     if (this.data.intro || this.data.sheet || !this.geometry) return;
     const t = e.changedTouches[0];
     if (this.touch && Math.hypot(t.x - this.touch.x, t.y - this.touch.y) > 12)
       return;
     const [x, y] = this.geometry.at(t.x, t.y),
       me = this.live ? this.account.user.id : "preview";
+    const hit = this.geometry.hit?.(t.x, t.y);
+    if (hit?.player && hit.player.user.id !== me) {
+      this.player(hit.player.user);
+      return;
+    }
     const peer = this.scene.players.find(
       (p) =>
         p.user.id !== me && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1.5,
@@ -379,19 +441,24 @@ Page({
       this.player(peer.user);
       return;
     }
-    const point = map
-      .points(this.scene)
-      .find(
-        (p) =>
-          x >= p.rect[0] &&
-          y >= p.rect[1] &&
-          x < p.rect[0] + p.rect[2] &&
-          y < p.rect[1] + p.rect[3],
-      );
+    const point =
+      hit?.point ||
+      (hit?.itemId
+        ? map.points(this.scene).find((p) => p.itemId === hit.itemId)
+        : null) ||
+      map
+        .points(this.scene)
+        .find(
+          (p) =>
+            x >= p.rect[0] &&
+            y >= p.rect[1] &&
+            x < p.rect[0] + p.rect[2] &&
+            y < p.rect[1] + p.rect[3],
+        );
     this.route(point ? [point.x, point.y] : [x, y], point);
   },
   route(target, point) {
-    if (this.transitioning) return;
+    if (this.transitioning || this.data.editing) return;
     if (!this.motion.route(target, Date.now())) {
       wx.showToast({ title: "那里走不过去", icon: "none" });
       return;
@@ -401,7 +468,7 @@ Page({
     this.advanceLocal(Date.now());
   },
   startMove(e) {
-    if (this.transitioning) return;
+    if (this.transitioning || this.data.editing) return;
     this.point = null;
     this.target = null;
     this.motion.press(e.currentTarget.dataset.direction, Date.now());
@@ -591,6 +658,7 @@ Page({
     this.setData({ sheet: "neighbors" });
   },
   closeSheet() {
+    clearTimeout(this.avatarTimer);
     this.setData({ sheet: "", posts: [] });
   },
   visitHouse(e) {

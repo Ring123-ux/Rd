@@ -27,3 +27,5 @@ services:
         value: /tmp/dollfit-data
       - key: DATA_EPHEMERAL
         value: "true"
+      - key: WORLD_TEST_MODE
+        value: "true"

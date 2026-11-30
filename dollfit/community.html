@@ -4,13 +4,14 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>娃友社区 · 娃衣小筑</title>
   <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261127-studio">
-  <script defer src="community.js?v=20261127-studio"></script>
+  <script defer src="community.js?v=20261130-test"></script>
 </head>
 <body>
   <header><a href="index.html">娃衣小筑</a><nav><a href="world.html">小衣镇</a><a href="atelier.html">灵感与定制</a><a href="workbench.html">我的衣柜</a><button id="logout" hidden>退出登录</button></nav></header>
   <main>
     <div class="intro"><div><p>分享灵感，也认识新的娃友</p><h1>娃友社区</h1></div><span id="identity"></span></div>
     <p id="notice" role="status" hidden></p>
+    <form id="test-login" class="card" hidden><h2>欢迎加入娃衣小筑</h2><label>你的昵称<input id="test-nickname" maxlength="24" required placeholder="输入喜欢的名字即可加入"></label><p>测试版无需密码或邀请码。本设备记住身份；同名不会进入别人的账号。</p><button class="primary">进入社区</button><button type="button" id="existing-account">已有账号登录</button></form>
     <form id="login-form" class="card" hidden>
       <h2>登录社区</h2>
       <label>用户名<input id="username" required autocomplete="username" maxlength="32"></label>

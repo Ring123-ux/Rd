@@ -90,6 +90,17 @@ def login(name, password):
     return {'id': row['id'], 'name': row['name'], 'admin': bool(row['admin'])}
 
 
+def play(nickname):
+    if not isinstance(nickname,str) or not 1<=len(nickname.strip())<=24 or any(ord(c)<32 for c in nickname):
+        raise ValueError('请输入1至24字的昵称。')
+    user_id=secrets.token_hex(16)
+    with db() as conn:
+        name='play_'+secrets.token_hex(10)
+        conn.execute('INSERT INTO users VALUES(?,?,?,0)',(user_id,name,'!session-only:'+secrets.token_hex(32)))
+        conn.execute('INSERT INTO community_member_profiles(user_id,nickname) VALUES(?,?)',(user_id,nickname.strip()))
+    return {'id':user_id,'name':name,'display_name':nickname.strip(),'admin':False}
+
+
 def new_session(user):
     token = secrets.token_urlsafe(32)
     with db() as conn:
@@ -137,13 +148,14 @@ def reserve_many(user_id, reservations):
     with db() as conn:
         conn.execute('BEGIN IMMEDIATE')
         for kind, request_id, resource in reservations:
-            if kind not in ('design', '3d') or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}', request_id):
+            if kind not in ('design', '3d', 'avatar') or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}', request_id):
                 raise ValueError('请求编号无效，请刷新后重试。')
             previous = conn.execute('SELECT resource FROM usage WHERE user_id=? AND kind=? AND request_id=?', (user_id, kind, request_id)).fetchone()
             if previous:
                 continue
-            user_cap = int(os.environ.get('USER_DAILY_DESIGNS' if kind == 'design' else 'USER_DAILY_3D', '2'))
-            global_cap = int(os.environ.get('GLOBAL_DAILY_DESIGNS' if kind == 'design' else 'GLOBAL_DAILY_3D', '10'))
+            suffix={'design':'DESIGNS','3d':'3D','avatar':'AVATARS'}[kind]
+            user_cap = int(os.environ.get('USER_DAILY_'+suffix, '2'))
+            global_cap = int(os.environ.get('GLOBAL_DAILY_'+suffix, '10'))
             count = conn.execute('SELECT COUNT(*) FROM usage WHERE user_id=? AND kind=? AND day=?', (user_id, kind, day)).fetchone()[0]
             total = conn.execute('SELECT COUNT(*) FROM usage WHERE kind=? AND day=?', (kind, day)).fetchone()[0]
             if count >= user_cap or total >= global_cap:

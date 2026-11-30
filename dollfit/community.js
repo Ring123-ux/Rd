@@ -74,7 +74,9 @@ async function bootstrap() {
   $('#login-form').hidden = Boolean(state.user);
   $('#signed-in').hidden = !state.user;
   $('#logout').hidden = !state.user;
-  $('#identity').textContent = state.user?.name || '';
+  $('#identity').textContent = state.user?.display_name || state.user?.name || '';
+  $('#test-login').hidden = !!state.user || !state.test_entry;
+  if (state.test_entry && !state.user && !$('#login-form').dataset.advanced) $('#login-form').hidden = true;
 }
 
 async function loadTab(next = tab) {
@@ -269,6 +271,15 @@ $('#login-form').onsubmit = event => {
     await request('auth/login', { username: $('#username').value, password: $('#password').value });
     $('#password').value = ''; await bootstrap(); await loadTab();
   });
+};
+$('#test-login').onsubmit = event => {
+  event.preventDefault(); act($('#test-login button'), async () => {
+    await request('auth/play', { nickname: $('#test-nickname').value.trim() });
+    await bootstrap(); await loadTab();
+  });
+};
+$('#existing-account').onclick = () => {
+  $('#login-form').dataset.advanced = 'true'; $('#login-form').hidden = false; $('#username').focus();
 };
 $('#publish-form').onsubmit = event => {
   event.preventDefault(); act($('#publish-form button'), async () => {

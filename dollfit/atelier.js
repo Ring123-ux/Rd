@@ -89,11 +89,20 @@ function openAuth(context = "登录后继续刚才的操作", resume, ownerId) {
   pendingLogin = { resume, ownerId: ownerId || null };
   $("#auth-context").textContent = context + "。登录后会返回当前板块。";
   $("#auth-error").hidden = true;
-  setAuthMode("login");
+  setAuthMode(account.test_entry ? "play" : "login");
   if (!$("#studio-auth").open) $("#studio-auth").showModal();
 }
 function setAuthMode(mode) {
   authMode = mode;
+  const play = mode === "play";
+  $("[data-auth-mode='play']").hidden = !account.test_entry;
+  $("#test-entry-help").hidden = !play;
+  $("#auth-password").parentElement.hidden = play;
+  $("#auth-password").required = !play;
+  $("#auth-username").placeholder = play
+    ? "你的昵称，支持中文"
+    : "3–32 位英文、数字或下划线";
+  $("#auth-username").maxLength = play ? 24 : 32;
   const registering = mode === "register",
     invited = account.invitation_required !== false;
   for (const control of document.querySelectorAll("[data-auth-mode]"))
@@ -115,6 +124,10 @@ function setAuthMode(mode) {
   $("#auth-submit").textContent = registering
     ? "注册并返回灵感馆"
     : "登录并返回灵感馆";
+  if (play) {
+    $("#auth-title").textContent = "欢迎加入娃衣小筑";
+    $("#auth-submit").textContent = "输入昵称，直接进入";
+  }
 }
 async function api(path, body, key, options = {}) {
   // All browser traffic stays on the existing HTTPS same-origin API. Never fetch tripo_base.
@@ -1423,6 +1436,9 @@ $("#auth-form").onsubmit = async (event) => {
   try {
     account = await api("bootstrap");
     await api("auth/" + mode, {
+      ...(mode === "play"
+        ? { nickname: $("#auth-username").value.trim() }
+        : {}),
       username: $("#auth-username").value.trim(),
       password: $("#auth-password").value,
       invite_code: $("#auth-invite").value,

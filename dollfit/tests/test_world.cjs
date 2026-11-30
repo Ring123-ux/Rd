@@ -90,11 +90,13 @@ async function page(signed = false, settings = {}) {
       result = {
         user: logged ? { id: owner, name: "local_owner", admin: false } : null,
         token: "test-token",
+        test_entry: !!settings.testEntry,
         profiles: [],
         ephemeral_storage: true,
         features: { pixel_world: true },
       };
-    else if (url === "/api/auth/login") logged = true;
+    else if (url === "/api/auth/login" || url === "/api/auth/play")
+      logged = true;
     else if (url === "/api/social/world/bootstrap")
       result = { enrolled: joined };
     else if (url === "/api/social/world/join") {
@@ -123,6 +125,10 @@ async function page(signed = false, settings = {}) {
     } else if (url === "/api/social/world/settings") {
       Object.assign(home, body);
       result = home;
+    } else if (url === "/api/social/world/room-save") {
+      home.room_layout = body.layout;
+      home.layout_revision = (home.layout_revision || 0) + 1;
+      result = home;
     } else if (url === "/api/social/conversations")
       result = { conversations: [] };
     else throw Error("Unexpected request " + url);
@@ -135,7 +141,9 @@ async function page(signed = false, settings = {}) {
       json: async () => snapshot,
     };
   };
+  w.eval(fs.readFileSync(path.join(root, "world-room.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
   w.DollTown.draw = (ctx, s) => {
     draws.push(s);
     return { at: (x, y) => [x, y] };
@@ -197,7 +205,7 @@ test("pathfinder routes around houses, furniture and fountain without diagonal t
   assert.equal(map.walkable("city", 21, 27), false);
 });
 
-test("web and native town share the exact map and pixel renderer", () => {
+test("web and native town share the exact isometric renderer", () => {
   assert.equal(
     fs.readFileSync(path.join(root, "world-map.js"), "utf8"),
     fs.readFileSync(
@@ -420,4 +428,87 @@ test("network failure leaves local walking active and prevents offline room chan
   } finally {
     p.close();
   }
+});
+
+test("nickname-only entry resumes the intended wardrobe without password or invitation", async () => {
+  const p = await page(false, { testEntry: true });
+  try {
+    p.click("#my-wardrobe");
+    assert.equal(p.w.document.querySelector("#auth-password").required, false);
+    p.w.document.querySelector("#auth-nickname").value = "奶油棉花";
+    p.w.document
+      .querySelector("#auth-form")
+      .dispatchEvent(new p.w.Event("submit", { cancelable: true }));
+    await p.settle();
+    const call = p.calls.find((c) => c.url === "/api/auth/play");
+    assert.equal(call.body.nickname, "奶油棉花");
+    assert.equal(p.w.document.querySelector("#world-tools").open, true);
+    assert.equal(
+      p.calls.filter((c) => c.url === "/api/social/world/join").length,
+      1,
+    );
+  } finally {
+    p.close();
+  }
+});
+test("decoration saves a real layout and cancel never sends another save", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    p.click("#settings");
+    await p.settle();
+    [...p.w.document.querySelectorAll("#dialog-body button")]
+      .find((b) => b.textContent === "布置家具")
+      .click();
+    await p.settle();
+    [...p.w.document.querySelectorAll(".furniture-catalog button")]
+      .find((b) => b.textContent.includes("龟背竹"))
+      .click();
+    await p.settle();
+    [...p.w.document.querySelectorAll(".editor-heading button")]
+      .find((b) => b.textContent === "保存")
+      .click();
+    await p.settle();
+    const save = p.calls.find((c) => c.url.endsWith("/room-save"));
+    assert.equal(save.body.layout.items.length, 13);
+    assert.equal(save.body.revision, 0);
+    p.click("#settings");
+    await p.settle();
+    [...p.w.document.querySelectorAll("#dialog-body button")]
+      .find((b) => b.textContent === "布置家具")
+      .click();
+    await p.settle();
+    [...p.w.document.querySelectorAll(".editor-heading button")]
+      .find((b) => b.textContent === "取消")
+      .click();
+    await p.settle();
+    assert.equal(p.calls.filter((c) => c.url.endsWith("/room-save")).length, 1);
+  } finally {
+    p.close();
+  }
+});
+test("isometric projection converts ground cells without losing coordinates", () => {
+  for (const room of ["city", "home:test"]) {
+    const g = map.projection({ room, x: 11, y: 14 }, 390, 500);
+    for (const [x, y] of [
+      [3, 3],
+      [11, 14],
+      [18, 6],
+    ])
+      assert.deepEqual(g.at(...g.project(x + 0.5, y + 0.5)), [x, y]);
+  }
+  const Room = require("../world-room"),
+    layout = Room.initial();
+  layout.items.find((i) => i.type === "wardrobe").x = 12;
+  map.configure("home:moved", layout);
+  assert.equal(map.walkable("home:moved", 12, 3), false);
+  assert.equal(map.walkable("home:moved", 20, 3), true);
+  assert.equal(
+    fs.readFileSync(path.join(root, "world-room.js"), "utf8"),
+    fs.readFileSync(
+      path.join(root, "../mobile/wechat/services/world-room.js"),
+      "utf8",
+    ),
+  );
 });

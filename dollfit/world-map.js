@@ -1,56 +1,58 @@
-/* Original pixel artwork and shared geometry, no external game assets. */
+/* Original soft isometric art and shared geometry. No external game assets. */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.DollTown = factory();
-})(typeof window === "object" ? window : this, function () {
+  if (typeof module === "object" && module.exports)
+    module.exports = factory(require("./world-room"));
+  else root.DollTown = factory(root.DollRoom);
+})(typeof window === "object" ? window : this, function (Room) {
   "use strict";
-  const lots = [3, 11, 19].flatMap((y) => [4, 14, 24, 34].map((x) => [x, y]));
-  const shops = [4, 14, 24, 34].map((x) => [x, 27, 6, 4]);
-  const furniture = [
-    [3, 3, 4, 4],
-    [16, 2, 5, 3],
-    [10, 3, 3, 2],
-    [3, 11, 4, 3],
-    [18, 11, 2, 2],
-  ];
+  const lots = [3, 11, 19].flatMap((y) => [4, 14, 24, 34].map((x) => [x, y])),
+    shops = [4, 14, 24, 34].map((x) => [x, 27, 6, 4]);
   const colors = {
-    rose: ["#ad657e", "#f3c4bb", "#7b4659"],
-    sage: ["#6f8d72", "#d7dfb5", "#465f50"],
-    sky: ["#6e94a2", "#c7dfe1", "#4c6578"],
-    honey: ["#b18b54", "#f0d9a4", "#795934"],
-  };
-  const skins = { peach: "#f3c9a5", tan: "#c99066", cocoa: "#855840" };
-  const hairs = { brown: "#795044", black: "#3e3641", cream: "#e5d3a0" };
+      rose: ["#ac7288", "#eed5d8", "#795366"],
+      sage: ["#809780", "#dce5cc", "#596e59"],
+      sky: ["#8ba7b0", "#dce9e9", "#5f7e88"],
+      honey: ["#b59465", "#f1e1be", "#856547"],
+      cream: ["#c2ac92", "#fff4dd", "#91785e"],
+    },
+    layouts = new Map();
   const inside = (x, y, r) =>
     x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+  function configure(room, value) {
+    if (room !== "city") layouts.set(room, value || Room.initial());
+  }
+  function layout(room) {
+    return layouts.get(room) || Room.initial();
+  }
   function walkable(room, x, y) {
-    if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
     const city = room === "city";
     return (
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
       x >= 1 &&
       y >= 1 &&
       x < (city ? 43 : 23) &&
       y < (city ? 35 : 17) &&
-      !(
-        city
-          ? lots.map(([a, b]) => [a, b, 6, 4]).concat(shops, [[20, 26, 3, 3]])
-          : furniture
-      ).some((r) => inside(x, y, r))
+      !(city
+        ? lots
+            .map(([a, b]) => [a, b, 6, 4])
+            .concat(shops, [[20, 26, 3, 3]])
+            .some((r) => inside(x, y, r))
+        : Room.blocked(layout(room), x, y))
     );
   }
   function path(room, from, to) {
     if (!walkable(room, ...to)) return [];
-    const key = (x, y) => x + "," + y,
+    const key = (p) => p.join(","),
       queue = [from],
-      previous = new Map([[key(...from), null]]);
+      prev = new Map([[key(from), null]]);
     for (let n = 0; n < queue.length; n++) {
       const p = queue[n];
-      if (p[0] === to[0] && p[1] === to[1]) {
+      if (key(p) === key(to)) {
         const result = [];
         let at = p;
-        while (previous.get(key(...at))) {
+        while (prev.get(key(at))) {
           result.push(at);
-          at = previous.get(key(...at));
+          at = prev.get(key(at));
         }
         return result.reverse();
       }
@@ -61,357 +63,583 @@
         [-1, 0],
       ]) {
         const next = [p[0] + dx, p[1] + dy],
-          k = key(...next);
-        if (walkable(room, ...next) && !previous.has(k)) {
-          previous.set(k, p);
+          k = key(next);
+        if (walkable(room, ...next) && !prev.has(k)) {
+          prev.set(k, p);
           queue.push(next);
         }
       }
     }
     return [];
   }
-  function points(state) {
-    if (state.room === "city")
-      return lots
-        .map(([x, y], i) => {
-          const home = (state.houses || []).find((h) => h.lot === i);
-          return {
-            kind: "house",
-            x: x + 2,
-            y: y + 4,
-            rect: [x, y, 6, 5],
-            title: home ? home.title : "待入住的小家",
-            home,
-          };
-        })
-        .concat(
-          shops.map(([x, y, w, h], i) => ({
-            kind: ["inspiration", "mail", "tailor", "board"][i],
-            title: ["灵感花房", "邮局 · 好友与消息", "裁缝小铺", "小镇告示牌"][
-              i
-            ],
-            x: x + 2,
-            y: y + h,
-            rect: [x, y, w, h + 1],
-          })),
-        );
-    return [
-      { kind: "wardrobe", title: "衣柜", x: 18, y: 5, rect: [16, 2, 5, 4] },
-      { kind: "album", title: "娃娃相册", x: 11, y: 5, rect: [10, 3, 3, 3] },
-      { kind: "design", title: "设计书桌", x: 5, y: 14, rect: [3, 11, 4, 4] },
-      { kind: "mail", title: "信箱", x: 19, y: 13, rect: [18, 11, 2, 3] },
-      { kind: "exit", title: "出门逛逛", x: 11, y: 16, rect: [10, 16, 3, 1] },
-    ];
+  function points(s) {
+    if (s.room === "city")
+      return lots.concat(shops.map((p) => p.slice(0, 2))).map(([x, y], i) => {
+        const home = (s.houses || []).find((h) => h.lot === i);
+        return {
+          kind:
+            i < 12
+              ? "house"
+              : ["inspiration", "mail", "tailor", "board"][i - 12],
+          title:
+            i < 12
+              ? home?.title || "待入住的小家"
+              : ["灵感花房", "邮局 · 好友与消息", "裁缝小铺", "小镇告示牌"][
+                  i - 12
+                ],
+          x: x + 2,
+          y: y + 4,
+          rect: [x, y, 6, 5],
+          home,
+        };
+      });
+    return layout(s.room)
+      .items.filter((i) => Room.catalog[i.type].action)
+      .map((i) => {
+        const [w, h] = Room.dimensions(i),
+          edges = [];
+        for (let x = i.x; x < i.x + w; x++)
+          edges.push([x, i.y + h], [x, i.y - 1]);
+        for (let y = i.y; y < i.y + h; y++)
+          edges.push([i.x + w, y], [i.x - 1, y]);
+        const stand = edges
+          .filter((p) => walkable(s.room, ...p))
+          .find(
+            (p) =>
+              path(s.room, [s.x, s.y], p).length ||
+              (p[0] === s.x && p[1] === s.y),
+          ) || [i.x, i.y + h];
+        return {
+          kind: Room.catalog[i.type].action,
+          title: Room.catalog[i.type].name,
+          x: stand[0],
+          y: stand[1],
+          rect: [i.x, i.y, w, h],
+          itemId: i.id,
+        };
+      })
+      .concat([
+        { kind: "exit", title: "出门逛逛", x: 11, y: 16, rect: [10, 16, 3, 1] },
+      ]);
   }
-  function nearest(state) {
-    return points(state)
-      .filter((p) => Math.abs(p.x - state.x) + Math.abs(p.y - state.y) <= 2)
+  function nearest(s) {
+    return points(s)
+      .filter((p) => Math.abs(p.x - s.x) + Math.abs(p.y - s.y) <= 2)
       .sort(
         (a, b) =>
-          Math.abs(a.x - state.x) +
-          Math.abs(a.y - state.y) -
-          (Math.abs(b.x - state.x) + Math.abs(b.y - state.y)),
+          Math.abs(a.x - s.x) +
+          Math.abs(a.y - s.y) -
+          Math.abs(b.x - s.x) -
+          Math.abs(b.y - s.y),
       )[0];
   }
-  function rect(ctx, color, x, y, w, h) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), w, h);
-  }
-  function label(ctx, text, x, y, ink = "#574a46", paper = "#fff8e8") {
-    ctx.font = "7px monospace";
-    ctx.textAlign = "center";
-    const t = Array.from(text || "")
-        .slice(0, 11)
-        .join(""),
-      width = ctx.measureText(t).width + 8;
-    rect(ctx, paper, x - width / 2, y - 8, width, 11);
-    ctx.fillStyle = ink;
-    ctx.fillText(t, x, y);
-  }
-  function tree(ctx, x, y) {
-    rect(ctx, "#9a7853", x + 6, y + 15, 4, 10);
-    rect(ctx, "#536f56", x, y + 6, 16, 14);
-    rect(ctx, "#789063", x - 3, y + 4, 22, 11);
-    rect(ctx, "#91a777", x + 2, y, 12, 8);
-    rect(ctx, "#afc18b", x + 4, y + 2, 5, 3);
-  }
-  function house(ctx, x, y, palette, title, empty, shop) {
-    const c = colors[palette] || colors.rose;
-    rect(ctx, "#6b76572b", x - 3, y + 8, 104, 62);
-    rect(ctx, "#d6b991", x, y + 8, 96, 53);
-    rect(ctx, "#fff0ce", x + 3, y + 10, 90, 48);
-    rect(ctx, "#c7a881", x + 1, y + 54, 94, 7);
-    rect(ctx, c[2], x - 6, y + 4, 108, 16);
-    rect(ctx, c[0], x - 3, y - 6, 102, 17);
-    rect(ctx, c[0], x + 6, y - 15, 84, 10);
-    rect(ctx, c[0], x + 18, y - 23, 60, 9);
-    rect(ctx, c[1], x + 18, y - 22, 60, 3);
-    for (let n = 0; n < 6; n++)
-      rect(ctx, c[2] + "55", x + n * 16, y - 4, 2, 13);
-    rect(ctx, "#967356", x + 35, y + 31, 16, 31);
-    rect(ctx, "#745a49", x + 38, y + 34, 10, 28);
-    rect(ctx, "#f1ce78", x + 45, y + 47, 2, 3);
-    for (const a of [10, 65]) {
-      rect(ctx, "#9d7b5f", x + a, y + 25, 21, 21);
-      rect(ctx, "#b9d8cf", x + a + 2, y + 27, 17, 17);
-      rect(ctx, "#fff2d5", x + a + 10, y + 27, 2, 17);
-      rect(ctx, "#fff2d5", x + a + 2, y + 35, 17, 2);
-      rect(ctx, c[0], x + a - 2, y + 46, 25, 3);
-    }
-    if (!empty) {
-      for (const a of [14, 72]) {
-        rect(ctx, "#789564", x + a, y + 51, 8, 7);
-        rect(ctx, "#e3a5a0", x + a + 2, y + 49, 4, 4);
-      }
-    }
-    if (shop) {
-      rect(ctx, c[0], x - 3, y + 12, 102, 9);
-      for (let n = 0; n < 9; n++)
-        rect(ctx, "#f5e2c7", x + n * 12, y + 12, 6, 9);
-    }
-    label(
-      ctx,
-      title || "待入住",
-      x + 48,
-      y + 73,
-      empty ? "#71685b" : "#574a46",
-      empty ? "#e7e2c9" : "#fff8e8",
-    );
-  }
-  function avatar(ctx, p, x, y, time, moving, mine) {
-    const c = colors[p.outfit] || colors.rose,
-      skin = skins[p.skin] || skins.peach,
-      hair = hairs[p.hair] || hairs.brown;
-    const step = moving ? Math.sin(time / 90) * 2 : 0;
-    rect(ctx, "#59694c44", x - 5, y + 6, 11, 3);
-    rect(ctx, "#695046", x - 4, y + 3 + step, 3, 4);
-    rect(ctx, "#695046", x + 2, y + 3 - step, 3, 4);
-    rect(ctx, c[2], x - 5, y - 6, 11, 10);
-    rect(ctx, c[0], x - 4, y - 5, 9, 9);
-    rect(ctx, c[1], x - 2, y - 3, 5, 2);
-    rect(ctx, skin, x - 7, y - 4 + step, 3, 6);
-    rect(ctx, skin, x + 5, y - 4 - step, 3, 6);
-    rect(ctx, hair, x - 6, y - 19, 12, 12);
-    rect(ctx, skin, x - 4, y - 15, 8, 8);
-    rect(ctx, hair, x - 5, y - 17, 10, 4);
-    rect(ctx, hair, x - 6, y - 13, 2, 7);
-    if (p.direction !== "up") {
-      rect(ctx, "#413840", x - 2, y - 11, 1, 2);
-      rect(ctx, "#413840", x + 2, y - 11, 1, 2);
-    }
-    if (mine) {
-      rect(ctx, "#fff8df", x - 2, y - 25, 5, 2);
-      rect(ctx, c[0], x, y - 24, 1, 2);
-    }
-    label(
-      ctx,
-      p.user?.display_name || "旅行者",
-      x,
-      y - 29,
-      mine ? "#71475b" : "#574a46",
-    );
-  }
-  function interior(ctx, palette) {
-    const c = colors[palette] || colors.rose;
-    for (let y = 0; y < 18; y++)
-      for (let x = 0; x < 24; x++) {
-        rect(
-          ctx,
-          x === 0 || y === 0 || x === 23 || y === 17
-            ? "#9d8068"
-            : (x + y) % 2
-              ? "#ead3ac"
-              : "#efdcb9",
-          x * 16,
-          y * 16,
-          16,
-          16,
-        );
-        if (x > 0 && x < 23 && y > 0 && y < 17)
-          rect(ctx, "#d9bc94", x * 16, y * 16 + 15, 16, 1);
-      }
-    rect(ctx, "#f8e9d0", 16, 16, 352, 13);
-    rect(ctx, c[2], 16, 29, 352, 3);
-    rect(ctx, c[0], 130, 120, 116, 77);
-    rect(ctx, c[1], 134, 124, 108, 69);
-    for (let i = 0; i < 8; i++)
-      rect(ctx, "#fff3dd99", 139 + i * 13, 128, 4, 61);
-    // Bed, wardrobe, album shelf, desk and letterbox share authoritative collision rectangles.
-    rect(ctx, "#8a6954", 48, 48, 64, 64);
-    rect(ctx, c[0], 51, 51, 58, 56);
-    rect(ctx, "#fff1dd", 54, 52, 52, 15);
-    rect(ctx, c[1], 52, 74, 56, 32);
-    rect(ctx, "#815e49", 256, 32, 80, 48);
-    rect(ctx, "#b48967", 259, 35, 74, 42);
-    rect(ctx, "#e6c09a", 264, 40, 29, 33);
-    rect(ctx, "#e6c09a", 300, 40, 29, 33);
-    rect(ctx, "#815e49", 290, 55, 2, 5);
-    rect(ctx, "#815e49", 301, 55, 2, 5);
-    rect(ctx, "#8c6b53", 160, 48, 48, 32);
-    for (let i = 0; i < 5; i++)
-      rect(ctx, [c[0], c[2], "#ddaa7e"][i % 3], 164 + i * 8, 51, 5, 23);
-    rect(ctx, "#9b7656", 48, 176, 64, 48);
-    rect(ctx, "#cfab7d", 51, 178, 58, 37);
-    rect(ctx, "#fff5df", 61, 181, 25, 22);
-    rect(ctx, c[0], 63, 183, 21, 3);
-    rect(ctx, "#6b8261", 94, 183, 9, 17);
-    rect(ctx, c[2], 288, 176, 32, 32);
-    rect(ctx, c[0], 291, 179, 26, 23);
-    rect(ctx, "#fff1dc", 296, 185, 16, 10);
-    rect(ctx, c[2], 296, 185, 16, 2);
-    rect(ctx, "#b08c68", 160, 256, 48, 16);
-    rect(ctx, c[0], 166, 257, 36, 10);
-    label(ctx, "衣柜", 294, 95);
-    label(ctx, "娃娃相册", 184, 95);
-    label(ctx, "设计书桌", 80, 239);
-    label(ctx, "信箱", 304, 224);
-    label(ctx, "出门", 184, 272);
-    rect(ctx, "#95795d", 21, 54, 19, 41);
-    rect(ctx, "#b8d5c9", 23, 56, 15, 36);
-    rect(ctx, "#fff4dc", 29, 56, 2, 36);
-    rect(ctx, "#fff4dc", 23, 73, 15, 2);
-    rect(ctx, "#a7ad7a", 344, 208, 15, 18);
-    rect(ctx, "#7a916a", 340, 196, 23, 17);
-    rect(ctx, "#d4aa8c", 345, 223, 14, 12);
-  }
-  function draw(ctx, state, width, height, options = {}) {
-    const tile = options.tile || 32,
-      scale = tile / 16,
-      w = state.room === "city" ? 44 : 24,
-      h = state.room === "city" ? 36 : 18;
-    const me = (state.players || []).find(
-      (p) => p.user?.id === options.myId,
-    ) || { x: state.x, y: state.y, user: { display_name: "旅行者" } };
-    const dx = Math.max(
-      0,
-      Math.min(w * tile - width, (me.drawX ?? me.x) * tile - width / 2),
-    );
-    const dy = Math.max(
-      0,
-      Math.min(h * tile - height, (me.drawY ?? me.y) * tile - height / 2),
-    );
-    const offsetX = w * tile < width ? (width - w * tile) / 2 : -dx,
-      offsetY = h * tile < height ? (height - h * tile) / 2 : -dy;
-    ctx.imageSmoothingEnabled = false;
-    rect(
-      ctx,
-      state.room === "city" ? "#a8bb8b" : "#b6a080",
-      0,
-      0,
-      width,
-      height,
-    );
-    ctx.save();
-    ctx.translate(Math.round(offsetX), Math.round(offsetY));
-    ctx.scale(scale, scale);
-    if (state.room === "city") {
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          const road =
-            [7, 15, 23, 32].includes(y) || [11, 21, 31].includes(x) || y >= 31;
-          rect(
-            ctx,
-            road
-              ? (x + y) % 2
-                ? "#deca9f"
-                : "#e6d3aa"
-              : (x * 17 + y * 7) % 5
-                ? "#a9bd8c"
-                : "#b1c494",
-            x * 16,
-            y * 16,
-            16,
-            16,
-          );
-          if (!road && (x * 13 + y * 31) % 9 === 0) {
-            rect(ctx, "#90a879", x * 16 + 4, y * 16 + 10, 2, 3);
-            rect(ctx, "#8da775", x * 16 + 8, y * 16 + 9, 2, 4);
-          }
-          if (!road && (x * 23 + y * 19) % 37 === 0) {
-            rect(ctx, "#f2d3bc", x * 16 + 8, y * 16 + 8, 3, 3);
-            rect(ctx, "#759468", x * 16 + 9, y * 16 + 11, 1, 4);
-          }
-        }
-      for (let x = 1; x < 44; x += 4) {
-        tree(ctx, x * 16, 0);
-        tree(ctx, x * 16, 35 * 16);
-      }
-      for (let y = 3; y < 34; y += 4) {
-        tree(ctx, 0, y * 16);
-        tree(ctx, 43 * 16, y * 16);
-      }
-      lots.forEach(([x, y], i) => {
-        const home = (state.houses || []).find((h) => h.lot === i);
-        house(
-          ctx,
-          x * 16,
-          y * 16,
-          home?.palette || "honey",
-          home ? home.owner.display_name + "的小家" : "待入住的小家",
-          !home,
-        );
-      });
-      shops.forEach(([x, y], i) =>
-        house(
-          ctx,
-          x * 16,
-          y * 16,
-          ["sage", "sky", "rose", "honey"][i],
-          ["灵感花房", "小镇邮局", "裁缝小铺", "小镇告示牌"][i],
-          false,
-          true,
-        ),
-      );
-      rect(ctx, "#b2b995", 320, 430, 42, 34);
-      rect(ctx, "#94b7b5", 324, 434, 34, 25);
-      rect(ctx, "#d9ebe0", 334, 437, 14, 3);
-      rect(ctx, "#d3d8b0", 334, 427, 12, 7);
-    } else interior(ctx, state.visiting?.palette || state.home?.palette);
-    if (options.target) {
-      const [x, y] = options.target;
-      rect(ctx, "#fff3d2", x * 16 + 3, y * 16 + 5, 10, 2);
-      rect(ctx, "#b07689", x * 16 + 7, y * 16 + 2, 2, 8);
-    }
-    const now = options.time || 0;
-    [...(state.players || [])]
-      .sort((a, b) => (a.drawY ?? a.y) - (b.drawY ?? b.y))
-      .forEach((p) =>
-        avatar(
-          ctx,
-          p,
-          (p.drawX ?? p.x) * 16 + 8,
-          (p.drawY ?? p.y) * 16 + 11,
-          now,
-          p.moving,
-          p.user?.id === options.myId,
-        ),
-      );
-    if (options.night) {
-      ctx.fillStyle = "#34355735";
-      ctx.fillRect(0, 0, w * 16, h * 16);
-    }
-    ctx.restore();
+  function projection(s, width, height) {
+    const city = s.room === "city",
+      u = city
+        ? Math.max(13, Math.min(25, width / 35))
+        : Math.max(3, Math.min((width - 30) / 42, (height - 75) / 27, 26)),
+      v = u * 0.5,
+      ox = city ? width / 2 - (s.x - s.y) * u : width / 2 - 3 * u,
+      oy = city
+        ? height * 0.58 - (s.x + s.y) * v
+        : Math.max(40, (height - 26 * v) / 2);
     return {
-      tile,
-      offsetX,
-      offsetY,
+      u,
+      v,
+      ox,
+      oy,
+      project(x, y, z = 0) {
+        return [ox + (x - y) * u, oy + (x + y) * v - z * u];
+      },
       at(px, py) {
-        return [
-          Math.floor((px - offsetX) / tile),
-          Math.floor((py - offsetY) / tile),
+        const a = (px - ox) / u,
+          b = (py - oy) / v;
+        return [Math.floor((a + b) / 2), Math.floor((b - a) / 2)];
+      },
+    };
+  }
+  function draw(ctx, s, width, height, opt = {}) {
+    const g = projection(s, width, height),
+      { u, v } = g,
+      city = s.room === "city",
+      room =
+        opt.layout ||
+        s.visiting?.room_layout ||
+        s.home?.room_layout ||
+        layout(s.room),
+      hits = [],
+      entities = [];
+    if (!city) configure(s.room, room);
+    ctx.imageSmoothingEnabled = true;
+    ctx.fillStyle = city ? "#dce8d7" : "#e5ebe0";
+    ctx.fillRect(0, 0, width, height);
+    function poly(ps, color, stroke) {
+      ctx.beginPath();
+      ps.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+    }
+    function disc(x, y, rx, ry, color) {
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y,
+        Math.max(0.1, rx),
+        Math.max(0.1, ry),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function plane(x, y, w, h, z, color, stroke) {
+      poly(
+        [
+          g.project(x, y, z),
+          g.project(x + w, y, z),
+          g.project(x + w, y + h, z),
+          g.project(x, y + h, z),
+        ],
+        color,
+        stroke,
+      );
+    }
+    function cube(x, y, w, h, z, p) {
+      const t = [
+          g.project(x, y, z),
+          g.project(x + w, y, z),
+          g.project(x + w, y + h, z),
+          g.project(x, y + h, z),
+        ],
+        b = [
+          g.project(x, y),
+          g.project(x + w, y),
+          g.project(x + w, y + h),
+          g.project(x, y + h),
         ];
+      poly([t[1], t[2], b[2], b[1]], p[0]);
+      poly([t[3], t[2], b[2], b[3]], p[2]);
+      poly(t, p[1]);
+      return {
+        left: Math.min(...t.map((p) => p[0])),
+        right: Math.max(...t.map((p) => p[0])),
+        top: Math.min(...t.map((p) => p[1])),
+        bottom: Math.max(...b.map((p) => p[1])),
+      };
+    }
+    function label(text, x, y) {
+      ctx.font = Math.max(10, Math.min(13, u * 0.65)) + "px sans-serif";
+      ctx.textAlign = "center";
+      const t = Array.from(text || "")
+          .slice(0, 14)
+          .join(""),
+        w = ctx.measureText(t).width;
+      ctx.fillStyle = "#fffdf4ed";
+      ctx.fillRect(x - w / 2 - 6, y - 12, w + 12, 17);
+      ctx.fillStyle = "#60554d";
+      ctx.fillText(t, x, y);
+    }
+    function plant(x, y, z = 2.3, flower = false) {
+      const [a, b] = g.project(x + 0.5, y + 0.5);
+      cube(x + 0.15, y + 0.15, 0.7, 0.7, 0.6, colors.cream);
+      ctx.strokeStyle = "#6f936f";
+      ctx.lineWidth = Math.max(1, u * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(a, b - u * 0.4);
+      ctx.lineTo(a, b - u * z);
+      ctx.stroke();
+      for (let j = 0; j < 5; j++)
+        disc(
+          a + (j % 2 ? 1 : -1) * u * 0.33,
+          b - u * (0.9 + j * 0.25),
+          u * 0.35,
+          u * 0.17,
+          flower
+            ? ["#d8a6ad", "#f3d8b6"][j % 2]
+            : ["#8da780", "#b5c69a"][j % 2],
+        );
+      disc(a, b - u * z, u * 0.22, u * 0.2, flower ? "#ebc0c7" : "#8da780");
+    }
+    const actionPoints = city ? points(s) : null;
+    function furnishing(i) {
+      const spec = Room.catalog[i.type],
+        [w, h] = Room.dimensions(i),
+        p = colors[i.tone] || colors.cream,
+        x = i.x,
+        y = i.y;
+      const turn = (a, b) =>
+        i.rotation === 1
+          ? [x + spec.h - b, y + a]
+          : i.rotation === 2
+            ? [x + spec.w - a, y + spec.h - b]
+            : i.rotation === 3
+              ? [x + b, y + spec.w - a]
+              : [x + a, y + b];
+      function rotated(a, b, c, d, z, color, isCube = false) {
+        const ps = [
+          turn(a, b),
+          turn(a + c, b),
+          turn(a + c, b + d),
+          turn(a, b + d),
+        ];
+        if (isCube) {
+          const xs = ps.map((p) => p[0]),
+            ys = ps.map((p) => p[1]);
+          return cube(
+            Math.min(...xs),
+            Math.min(...ys),
+            Math.max(...xs) - Math.min(...xs),
+            Math.max(...ys) - Math.min(...ys),
+            z,
+            color,
+          );
+        }
+        poly(
+          ps.map((p) => g.project(...p, z)),
+          color,
+        );
+      }
+      let box;
+      if (i.type === "rug") {
+        const [a, b] = g.project(x + w / 2, y + h / 2);
+        disc(a, b, w * u * 0.68, h * v * 0.85, p[1]);
+        disc(a, b, w * u * 0.6, h * v * 0.73, p[0] + "55");
+        hits.push({
+          left: a - w * u * 0.68,
+          right: a + w * u * 0.68,
+          top: b - h * v * 0.85,
+          bottom: b + h * v * 0.85,
+          itemId: i.id,
+        });
+        return;
+      }
+      plane(x + 0.1, y + 0.1, w, h, 0, "#52604418");
+      if (["plant", "flowers"].includes(i.type)) {
+        plant(x, y, spec.height * 0.8, i.type === "flowers");
+        const [a, b] = g.project(x + 0.5, y + 0.5);
+        box = { left: a - u, right: a + u, top: b - u * 3, bottom: b + v };
+      } else if (i.type === "lamp") {
+        const [a, b] = g.project(x + 0.5, y + 0.5);
+        disc(a, b, u * 0.5, v * 0.5, p[2]);
+        ctx.fillStyle = p[2];
+        ctx.fillRect(a - u * 0.06, b - u * 3, u * 0.12, u * 3);
+        poly(
+          [
+            [a - u * 0.6, b - u * 2.3],
+            [a + u * 0.6, b - u * 2.3],
+            [a + u * 0.35, b - u * 3.2],
+            [a - u * 0.35, b - u * 3.2],
+          ],
+          "#fff0bc",
+        );
+        box = { left: a - u, right: a + u, top: b - u * 3.3, bottom: b };
+      } else {
+        const z = ["wardrobe", "bookcase"].includes(i.type)
+          ? spec.height * 0.65
+          : i.type === "bed"
+            ? 0.8
+            : i.type === "sofa"
+              ? 1
+              : Math.max(0.45, spec.height * 0.5);
+        box = cube(x, y, w, h, z, p);
+        if (i.type === "bed") {
+          rotated(0, 0, spec.w, 0.35, 1.5, p, true);
+          rotated(0.2, 0.5, spec.w - 0.4, 1, 0.86, "#fff9ea");
+          rotated(0.15, 1.7, spec.w - 0.3, spec.h - 1.85, 0.87, p[0]);
+          for (let k = 0.4; k < spec.w; k += 0.6)
+            rotated(k, 1.9, 0.07, spec.h - 2.1, 0.88, p[1]);
+        }
+        if (i.type === "sofa") {
+          rotated(0, 0, spec.w, 0.5, 1.8, p, true);
+          rotated(0, 0, 0.4, spec.h, 1.4, p, true);
+          rotated(spec.w - 0.4, 0, 0.4, spec.h, 1.4, p, true);
+          rotated(0.5, 0.6, spec.w - 1, spec.h - 0.8, 1.03, p[1]);
+        }
+        if (["desk", "table"].includes(i.type)) {
+          plane(
+            x + 0.5,
+            y + 0.5,
+            Math.min(1.2, w - 0.6),
+            0.85,
+            z + 0.02,
+            "#fff9ed",
+          );
+          plant(x + w - 0.9, y + 0.1, 0.9);
+        }
+        if (["wardrobe", "bookcase"].includes(i.type)) {
+          const a = g.project(x + w / 2, y + h, z * 0.5),
+            t = g.project(x + w / 2, y + h, z),
+            b = g.project(x + w / 2, y + h);
+          ctx.strokeStyle = p[2];
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(...t);
+          ctx.lineTo(...b);
+          ctx.stroke();
+          disc(a[0] - u * 0.2, a[1], u * 0.06, u * 0.09, "#b48a50");
+          disc(a[0] + u * 0.2, a[1], u * 0.06, u * 0.09, "#b48a50");
+          if (i.type === "bookcase")
+            for (let k = 0.3; k < w - 0.1; k += 0.4)
+              cube(
+                x + k,
+                y + h - 0.35,
+                0.25,
+                0.22,
+                z * 0.85,
+                colors[k % 1 > 0.5 ? "sage" : "rose"],
+              );
+        }
+      }
+      if (box) hits.push({ ...box, itemId: i.id });
+      if (opt.selected === i.id)
+        plane(x, y, w, h, 0.03, "#a6668355", "#a66683");
+    }
+    if (city) {
+      for (let y = 0; y < 36; y++)
+        for (let x = 0; x < 44; x++)
+          plane(
+            x,
+            y,
+            1,
+            1,
+            0,
+            [7, 15, 23, 32].includes(y) || [11, 21, 31].includes(x) || y >= 31
+              ? "#e8dcc4"
+              : (x + y) % 3
+                ? "#c6d9b6"
+                : "#cddfbd",
+          );
+      lots.concat(shops.map((p) => p.slice(0, 2))).forEach(([x, y], i) =>
+        entities.push({
+          depth: x + y + 8,
+          paint() {
+            const home = (s.houses || []).find((h) => h.lot === i),
+              p =
+                colors[home?.palette] ||
+                colors[["honey", "sage", "rose", "sky"][i % 4]],
+              box = cube(x, y, 6, 4, 3.7, [p[1], "#fff1d9", "#d1b397"]),
+              a = g.project(x - 0.3, y - 0.3, 3.8),
+              b = g.project(x + 6.3, y + 4.3, 3.8),
+              c = g.project(x - 0.3, y + 4.3, 3.8),
+              d = g.project(x + 6.3, y - 0.3, 3.8),
+              e = g.project(x + 3, y - 0.3, 6),
+              f = g.project(x + 3, y + 4.3, 6);
+            poly([a, e, f, c], p[1]);
+            poly([e, d, b, f], p[0]);
+            poly(
+              [
+                g.project(x + 2, y + 4),
+                g.project(x + 3.2, y + 4),
+                g.project(x + 3.2, y + 4, 2.7),
+                g.project(x + 2, y + 4, 2.7),
+              ],
+              "#98785f",
+            );
+            plant(x + 5, y + 4, 0.9, true);
+            hits.push({
+              ...box,
+              top: Math.min(e[1], f[1]),
+              point: actionPoints[i],
+            });
+            const [l, m] = g.project(x + 3, y + 4.3);
+            label(
+              i < 12
+                ? home
+                  ? home.owner.display_name + "的小家"
+                  : "待入住"
+                : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
+              l,
+              m + 18,
+            );
+          },
+        }),
+      );
+      for (let x = 1; x < 44; x += 5)
+        entities.push({ depth: x + 1, paint: () => plant(x, 0, 3.6) });
+      cube(20, 26, 3, 3, 0.5, colors.cream);
+      plane(20.2, 26.2, 2.6, 2.6, 0.51, "#b1d4d0");
+    } else {
+      const wall = colors[room.wall] || colors.cream;
+      poly(
+        [
+          g.project(1, 1),
+          g.project(23, 1),
+          g.project(23, 1, 4.5),
+          g.project(1, 1, 4.5),
+        ],
+        wall[1],
+      );
+      poly(
+        [
+          g.project(1, 1),
+          g.project(1, 17),
+          g.project(1, 17, 4.5),
+          g.project(1, 1, 4.5),
+        ],
+        wall[0],
+      );
+      const f = {
+        oak: ["#e9cfab", "#e3c39b"],
+        walnut: ["#ab846b", "#b48c73"],
+        ivory: ["#f4ead7", "#ebdfc7"],
+      }[room.floor] || ["#e9cfab", "#e3c39b"];
+      for (let y = 1; y < 17; y++)
+        for (let x = 1; x < 23; x++)
+          plane(x, y, 1, 1, 0, f[(x + Math.floor(y / 2)) % 2], "#c5a78655");
+      plane(10, 16, 3, 1, 0.02, "#b99780");
+      poly(
+        [
+          g.project(1, 5, 1.5),
+          g.project(1, 8, 1.5),
+          g.project(1, 8, 3.8),
+          g.project(1, 5, 3.8),
+        ],
+        "#d3e5dc",
+        "#fff8e8",
+      );
+      for (const i of room.items) {
+        if (i.type === "rug") furnishing(i);
+        else {
+          const [w, h] = Room.dimensions(i);
+          entities.push({
+            depth: i.x + i.y + w + h,
+            paint: () => furnishing(i),
+          });
+        }
+      }
+    }
+    for (const p of s.players || [])
+      entities.push({
+        depth: (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
+        paint() {
+          const [a, b] = g.project(
+              (p.drawX ?? p.x) + 0.5,
+              (p.drawY ?? p.y) + 0.5,
+            ),
+            mine = p.user?.id === opt.myId,
+            size = u * (city ? 2.8 : 3.3),
+            bob =
+              p.moving && opt.time ? Math.sin(opt.time / 85) * size * 0.035 : 0;
+          disc(a, b, u * 0.45, v * 0.4, "#4d62522b");
+          const view = {
+              down: "front",
+              up: "back",
+              left: "left",
+              right: "right",
+            }[p.direction || "down"],
+            img = opt.images?.get(p.avatar_images?.[view]);
+          if (img)
+            ctx.drawImage(
+              img,
+              a - size * 0.4,
+              b - size + bob,
+              size * 0.8,
+              size,
+            );
+          else {
+            const c = colors[p.outfit] || colors.rose;
+            for (const d of [-1, 1])
+              disc(
+                a + d * size * 0.13,
+                b - size * 0.05,
+                size * 0.1,
+                size * 0.06,
+                "#897165",
+              );
+            disc(a, b - size * 0.31 + bob, size * 0.25, size * 0.25, c[0]);
+            disc(
+              a,
+              b - size * 0.68 + bob,
+              size * 0.3,
+              size * 0.29,
+              { brown: "#816555", black: "#4b4550", cream: "#dfcda4" }[
+                p.hair
+              ] || "#816555",
+            );
+            if (p.direction !== "up") {
+              disc(
+                a,
+                b - size * 0.64 + bob,
+                size * 0.24,
+                size * 0.21,
+                { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[
+                  p.skin
+                ] || "#f5d6bd",
+              );
+              for (const d of [-1, 1])
+                disc(
+                  a + d * size * 0.085,
+                  b - size * 0.66 + bob,
+                  size * 0.022,
+                  size * 0.034,
+                  "#5e4c46",
+                );
+            }
+            for (const d of [-1, 1])
+              disc(
+                a + d * size * 0.24,
+                b - size * 0.34 + bob,
+                size * 0.07,
+                size * 0.12,
+                "#f1ccb1",
+              );
+          }
+          hits.push({
+            left: a - size * 0.4,
+            right: a + size * 0.4,
+            top: b - size,
+            bottom: b,
+            player: p,
+          });
+          if (mine || city)
+            label(p.user?.display_name || "旅行者", a, b - size - 8);
+        },
+      });
+    entities.sort((a, b) => a.depth - b.depth).forEach((e) => e.paint());
+    if (opt.target) {
+      const [a, b] = g.project(opt.target[0] + 0.5, opt.target[1] + 0.5);
+      disc(a, b, u * 0.3, v * 0.4, "#a6668388");
+    }
+    if (opt.night) {
+      ctx.fillStyle = "#45496a28";
+      ctx.fillRect(0, 0, width, height);
+    }
+    return {
+      ...g,
+      tile: u * 2,
+      offsetX: g.ox,
+      offsetY: g.oy,
+      hit(px, py) {
+        return [...hits]
+          .reverse()
+          .find(
+            (h) =>
+              px >= h.left && px <= h.right && py >= h.top && py <= h.bottom,
+          );
       },
     };
   }
   return {
     lots,
     shops,
-    furniture,
+    furniture: Room.initial()
+      .items.filter((i) => Room.catalog[i.type].solid)
+      .map((i) => [i.x, i.y, ...Room.dimensions(i)]),
+    colors,
+    configure,
+    layout,
     walkable,
     path,
     points,
     nearest,
+    projection,
     draw,
-    colors,
   };
 });

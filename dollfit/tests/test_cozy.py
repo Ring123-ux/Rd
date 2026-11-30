@@ -1,0 +1,113 @@
+import io
+import secrets
+from concurrent.futures import ThreadPoolExecutor
+from fastapi.testclient import TestClient
+from PIL import Image,ImageDraw
+from test_cloud import account,client,cloud,auth,profile,send
+from test_world import join,command,settings
+from runtime import world_room as room,world_avatar as avatar
+
+def test_nickname_entry_persists_and_never_takes_over_existing_name(client):
+    old=account(client)
+    send(client,'auth/logout',{})
+    a=send(client,'auth/play',{'nickname':old['name']})
+    assert a.status_code==200,a.text
+    first=a.json()['user']
+    assert first['id']!=old['id'] and not first['admin']
+    b=client.get('/api/bootstrap').json()
+    assert b['user']['id']==first['id'] and b['user']['display_name']==old['name']
+    assert not client.get('/api/social/world/bootstrap').json()['enrolled']
+    assert send(client,'auth/play',{'nickname':'另一名字'}).json()['user']['id']==first['id']
+    with TestClient(cloud.app) as other:
+        second=send(other,'auth/play',{'nickname':old['name']}).json()['user']
+        assert second['id'] not in (first['id'],old['id'])
+
+def test_nickname_validates_csrf_and_test_switch(client,monkeypatch):
+    assert client.post('/api/auth/play',json={'nickname':'棉花糖'}).status_code==403
+    for name in ('','   ','a'*25,'bad\nname'):
+        assert send(client,'auth/play',{'nickname':name}).status_code==400
+    monkeypatch.setenv('WORLD_TEST_MODE','false')
+    assert client.get('/api/bootstrap').json()['test_entry'] is False
+    assert send(client,'auth/play',{'nickname':'棉花糖'}).status_code==403
+
+def test_layout_revision_collisions_and_owner_permissions(client):
+    a=account(client);token,state=join(client)
+    value=state['visiting']['room_layout']
+    assert value==room.validate(room.default(),[(11,14)])
+    value['wall']='sage';value['floor']='walnut'
+    response=command(client,token,'room-save',layout=value,revision=0)
+    assert response.status_code==200,response.text
+    assert response.json()['layout_revision']==1
+    assert command(client,token,'room-save',layout=value,revision=0).status_code==400
+    loaded=command(client,token,'heartbeat').json()['visiting']
+    assert loaded['room_layout']==value
+    bad={**value,'items':[dict(i) for i in value['items']]}
+    bad['items'][0].update(x=11,y=14)
+    assert command(client,token,'room-save',layout=bad,revision=1).status_code==400
+    settings(client,access='public')
+    with TestClient(cloud.app) as other:
+        account(other);ot,_=join(other)
+        command(other,ot,'enter',room='home:'+a['id'])
+        assert command(other,ot,'room-save',layout=value,revision=1).status_code==403
+
+def test_layout_rugs_can_overlap_but_solid_furniture_and_doors_cannot():
+    value=room.default()
+    value['items'].append(dict(id='rug2',type='rug',x=3,y=3,rotation=0,tone='rose'))
+    assert room.validate(value)
+    value['items'].append(dict(id='bad',type='plant',x=3,y=3,rotation=0,tone='rose'))
+    import pytest
+    with pytest.raises(ValueError):room.validate(value)
+    with pytest.raises(ValueError):room.validate({'items':[],'floor':'not-a-floor','wall':'cream'})
+
+def sheet():
+    image=Image.new('RGB',(1024,1536),'white');d=ImageDraw.Draw(image)
+    for x,y in [(0,0),(512,0),(0,768),(512,768)]:
+        d.ellipse((x+190,y+100,x+320,y+230),fill='#bdac9c')
+        d.rectangle((x+185,y+225,x+325,y+640),fill='#d092a2')
+    out=io.BytesIO();image.save(out,'PNG');return out.getvalue()
+
+def test_avatar_one_call_review_privacy_activation_and_idempotency(client,monkeypatch):
+    owner=account(client);token,_=join(client);p=profile(client,four=True)
+    monkeypatch.setattr(avatar,'load_key',lambda:'local-mock-key')
+    queued=[]
+    monkeypatch.setattr(cloud,'queue',lambda key,fn:queued.append((key,fn)))
+    request=secrets.token_hex(16)
+    result=send(client,'social/world/avatar-create',{'profile_id':p['id']},request)
+    assert result.status_code==200,result.text
+    jid=result.json()['id'];assert result.json()['status']=='queued'
+    assert send(client,'social/world/avatar-create',{'profile_id':p['id']},request).json()['id']==jid
+    calls=[]
+    def edit(paths,prompt,quality,size):
+        calls.append(paths);assert len(paths)==4 and quality=='high' and size=='1024x1536'
+        assert 'TOP RIGHT' in prompt and 'two arms and two legs' in prompt
+        return sheet(),{'mock':True}
+    monkeypatch.setattr(avatar,'edit_images',edit)
+    avatar.run(jid);avatar.run(jid)
+    assert len(calls)==1
+    job=client.get('/api/social/world/avatar/'+jid).json()
+    assert job['status']=='review',job
+    media=job['images']['front']
+    assert client.get(media).status_code==200
+    assert send(client,'social/world/avatar-use',{'job_id':jid}).status_code==400
+    with TestClient(cloud.app) as other:
+        peer=account(other);join(other)
+        assert other.get(media).status_code==404
+        assert other.get('/api/social/world/avatar/'+jid).status_code==404
+        assert send(other,'social/world/avatar-use',{'job_id':jid,'confirmed':True}).status_code==404
+        assert send(client,'social/world/avatar-use',{'job_id':jid,'confirmed':True}).status_code==200
+        assert other.get(media).status_code==200
+        assert other.get('/api/social/world/avatar-media/'+owner['id']+'/'+jid+'/source_front').status_code==404
+        send(client,'social/block',{'peer_id':peer['id'],'blocked':True})
+        assert other.get(media).status_code==403
+    assert send(client,'social/world/avatar-use',{'job_id':''}).status_code==200
+
+def test_concurrent_avatar_submissions_reserve_one_job(client,monkeypatch):
+    owner=account(client);p=profile(client,four=True)
+    monkeypatch.setattr(avatar,'load_key',lambda:'mock')
+    key=secrets.token_hex(16)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        result=list(executor.map(lambda _:avatar.create(owner,{'profile_id':p['id']},key),range(2)))
+    assert result[0]['id']==result[1]['id']
+    avatar.recover()
+    assert avatar.read(result[0]['id'],owner)['status']=='failed'
+

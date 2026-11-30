@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.11.29-local-motion'
+VERSION = '2026.11.30-cozy-homes'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -278,6 +278,7 @@ def startup():
     auth.init()
     community.init()
     community_world.init()
+    community_world.avatars.recover()
     for path in wardrobe.JOBS.glob('*/job.json'):
         job = wardrobe.read_json(path)
         if job.get('status') in ('queued', 'running'):
@@ -352,6 +353,8 @@ def bootstrap(request: Request):
     guest = auth.guest(request.cookies.get('dollfit_guest'))
     profiles = []
     if user:
+        with auth.db() as member_conn:
+            user['display_name']=community.find_user(member_conn,user['id'],user['id'],allow_self=True)['display_name']
         for path in PROFILES.glob('*/profile.json'):
             record = wardrobe.read_json(path)
             if record.get('owner_id') == user['id']:
@@ -364,7 +367,7 @@ def bootstrap(request: Request):
         'tripo_base': tripo.base_url(), 'tripo_provider': tripo.provider_name(), 'quality': 'highest',
         'tripo_face_counts': tripo.seller.FACE_COUNTS if tripo.provider_name() == 'seller' else [],
         'quality_label': '最高质量 · 150万面' if tripo.provider_name() == 'seller' else '最高质量 · 官方超清档',
-        'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'cloud': True, 'version': VERSION,
+        'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
         'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
                      'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True}})
@@ -669,8 +672,14 @@ async def api_post(path: str, request: Request):
         expected = auth.csrf(session if user else guest)
         if not hmac.compare_digest(request.headers.get('X-DollFit-Token', ''), expected):
             return fail('页面验证已失效，请刷新后重试。', 403)
-        if path in ('auth/login', 'auth/register'):
+        if path in ('auth/login', 'auth/register','auth/play'):
             auth.rate_limit(request.client.host if request.client else 'unknown')
+            if path=='auth/play':
+                if os.environ.get('WORLD_TEST_MODE','true').lower()!='true':raise PermissionError('测试入口已关闭。')
+                if not user:user=await run_in_threadpool(auth.play,body.get('nickname',''))
+                response=JSONResponse({'user':user})
+                response.set_cookie(COOKIE,auth.new_session(user),httponly=True,secure=SECURE_COOKIE,samesite='lax',max_age=14*86400)
+                return response
             name, password = body.get('username', ''), body.get('password', '')
             if not isinstance(name, str) or not isinstance(password, str) or len(password) > 128:
                 raise ValueError('用户名或密码无效。')

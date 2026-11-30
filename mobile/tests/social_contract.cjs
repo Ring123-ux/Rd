@@ -59,8 +59,17 @@ function nativeClient() {
 
 async function main() {
   const alice = nativeClient(), bob = nativeClient();
-  const a = (await alice.api.authenticate(false, { username: 'previewowner', password: 'DollFit-local-preview-only' })).user;
-  const b = (await bob.api.authenticate(false, { username: 'previewfriend', password: 'DollFit-local-preview-only' })).user;
+  const quick = process.env.DOLLFIT_TEST_NICKNAME === 'true';
+  const a = (await (quick ? alice.api.enterTest('原生昵称联调') : alice.api.authenticate(false, { username: 'previewowner', password: 'DollFit-local-preview-only' }))).user;
+  const b = (await (quick ? bob.api.enterTest('原生昵称联调') : bob.api.authenticate(false, { username: 'previewfriend', password: 'DollFit-local-preview-only' }))).user;
+  if (quick) {
+    assert.notEqual(a.id, b.id);
+    assert.equal((await alice.api.bootstrap()).user.id, a.id);
+    const token = 'c'.repeat(32), town = await alice.social.worldWrite('join', {client_id:token});
+    const layout = town.visiting.room_layout; layout.wall = 'sky';
+    const saved = await alice.social.worldWrite('room-save', {client_id:token,revision:town.visiting.layout_revision,layout});
+    assert.equal(saved.room_layout.wall, 'sky');
+  }
   assert.equal(alice.api.getMeasurementFields().length, 13);
   if(!(await alice.social.contacts()).friends.some(member=>member.id===b.id)){
     await alice.social.friend(b.id,'request');

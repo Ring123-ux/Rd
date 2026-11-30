@@ -250,5 +250,27 @@
     "native_real_device_verified": false,
     "new_paid_generations": 0,
     "render_deployed_verified": false
+  },
+  "cozy_homes_release": {
+    "version": "2026.11.30-cozy-homes",
+    "backend_checks_passed": 62,
+    "frontend_native_checks_passed": 73,
+    "new_backend_cozy_checks": 6,
+    "wxml_files_compiled": 23,
+    "wxss_files_compiled": 18,
+    "native_real_http_contract": true,
+    "nickname_entry_no_password_or_invitation": true,
+    "same_nickname_cannot_take_over_an_account": true,
+    "browser_session_and_saved_layout_verified": true,
+    "browser_mobile_viewport": "390x844",
+    "browser_document_height_equals_viewport": true,
+    "browser_console_errors": 0,
+    "shared_room_map_motion_modules_identical": true,
+    "original_handoff_files_synced": 11,
+    "avatar_provider_generation_mocked": true,
+    "new_paid_generations": 0,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "render_deployed_verified": false
   }
 }

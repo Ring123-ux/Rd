@@ -7,12 +7,14 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.11.29-local-motion" />
+    <meta name="dollfit-frontend-version" content="2026.11.30-cozy-homes" />
     <title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261128-world" />
-    <script defer src="world-map.js?v=20261128-world"></script>
+    <link rel="stylesheet" href="world.css?v=20261130-cozy" />
+    <script defer src="world-room.js?v=20261130"></script>
+    <script defer src="world-map.js?v=20261130"></script>
+    <script defer src="world-features.js?v=20261130"></script>
     <script defer src="world-motion.js?v=20261129-local"></script>
-    <script defer src="world.js?v=20261129-local"></script>
+    <script defer src="world.js?v=20261130"></script>
   </head>
   <body>
     <header class="world-header">
@@ -27,7 +29,7 @@
         ><button id="account">登录 / 注册</button>
       </nav>
     </header>
-    <main id="game" aria-label="像素小世界">
+    <main id="game" aria-label="小屋与小镇">
       <canvas
         id="town"
         tabindex="0"
@@ -48,7 +50,7 @@
           推开家门遇见娃友，回到家里设计新衣。<br />一间小家，一柜喜欢，一点慢生活。
         </p>
         <div class="welcome-actions">
-          <button class="primary" id="join">登录并领取小家</button
+          <button class="primary" id="join">输入昵称，进入小世界</button
           ><button id="preview">先逛示意小镇</button>
         </div>
         <small
@@ -73,9 +75,7 @@
       <button class="interact" id="interact" hidden>
         <kbd>E</kbd><span>互动</span>
       </button>
-      <div class="map-caption" id="map-caption">
-        原创像素小镇 · 点击地面行走
-      </div>
+      <div class="map-caption" id="map-caption">慢生活小镇 · 点击地面行走</div>
     </main>
     <footer class="world-dock" aria-label="小世界快捷操作">
       <button id="go-home"><span aria-hidden="true">⌂</span>回小家</button
@@ -107,10 +107,21 @@
       </div>
       <p id="auth-context">登录后回到小镇，继续刚才的操作。</p>
       <div class="auth-tabs">
-        <button data-auth="login" aria-pressed="true">登录</button
+        <button data-auth="play" aria-pressed="true">昵称进入</button>
+        <button data-auth="login" aria-pressed="false">已有账号</button
         ><button data-auth="register" aria-pressed="false">注册</button>
       </div>
       <form id="auth-form">
+        <label id="nickname-label" hidden
+          >你的昵称<input
+            id="auth-nickname"
+            maxlength="24"
+            autocomplete="nickname"
+            placeholder="给小镇留一个喜欢的名字"
+        /></label>
+        <p id="test-entry-help" hidden>
+          测试版无需密码和邀请码。本设备会记住身份；清除浏览器数据或换设备会创建新身份，同名不会进入别人的账号。
+        </p>
         <label
           >用户名<input
             id="auth-name"

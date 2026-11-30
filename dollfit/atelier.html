@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="atelier.css?v=20261128-ux" />
     <script defer src="studio-ui.js?v=20261127-studio"></script>
     <script defer src="atelier-preview.js?v=20261128-ux"></script>
-    <script defer src="atelier.js?v=20261128-ux"></script>
+    <script defer src="atelier.js?v=20261130-test"></script>
     <script defer src="atelier-motion.js?v=20261128-ux"></script>
   </head>
   <body class="atelier-page" id="studio-top">
@@ -330,6 +330,7 @@
         </div>
         <p id="auth-context">登录后会留在当前页面。</p>
         <div class="auth-modes" role="group" aria-label="登录方式">
+          <button type="button" data-auth-mode="play" hidden>昵称进入</button>
           <button type="button" data-auth-mode="login" aria-pressed="true">
             登录</button
           ><button type="button" data-auth-mode="register" aria-pressed="false">
@@ -337,6 +338,7 @@
           </button>
         </div>
         <p id="auth-error" role="alert" hidden></p>
+        <p id="test-entry-help" class="auth-help" hidden>测试版无需密码或邀请码。本设备记住身份；换设备会创建新身份，同名不会进入别人的账号。</p>
         <label
           >用户名<input
             id="auth-username"

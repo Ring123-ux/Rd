@@ -107,6 +107,7 @@ module.exports = {
   importDesign, retryDesign, downloadTailoring, downloadCover,
   WEBSITE_URL,
   connection,
+  enterTest: async (nickname) => updateOptions(await connection.enterTest(nickname)),
   bootstrap,
   authenticate,
   logout: connection.logout,

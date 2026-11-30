@@ -54,7 +54,10 @@ function load(api = {}) {
       Date: ClockDate,
       setInterval: () => 0,
       clearInterval() {},
+      clearTimeout() {},
+      setTimeout,
       require: (name) =>
+        name.endsWith('/world-features') ? require('../wechat/services/world-features') :
         name.endsWith("/world-map")
           ? map
           : name.endsWith("/world-motion")
@@ -169,4 +172,15 @@ test("native offline walking does not pretend house settings were saved", () => 
   p.stopMove();
   p.advance(160);
   assert.equal(p.scene.x, 10);
+});
+
+test("native test entry needs only a nickname and then opens the owned home",async()=>{
+ let named='';
+ const p=load({enterTest:async nickname=>{named=nickname;return{user:{id:owner}};},worldWrite:async action=>{assert.equal(action,'join');return state();}});
+ p.account={test_entry:true,user:null};p.setData({nickname:'棉花糖',intro:true});
+ await p.join();assert.equal(named,'棉花糖');assert.equal(p.data.intro,false);assert.equal(p.data.signed,true);
+});
+test("native empty nickname does not create an account or move to a password form",async()=>{
+ let requests=0;const p=load({enterTest:async()=>{requests++;}});p.account={test_entry:true,user:null};p.setData({nickname:'  ',intro:true});
+ await p.join();assert.equal(requests,0);assert.match(p.data.error,/昵称/);assert.equal(p.data.intro,true);
 });

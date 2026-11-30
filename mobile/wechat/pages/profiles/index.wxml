@@ -7,7 +7,7 @@
 
   <block wx:elif="{{account}}">
     <view class="account-line">
-      <text class="muted">已登录为 {{account.name}}</text>
+      <text class="muted">已登录为 {{account.display_name || account.name}}</text>
       <button class="link-button" disabled="{{busy}}" bindtap="logout">退出登录</button>
     </view>
     <button class="primary" disabled="{{busy}}" bindtap="createProfile">新建娃娃档案</button>
@@ -19,7 +19,7 @@
     <button wx:if="{{error}}" class="secondary" disabled="{{busy}}" bindtap="refresh">重新读取档案</button>
   </block>
 
-  <form wx:else class="card" bindsubmit="submitAccount">
+  <form wx:elif="{{testEntry && !advanced}}" class="card" bindsubmit="submitTest"><view class="section-title">欢迎来到娃衣小筑</view><label class="field"><text>你的昵称</text><input name="nickname" maxlength="24" placeholder="输入喜欢的名字即可加入" disabled="{{busy}}"/></label><view class="muted">测试版无需密码和邀请码，本设备记住身份。同名不会进入别人的账号；换设备会创建新身份。</view><button class="primary" form-type="submit" loading="{{busy}}" disabled="{{busy}}">进入我的小世界</button><button class="link-button" bindtap="toggleAdvanced">已有账号登录</button></form><form wx:else class="card" bindsubmit="submitAccount">
     <view class="section-title">{{register ? '邀请码注册' : '登录娃衣小筑'}}</view>
     <view class="muted">使用娃衣小筑网站账号查看你的娃娃档案。</view>
     <label class="field">

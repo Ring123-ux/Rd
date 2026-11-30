@@ -138,6 +138,16 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
     return state;
   }
 
+  async function enterTest(nickname) {
+    await bootstrap();
+    const result = await request('auth/play', { nickname });
+    const state = await bootstrap();
+    if (!result.user || !state.user || result.user.id !== state.user.id) {
+      clearSession(); throw new Error('身份未能保存，请重试。');
+    }
+    return state;
+  }
+
   async function logout() {
     const state = await bootstrap();
     if (state.user) await request('auth/logout', {});
@@ -164,7 +174,7 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
 
   async function download(path, filePath) {
     const key = (cookies.dollfit_session || '') + ':' + path;
-    const cacheable = /^\/media\//.test(path) || /^\/api\/social\/(photo|member-media|message-photo|group-photo)\//.test(path);
+    const cacheable = /^\/api\/social\/world\/avatar-media\//.test(path) || /^\/media\//.test(path) || /^\/api\/social\/(photo|member-media|message-photo|group-photo)\//.test(path);
     const cached = cacheable && mediaCache.get(key);
     if (cached) {
       const exists = await new Promise(resolve => wx.getFileSystemManager().access({
@@ -210,7 +220,7 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
     }));
   }
 
-  return { bootstrap, authenticate, logout, hasSession, read, write, download };
+  return { bootstrap, authenticate, enterTest, logout, hasSession, read, write, download };
 }
 
 module.exports = { createConnection };
