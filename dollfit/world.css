@@ -973,6 +973,54 @@ dialog::backdrop {
 }
 
 /* Compact decoration tools keep the room visible on touch screens. */
+.camera-controls {
+  position: absolute;
+  top: 78px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 20px;
+  background: #fffdf9ed;
+  box-shadow: 0 5px 24px #51423818;
+  z-index: 5;
+  color: #67515c;
+}
+.camera-controls button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.camera-controls span {
+  min-width: 44px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.camera-controls button:hover {
+  background: #f0e3e8;
+}
+#town {
+  cursor: grab;
+  user-select: none;
+}
+#town.panning {
+  cursor: grabbing;
+}
+@media (max-width: 760px) {
+  .camera-controls {
+    top: 92px;
+    right: 12px;
+    gap: 0;
+    padding: 3px;
+  }
+  .camera-controls button {
+    padding: 5px 8px;
+  }
+}
 .room-editor {
   position: absolute;
   bottom: 0;

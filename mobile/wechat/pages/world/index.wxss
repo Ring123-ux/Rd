@@ -30,6 +30,30 @@ page {
   overflow: hidden;
   font-size: 28rpx;
 }
+.town-camera {
+  position: absolute;
+  top: 158rpx;
+  right: 24rpx;
+  display: flex;
+  align-items: center;
+  padding: 6rpx;
+  background: #fffdf9ed;
+  border-radius: 26rpx;
+  z-index: 3;
+  box-shadow: 0 6rpx 24rpx #51423818;
+}
+.town-screen .town-camera button {
+  min-height: 72rpx;
+  padding: 14rpx 15rpx;
+  font-size: 25rpx;
+  border: 0;
+  background: transparent;
+}
+.town-camera text {
+  min-width: 80rpx;
+  text-align: center;
+  font-size: 24rpx;
+}
 .town-canvas {
   position: absolute;
   inset: 0 0 150rpx;

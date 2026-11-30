@@ -25,7 +25,8 @@ async function page(signed = false, settings = {}) {
   let clock = 10000,
     raf,
     finishSync;
-  const draws = [];
+  const draws = [],
+    cameraViews = [];
   w.Date.now = () => clock;
   const home = {
     owner: { id: owner, display_name: "本机测试" },
@@ -144,11 +145,16 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-room.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "mosslight-art.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-art.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
-  w.DollTown.draw = (ctx, s) => {
+  w.DollTown.draw = (ctx, s, width, height, options) => {
     draws.push(s);
-    return { at: (x, y) => [x, y] };
+    cameraViews.push({ ...options.camera });
+    return {
+      ...map.projection(s, width, height, options.camera),
+      hit: () => null,
+    };
   };
   w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world.js"), "utf8"));
@@ -172,6 +178,7 @@ async function page(signed = false, settings = {}) {
     },
     poll: () => timers[0].callback(true),
     self: () => draws.at(-1)?.players.find((p) => p.user.id === owner),
+    camera: () => cameraViews.at(-1),
     resolveSync() {
       finishSync?.();
     },
@@ -561,4 +568,126 @@ test("isometric projection converts ground cells without losing coordinates", ()
       "utf8",
     ),
   );
+});
+const pointer = (w, target, type, x, y, id = 1) => {
+  const e = new w.Event(type, { bubbles: true, cancelable: true });
+  Object.assign(e, {
+    clientX: x,
+    clientY: y,
+    pointerId: id,
+    pointerType: "mouse",
+    button: 0,
+  });
+  target.dispatchEvent(e);
+};
+test("web drag pans without walking or sending commands, including a drag back to the start", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    const canvas = p.w.document.querySelector("#town");
+    canvas.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 900,
+      height: 600,
+    });
+    await p.advance(32);
+    const before = JSON.stringify(p.self()),
+      view = { ...p.camera() },
+      requests = p.calls.length;
+    pointer(p.w, canvas, "pointerdown", 400, 320);
+    pointer(p.w, canvas, "pointermove", 470, 360);
+    await p.advance(32);
+    assert.notEqual(p.camera().cx, view.cx);
+    pointer(p.w, canvas, "pointermove", 400, 320);
+    pointer(p.w, canvas, "pointerup", 400, 320);
+    await p.advance(32);
+    assert.equal(JSON.stringify(p.self()), before);
+    assert.equal(p.calls.length, requests);
+  } finally {
+    p.close();
+  }
+});
+test("web wheel, reset and locate controls change only the local camera", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    const canvas = p.w.document.querySelector("#town");
+    canvas.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 900,
+      height: 600,
+    });
+    await p.advance(32);
+    const requests = p.calls.length;
+    const e = new p.w.WheelEvent("wheel", {
+      clientX: 500,
+      clientY: 300,
+      deltaY: -220,
+      cancelable: true,
+    });
+    canvas.dispatchEvent(e);
+    await p.advance(32);
+    assert.ok(e.defaultPrevented);
+    assert.ok(p.camera().zoom > 1);
+    p.click("#camera-reset");
+    await p.advance(32);
+    assert.equal(p.camera().zoom, 1);
+    p.click("#camera-locate");
+    await p.advance(32);
+    const view = { ...p.camera() };
+    const up = p.w.document.querySelector("[data-move=up]");
+    up.dispatchEvent(new p.w.Event("pointerdown"));
+    up.dispatchEvent(new p.w.Event("pointerup"));
+    await p.advance(160);
+    assert.deepEqual(p.camera(), view);
+    assert.equal(p.calls.length, requests);
+  } finally {
+    p.close();
+  }
+});
+test("web two-touch zoom and finger handoff never become a map action", async () => {
+  const p = await page(true);
+  try {
+    p.click("#join");
+    await p.settle();
+    const canvas = p.w.document.querySelector("#town");
+    canvas.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 900,
+      height: 600,
+    });
+    await p.advance(32);
+    const before = JSON.stringify(p.self()),
+      requests = p.calls.length;
+    const finger = (type, x, y, id) => {
+      const e = new p.w.Event(type, { bubbles: true, cancelable: true });
+      Object.assign(e, {
+        clientX: x,
+        clientY: y,
+        pointerId: id,
+        pointerType: "touch",
+        button: 0,
+      });
+      canvas.dispatchEvent(e);
+    };
+    finger("pointerdown", 300, 300, 1);
+    finger("pointerdown", 400, 300, 2);
+    finger("pointermove", 250, 300, 1);
+    finger("pointermove", 450, 300, 2);
+    await p.advance(32);
+    assert.equal(p.camera().zoom, 2);
+    finger("pointerup", 450, 300, 2);
+    finger("pointermove", 260, 320, 1);
+    finger("pointerup", 260, 320, 1);
+    await p.advance(32);
+    assert.equal(JSON.stringify(p.self()), before);
+    assert.equal(p.calls.length, requests);
+  } finally {
+    p.close();
+  }
 });

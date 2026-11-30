@@ -57,12 +57,15 @@ function load(api = {}) {
       clearTimeout() {},
       setTimeout,
       require: (name) =>
-        name.endsWith('/world-features') ? require('../wechat/services/world-features') :
-        name.endsWith("/world-map")
-          ? map
-          : name.endsWith("/world-motion")
-            ? Motion
-            : { forMode: () => api },
+        name.endsWith("/world-camera")
+          ? require("../wechat/services/world-camera")
+          : name.endsWith("/world-features")
+            ? require("../wechat/services/world-features")
+            : name.endsWith("/world-map")
+              ? map
+              : name.endsWith("/world-motion")
+                ? Motion
+                : { forMode: () => api },
     },
   );
   const p = {
@@ -174,13 +177,136 @@ test("native offline walking does not pretend house settings were saved", () => 
   assert.equal(p.scene.x, 10);
 });
 
-test("native test entry needs only a nickname and then opens the owned home",async()=>{
- let named='';
- const p=load({enterTest:async nickname=>{named=nickname;return{user:{id:owner}};},worldWrite:async action=>{assert.equal(action,'join');return state();}});
- p.account={test_entry:true,user:null};p.setData({nickname:'棉花糖',intro:true});
- await p.join();assert.equal(named,'棉花糖');assert.equal(p.data.intro,false);assert.equal(p.data.signed,true);
+test("native test entry needs only a nickname and then opens the owned home", async () => {
+  let named = "";
+  const p = load({
+    enterTest: async (nickname) => {
+      named = nickname;
+      return { user: { id: owner } };
+    },
+    worldWrite: async (action) => {
+      assert.equal(action, "join");
+      return state();
+    },
+  });
+  p.account = { test_entry: true, user: null };
+  p.setData({ nickname: "棉花糖", intro: true });
+  await p.join();
+  assert.equal(named, "棉花糖");
+  assert.equal(p.data.intro, false);
+  assert.equal(p.data.signed, true);
 });
-test("native empty nickname does not create an account or move to a password form",async()=>{
- let requests=0;const p=load({enterTest:async()=>{requests++;}});p.account={test_entry:true,user:null};p.setData({nickname:'  ',intro:true});
- await p.join();assert.equal(requests,0);assert.match(p.data.error,/昵称/);assert.equal(p.data.intro,true);
+test("native empty nickname does not create an account or move to a password form", async () => {
+  let requests = 0;
+  const p = load({
+    enterTest: async () => {
+      requests++;
+    },
+  });
+  p.account = { test_entry: true, user: null };
+  p.setData({ nickname: "  ", intro: true });
+  await p.join();
+  assert.equal(requests, 0);
+  assert.match(p.data.error, /昵称/);
+  assert.equal(p.data.intro, true);
+});
+test("native single finger pans offline and dragging never routes the player", () => {
+  const p = load();
+  p.width = 390;
+  p.height = 650;
+  p.netOffline = true;
+  p.geometry = {
+    ...map.projection(p.scene, p.width, p.height, p.camera.get(p.scene)),
+    hit: () => null,
+  };
+  let routes = 0;
+  p.route = () => routes++;
+  const before = JSON.stringify(p.scene),
+    view = { ...p.camera.get(p.scene) };
+  p.touchStart({ touches: [{ x: 150, y: 300 }] });
+  p.touchMove({ touches: [{ x: 200, y: 350 }] });
+  p.touchMove({ touches: [{ x: 150, y: 300 }] });
+  p.touchEnd({ touches: [], changedTouches: [{ x: 150, y: 300 }] });
+  assert.equal(routes, 0);
+  assert.equal(JSON.stringify(p.scene), before);
+  p.touchStart({ touches: [{ x: 150, y: 300 }] });
+  p.touchMove({ touches: [{ x: 200, y: 350 }] });
+  p.touchEnd({ touches: [], changedTouches: [{ x: 200, y: 350 }] });
+  assert.notEqual(p.camera.get(p.scene).cx, view.cx);
+  assert.equal(routes, 0);
+});
+test("native pinch and interrupted touches cannot trigger walking or leave a furniture drag active", () => {
+  const p = load();
+  p.width = 390;
+  p.height = 650;
+  p.geometry = {
+    ...map.projection(p.scene, p.width, p.height, p.camera.get(p.scene)),
+    hit: () => null,
+  };
+  let routes = 0;
+  p.route = () => routes++;
+  p.touchStart({ touches: [{ x: 100, y: 300 }] });
+  p.touchStart({
+    touches: [
+      { x: 100, y: 300 },
+      { x: 200, y: 300 },
+    ],
+  });
+  p.touchMove({
+    touches: [
+      { x: 50, y: 300 },
+      { x: 250, y: 300 },
+    ],
+  });
+  assert.equal(p.data.cameraZoom, "200%");
+  p.touchEnd({
+    touches: [{ x: 50, y: 300 }],
+    changedTouches: [{ x: 250, y: 300 }],
+  });
+  p.touchEnd({ touches: [], changedTouches: [{ x: 50, y: 300 }] });
+  assert.equal(routes, 0);
+  p.touchStart({ touches: [{ x: 150, y: 300 }] });
+  p.cancelTouch();
+  p.touchEnd({ touches: [], changedTouches: [{ x: 150, y: 300 }] });
+  assert.equal(routes, 0);
+  p.touchStart({ touches: [{ x: 150, y: 300 }] });
+  p.touchEnd({ touches: [], changedTouches: [{ x: 150, y: 300 }] });
+  assert.equal(routes, 1);
+});
+test("native pinching during decoration cancels furniture dragging without changing the saved draft", () => {
+  const p = load();
+  p.width = 390;
+  p.height = 650;
+  p.setData({ editing: true });
+  p.draft = require("../wechat/services/world-room").initial();
+  const bed = p.draft.items.find((i) => i.type === "bed");
+  p.geometry = {
+    ...map.projection(p.scene, p.width, p.height, p.camera.get(p.scene)),
+    hit: () => ({ itemId: bed.id }),
+  };
+  const before = JSON.stringify(p.draft);
+  p.touchStart({ touches: [{ x: 100, y: 300 }] });
+  assert.ok(p.drag);
+  p.touchStart({
+    touches: [
+      { x: 100, y: 300 },
+      { x: 200, y: 300 },
+    ],
+  });
+  assert.equal(p.drag, null);
+  p.touchMove({
+    touches: [
+      { x: 60, y: 280 },
+      { x: 240, y: 320 },
+    ],
+  });
+  p.touchEnd({
+    touches: [],
+    changedTouches: [
+      { x: 60, y: 280 },
+      { x: 240, y: 320 },
+    ],
+  });
+  assert.equal(JSON.stringify(p.draft), before);
+  assert.ok(p.camera.get(p.scene).zoom > 1);
 });

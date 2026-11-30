@@ -275,8 +275,8 @@
         });
       }
       function pointer(e, hit, at) {
-        if (!draft) return false;
-        selected = hit?.itemId || selected;
+        if (!draft || !hit?.itemId) return false;
+        selected = hit.itemId;
         const i = draft.items.find((i) => i.id === selected);
         if (i) {
           drag = { id: i.id, dx: at[0] - i.x, dy: at[1] - i.y };
@@ -285,18 +285,17 @@
         render();
         return true;
       }
-      U.canvas.addEventListener("pointermove", (e) => {
+      function movePointer(e) {
         if (!draft || !drag) return;
         const r = U.canvas.getBoundingClientRect(),
           at = U.getGeometry().at(e.clientX - r.left, e.clientY - r.top),
           i = draft.items.find((i) => i.id === drag.id),
           next = { ...i, x: at[0] - drag.dx, y: at[1] - drag.dy };
         if (R.fits(draft, next, occupied())) Object.assign(i, next);
-      });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-        U.canvas.addEventListener(type, () => {
-          drag = null;
-        });
+      }
+      function endPointer() {
+        drag = null;
+      }
       async function avatarDetail(jid) {
         const job = await U.read("world/avatar/" + jid),
           box = U.open(
@@ -467,6 +466,8 @@
         decorate,
         avatars,
         pointer,
+        movePointer,
+        endPointer,
         cancel,
         editing: () => !!draft,
         draft: () => draft,

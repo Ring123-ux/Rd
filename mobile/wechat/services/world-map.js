@@ -1,9 +1,18 @@
-/* Original soft isometric art and shared geometry. No external game assets. */
+/* Shared isometric geometry, local camera, and authorized Mosslight artwork. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports)
-    module.exports = factory(require("./world-room"), require("./world-art"));
-  else root.DollTown = factory(root.DollRoom, root.DollTownArt);
-})(typeof window === "object" ? window : this, function (Room, Art) {
+    module.exports = factory(
+      require("./world-room"),
+      require("./world-art"),
+      require("./world-camera"),
+    );
+  else
+    root.DollTown = factory(
+      root.DollRoom,
+      root.DollTownArt,
+      root.DollTownCamera,
+    );
+})(typeof window === "object" ? window : this, function (Room, Art, Camera) {
   "use strict";
   const lots = [3, 11, 19].flatMap((y) => [4, 14, 24, 34].map((x) => [x, y])),
     shops = [4, 14, 24, 34].map((x) => [x, 27, 6, 4]);
@@ -133,33 +142,11 @@
           Math.abs(b.y - s.y),
       )[0];
   }
-  function projection(s, width, height) {
-    const city = s.room === "city",
-      u = city
-        ? Math.max(13, Math.min(25, width / 35))
-        : Math.max(3, Math.min((width - 30) / 42, (height - 75) / 27, 26)),
-      v = u * 0.5,
-      ox = city ? width / 2 - (s.x - s.y) * u : width / 2 - 3 * u,
-      oy = city
-        ? height * 0.58 - (s.x + s.y) * v
-        : Math.max(40, (height - 26 * v) / 2);
-    return {
-      u,
-      v,
-      ox,
-      oy,
-      project(x, y, z = 0) {
-        return [ox + (x - y) * u, oy + (x + y) * v - z * u];
-      },
-      at(px, py) {
-        const a = (px - ox) / u,
-          b = (py - oy) / v;
-        return [Math.floor((a + b) / 2), Math.floor((b - a) / 2)];
-      },
-    };
+  function projection(s, width, height, view) {
+    return Camera.projection(s, width, height, view);
   }
   function draw(ctx, s, width, height, opt = {}) {
-    const g = projection(s, width, height),
+    const g = projection(s, width, height, opt.camera),
       { u, v } = g,
       city = s.room === "city",
       room =

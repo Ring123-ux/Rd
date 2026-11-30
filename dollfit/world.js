@@ -56,6 +56,10 @@
   }
   let extras;
   const motion = DollTownMotion.create(state);
+  const camera = DollTownCamera.create(),
+    cameraGesture = DollTownCamera.gesture(camera),
+    pointers = new Map();
+  let furniturePointer = null;
   let motionSequence = 0,
     netOffline = false,
     retryAt = 0,
@@ -164,6 +168,8 @@
     return task;
   }
   function clearPrivate() {
+    camera.clear();
+    cancelCameraGesture();
     active = false;
     mode = "preview";
     path = [];
@@ -277,6 +283,7 @@
       destination = null;
       pendingPoint = null;
       if (changed) {
+        cancelCameraGesture();
         visuals.clear();
         sceneEpoch++;
       }
@@ -362,6 +369,7 @@
     };
   }
   function updateScene() {
+    cameraLabel();
     const own = state.room === "home:" + myId();
     $("#scene-name").textContent =
       state.room === "city"
@@ -384,8 +392,8 @@
         : "示意游览 · 未联网";
     $("#map-caption").textContent =
       mode === "live"
-        ? "点击行走 · 方向键 / WASD · E 互动"
-        : "示意地图 · 不展示虚构在线玩家";
+        ? "拖动浏览 · 滚轮 / 双指缩放 · 轻点行走"
+        : "示意地图 · 拖动浏览 · 滚轮 / 双指缩放";
     const near = active ? map.nearest(state) : null;
     $("#interact").hidden = !near;
     $("#interact span").textContent = near ? near.title : "互动";
@@ -1232,6 +1240,10 @@
         "点空地自动绕开建筑和家具；点击门牌会走到门前。方向键、WASD 或屏幕方向键走动，E 打开附近物品，Esc 停止行走。",
       ],
       [
+        "视角与总览",
+        "小镇默认总览，走路时画面保持不动。电脑滚轮以鼠标位置缩放，拖动地图浏览；手机单指拖动、双指缩放。轻点才会行走或互动；总览恢复完整场景，定位我只把视角对准人物一次。装修时拖家具可摆放，拖空地可移动画面，电脑也可按住 Shift 拖动画面。",
+      ],
+      [
         "衣柜与书桌",
         "自己的衣柜打开原工作台，档案、四视图、3D 和设计功能都保留。别人的衣柜只展示其主动公开的穿搭。",
       ],
@@ -1366,12 +1378,11 @@
       if (!document.querySelector("dialog[open]"))
         canvas.focus({ preventScroll: true });
     });
-  canvas.addEventListener("pointerdown", (e) => {
+  function tapMap(px, py) {
     if (!active || document.querySelector("dialog[open]")) return;
-    const r = canvas.getBoundingClientRect(),
-      [x, y] = geometry.at(e.clientX - r.left, e.clientY - r.top);
-    const hit = geometry.hit?.(e.clientX - r.left, e.clientY - r.top);
-    if (extras?.pointer(e, hit, [x, y])) return;
+    if (extras?.editing() || !geometry) return;
+    const [x, y] = geometry.at(px, py),
+      hit = geometry.hit?.(px, py);
     if (hit?.player && hit.player.user.id !== myId()) {
       run(null, () => person(hit.player.user.id));
       return;
@@ -1402,7 +1413,130 @@
         );
     route(point ? [point.x, point.y] : [x, y], point);
     canvas.focus({ preventScroll: true });
+  }
+  function cameraSize() {
+    const r = canvas.getBoundingClientRect();
+    return [r.width, r.height];
+  }
+  function cameraLabel() {
+    $("#camera-zoom").textContent =
+      Math.round(camera.get(state).zoom * 100) + "%";
+  }
+  function cancelCameraGesture() {
+    pointers.clear();
+    cameraGesture.cancel();
+    furniturePointer = null;
+    extras?.endPointer();
+    canvas.classList.remove("panning");
+  }
+  function pointerPosition(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (
+      document.querySelector("dialog[open]") ||
+      (e.pointerType === "mouse" && ![0, 1].includes(e.button))
+    )
+      return;
+    e.preventDefault();
+    const p = pointerPosition(e);
+    pointers.set(e.pointerId, p);
+    canvas.setPointerCapture?.(e.pointerId);
+    if (
+      pointers.size === 1 &&
+      active &&
+      geometry &&
+      e.button !== 1 &&
+      !e.shiftKey &&
+      extras?.editing()
+    ) {
+      const hit = geometry.hit?.(p.x, p.y);
+      if (hit?.itemId && extras.pointer(e, hit, geometry.at(p.x, p.y))) {
+        furniturePointer = e.pointerId;
+        return;
+      }
+    }
+    extras?.endPointer();
+    furniturePointer = null;
+    cameraGesture.start(state, [...pointers.values()]);
   });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = pointerPosition(e);
+    pointers.set(e.pointerId, p);
+    if (furniturePointer === e.pointerId && pointers.size === 1) {
+      extras?.movePointer(e);
+      return;
+    }
+    if (cameraGesture.move(state, ...cameraSize(), [...pointers.values()])) {
+      canvas.classList.add("panning");
+      cameraLabel();
+    }
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = pointerPosition(e);
+    if (furniturePointer === e.pointerId) {
+      extras?.endPointer();
+      furniturePointer = null;
+      pointers.delete(e.pointerId);
+      cameraGesture.cancel();
+      return;
+    }
+    pointers.set(e.pointerId, p);
+    cameraGesture.move(state, ...cameraSize(), [...pointers.values()]);
+    pointers.delete(e.pointerId);
+    const tap = cameraGesture.end([...pointers.values()]);
+    if (!pointers.size) canvas.classList.remove("panning");
+    cameraLabel();
+    if (tap && e.button !== 1) tapMap(p.x, p.y);
+  });
+  for (const event of ["pointercancel", "lostpointercapture"])
+    canvas.addEventListener(event, (e) => {
+      if (pointers.has(e.pointerId)) cancelCameraGesture();
+    });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      const p = pointerPosition(e),
+        [w, h] = cameraSize();
+      const delta =
+        e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1);
+      camera.zoomAt(
+        state,
+        w,
+        h,
+        Math.exp(-Math.max(-600, Math.min(600, delta)) * 0.002),
+        p.x,
+        p.y,
+      );
+      extras?.endPointer();
+      furniturePointer = null;
+      cameraLabel();
+    },
+    { passive: false },
+  );
+  $("#camera-in").onclick = () => {
+    camera.zoomAt(state, ...cameraSize(), 1.25);
+    cameraLabel();
+  };
+  $("#camera-out").onclick = () => {
+    camera.zoomAt(state, ...cameraSize(), 0.8);
+    cameraLabel();
+  };
+  $("#camera-reset").onclick = () => {
+    cancelCameraGesture();
+    camera.reset(state);
+    cameraLabel();
+  };
+  $("#camera-locate").onclick = () => {
+    cancelCameraGesture();
+    camera.locate(state);
+    cameraLabel();
+  };
   const directions = {
     ArrowUp: "up",
     ArrowDown: "down",
@@ -1445,6 +1579,7 @@
     if (directions[e.key] || directions[e.key.toLowerCase()]) motion.release();
   });
   window.addEventListener("blur", () => {
+    cancelCameraGesture();
     motion.pause();
     held = "";
     path = [];
@@ -1468,6 +1603,7 @@
     });
   });
   function resize() {
+    cancelCameraGesture();
     const r = canvas.getBoundingClientRect(),
       dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(r.width * dpr);
@@ -1499,6 +1635,7 @@
             };
           });
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
+        camera: camera.get(state),
         artImages,
         images: spriteImages,
         layout: extras?.draft(),

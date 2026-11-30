@@ -1,5 +1,6 @@
 <view class="town-screen">
-  <canvas type="2d" id="town" class="town-canvas" bindtouchstart="touchStart" bindtouchmove="touchDecor" bindtouchend="tapMap"></canvas>
+  <canvas type="2d" id="town" class="town-canvas" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
+  <view wx:if="{{!intro && !sheet}}" class="town-camera"><button data-factor="0.8" bindtap="zoomCamera" aria-label="缩小地图">−</button><text>{{cameraZoom}}</text><button data-factor="1.25" bindtap="zoomCamera" aria-label="放大地图">＋</button><button bindtap="resetCamera">总览</button><button bindtap="locateCamera">定位我</button></view>
   <view class="town-badge"><text>{{scene}}</text><text class="town-small">{{presence}}</text></view>
   <button class="town-neighbors" bindtap="showNeighbors">街坊</button>
   <view wx:if="{{error}}" class="town-error"><text>{{error}}</text><button bindtap="reconnect" loading="{{busy}}">重新连接</button></view>

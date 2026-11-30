@@ -1,5 +1,6 @@
 const map = require("../../services/world-map");
 const Motion = require("../../services/world-motion");
+const Camera = require("../../services/world-camera");
 const social = require("../../services/social");
 const cozy = require("../../services/world-features");
 const vectors = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
@@ -68,11 +69,14 @@ Page({
     testEntry: true,
     signed: false,
     editing: false,
+    cameraZoom: "100%",
   },
   onLoad() {
     this.api = social.forMode(false);
     this.scene = preview();
     this.motion = Motion.create(this.scene);
+    this.camera = Camera.create();
+    this.cameraGesture = Camera.gesture(this.camera);
     this.motionSequence = 0;
     this.netOffline = false;
     this.retryAt = 0;
@@ -89,6 +93,13 @@ Page({
     this.command = Promise.resolve();
   },
   onReady() {
+    this.resizeCanvas();
+  },
+  onResize() {
+    this.cancelTouch();
+    this.resizeCanvas();
+  },
+  resizeCanvas() {
     wx.createSelectorQuery()
       .in(this)
       .select("#town")
@@ -131,6 +142,7 @@ Page({
     this.stop();
   },
   stop() {
+    this.cancelTouch();
     clearTimeout(this.avatarTimer);
     if (this.data.editing) this.cancelDecor();
     this.visible = false;
@@ -227,6 +239,7 @@ Page({
     this.setData({ intro: false });
   },
   update() {
+    this.cameraLabel();
     const s = this.scene,
       me = this.live ? this.account.user.id : "preview",
       near = map.nearest(s);
@@ -272,6 +285,7 @@ Page({
       next.room !== this.scene.room ||
       next.neighborhood !== this.scene.neighborhood
     ) {
+      this.cancelTouch();
       this.path = [];
       this.point = null;
       this.visuals.clear();
@@ -383,6 +397,7 @@ Page({
       this.width,
       this.height - (this.data.editing ? 190 : 0),
       {
+        camera: this.camera.get(this.scene),
         myId: this.live ? this.account.user.id : "preview",
         tile: 29,
         time,
@@ -410,8 +425,8 @@ Page({
     this.frame = this.canvas.requestAnimationFrame(loop);
   },
   touchStart(e) {
-    this.touch = e.touches[0];
-    if (this.data.editing && this.geometry) {
+    if (this.data.intro || this.data.sheet || !this.geometry) return;
+    if (this.data.editing && this.geometry && e.touches.length === 1) {
       const t = e.touches[0],
         hit = this.geometry.hit(t.x, t.y),
         at = this.geometry.at(t.x, t.y);
@@ -419,9 +434,66 @@ Page({
         this.setData({ selected: hit.itemId });
         const i = this.draft.items.find((i) => i.id === hit.itemId);
         this.drag = { dx: at[0] - i.x, dy: at[1] - i.y };
+        this.cameraGesture.cancel();
+        return;
       }
+    }
+    this.drag = null;
+    this.cameraGesture.start(this.scene, e.touches);
+  },
+  cameraSize() {
+    return [this.width, this.height - (this.data.editing ? 190 : 0)];
+  },
+  cameraLabel() {
+    const cameraZoom = Math.round(this.camera.get(this.scene).zoom * 100) + "%";
+    if (cameraZoom !== this.data.cameraZoom) this.setData({ cameraZoom });
+  },
+  zoomCamera(e) {
+    this.camera.zoomAt(
+      this.scene,
+      ...this.cameraSize(),
+      Number(e.currentTarget.dataset.factor),
+    );
+    this.cameraLabel();
+  },
+  resetCamera() {
+    this.cancelTouch();
+    this.camera.reset(this.scene);
+    this.cameraLabel();
+  },
+  locateCamera() {
+    this.cancelTouch();
+    this.camera.locate(this.scene);
+    this.cameraLabel();
+  },
+  touchMove(e) {
+    if (this.data.intro || this.data.sheet || !this.geometry) return;
+    if (this.data.editing && this.drag && e.touches.length === 1)
+      return this.touchDecor(e);
+    if (e.touches.length > 1) this.drag = null;
+    this.cameraGesture.move(this.scene, ...this.cameraSize(), e.touches);
+    this.cameraLabel();
+  },
+  touchEnd(e) {
+    if (this.drag) {
+      this.drag = null;
+      this.cameraGesture.cancel();
       return;
     }
+    const remaining = e.touches || [];
+    if (!remaining.length && e.changedTouches?.length === 1)
+      this.cameraGesture.move(
+        this.scene,
+        ...this.cameraSize(),
+        e.changedTouches,
+      );
+    const tap = this.cameraGesture.end(remaining);
+    this.cameraLabel();
+    if (tap) this.tapMap(e);
+  },
+  cancelTouch() {
+    this.drag = null;
+    this.cameraGesture?.cancel();
   },
   tapMap(e) {
     if (this.data.editing) {
@@ -430,8 +502,6 @@ Page({
     }
     if (this.data.intro || this.data.sheet || !this.geometry) return;
     const t = e.changedTouches[0];
-    if (this.touch && Math.hypot(t.x - this.touch.x, t.y - this.touch.y) > 12)
-      return;
     const [x, y] = this.geometry.at(t.x, t.y),
       me = this.live ? this.account.user.id : "preview";
     const hit = this.geometry.hit?.(t.x, t.y);
@@ -786,7 +856,7 @@ Page({
     wx.showModal({
       title: "小镇生活指南",
       content:
-        "走路由设备本地计算，断网后当前场景仍可走动，联网后自动同步。进门、衣柜、聊天与保存需要联网。家门默认仅好友可进，衣柜只展示主动发布的穿搭，私人图、尺寸与 3D 不公开。卡住且联网时可点回家。",
+        "单指拖动浏览，双指缩放，轻点地面行走；总览恢复完整场景，定位我只对准人物一次，走路不会带动画面。装修时拖家具摆放、拖空地移视角。走路和视角由设备本地计算，当前场景断网可用；进门、衣柜、聊天与保存需要联网。私人图、尺寸与3D不会自动公开。",
       showCancel: false,
     });
   },

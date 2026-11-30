@@ -309,5 +309,34 @@
     "native_real_device_verified": false,
     "multiplayer_load_tested": false,
     "render_deployed_verified": false
+  },
+  "camera_release": {
+    "version": "2026.11.30-camera",
+    "frontend_native_checks_passed": 92,
+    "new_camera_regression_checks": 13,
+    "local_server_health_verified": true,
+    "original_handoff_wxml_compiled": 23,
+    "original_handoff_wxss_compiled": 18,
+    "original_handoff_files_synced": 5,
+    "shared_camera_and_renderer_identical": true,
+    "town_default_full_overview": true,
+    "camera_never_follows_walking": true,
+    "web_mouse_wheel_actual_browser_verified": true,
+    "web_drag_actual_browser_verified": true,
+    "browser_test_zoom_percent": 332,
+    "room_zoom_and_reset_verified": true,
+    "pinch_and_drag_logic_verified": true,
+    "pinch_does_not_route_or_move_furniture": true,
+    "camera_operations_do_not_submit_network_requests": true,
+    "browser_mobile_viewports": [
+      "390x844",
+      "320x568"
+    ],
+    "browser_no_page_overflow": true,
+    "browser_console_errors": 0,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }
