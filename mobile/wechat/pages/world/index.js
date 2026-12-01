@@ -2,6 +2,7 @@ const map = require("../../services/world-map");
 const Motion = require("../../services/world-motion");
 const Camera = require("../../services/world-camera");
 const Joystick = require("../../services/world-joystick");
+const Pets = require("../../services/world-pets");
 const social = require("../../services/social");
 const cozy = require("../../services/world-features");
 const vectors = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
@@ -38,6 +39,7 @@ function preview() {
 }
 Page({
   ...cozy,
+  ...require("../../services/world-cottage"),
   data: {
     live: false,
     ready: false,
@@ -79,6 +81,7 @@ Page({
     this.api = social.forMode(false);
     this.scene = preview();
     this.motion = Motion.create(this.scene);
+    this.companions = Pets.create();
     this.camera = Camera.create();
     this.cameraGesture = Camera.gesture(this.camera);
     this.joystickTouchId = null;
@@ -430,6 +433,14 @@ Page({
         time,
         target: this.target,
         images: this.spriteImages,
+        pets:
+          this.data.sheet || this.data.editing
+            ? []
+            : this.companions.update(
+                { ...this.scene, players },
+                this.live ? this.account.user.id : "preview",
+                now,
+              ),
         artImages: this.artImages,
         layout: this.draft,
         selected: this.data.selected,
@@ -536,6 +547,14 @@ Page({
     const [x, y] = this.geometry.at(t.x, t.y),
       me = this.live ? this.account.user.id : "preview";
     const hit = this.geometry.hit?.(t.x, t.y);
+    if (hit?.pet) {
+      if (hit.pet.ownerId === me) this.openPet();
+      else
+        this.player(
+          this.scene.players.find((p) => p.user.id === hit.pet.ownerId)?.user,
+        );
+      return;
+    }
     if (hit?.player && hit.player.user.id !== me) {
       this.player(hit.player.user);
       return;

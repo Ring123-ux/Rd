@@ -1,0 +1,529 @@
+{
+  "version": 2,
+  "name": "一间装着好梦的房间",
+  "template": "bedroom",
+  "time": "afternoon",
+  "weather": "sunny",
+  "season": "spring",
+  "stars": 0,
+  "claimed": [],
+  "pets": 0,
+  "photos": 0,
+  "tipSeen": false,
+  "sound": {
+    "muted": false,
+    "ambience": 0.25,
+    "effects": 0.5
+  },
+  "nextId": 22,
+  "style": "forest",
+  "roof": {
+    "type": "gable",
+    "color": "#75866a",
+    "chimney": true
+  },
+  "viewMode": "edit",
+  "activeLevel": 0,
+  "levels": [
+    {
+      "name": "1F · 起居层",
+      "height": 3.15,
+      "items": [
+        {
+          "id": "f1",
+          "type": "bed",
+          "x": 1.35,
+          "z": 1.55,
+          "rot": 0,
+          "color": "#9ead86",
+          "active": false
+        },
+        {
+          "id": "f2",
+          "type": "nightstand",
+          "x": 2.58,
+          "z": 0.75,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f3",
+          "type": "lamp",
+          "x": 2.58,
+          "z": 0.75,
+          "rot": 0,
+          "color": "#e6d4ac",
+          "active": true,
+          "supportId": "f2"
+        },
+        {
+          "id": "f4",
+          "type": "desk",
+          "x": 4.5,
+          "z": 0.55,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f5",
+          "type": "chair",
+          "x": 4.5,
+          "z": 1.5,
+          "rot": 2,
+          "color": "#99aa8b",
+          "active": false
+        },
+        {
+          "id": "f6",
+          "type": "books",
+          "x": 4.13,
+          "z": 0.57,
+          "rot": 0,
+          "color": "#aab79e",
+          "active": false,
+          "supportId": "f4"
+        },
+        {
+          "id": "f7",
+          "type": "radio",
+          "x": 4.72,
+          "z": 0.47,
+          "rot": 0,
+          "color": "#9cbaa9",
+          "active": false,
+          "supportId": "f4"
+        },
+        {
+          "id": "f8",
+          "type": "bookshelf",
+          "x": 0.28,
+          "z": 3.65,
+          "rot": 1,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f9",
+          "type": "monstera",
+          "x": 2.8,
+          "z": 1.8,
+          "rot": 0,
+          "color": "#d8c6a5",
+          "active": false
+        },
+        {
+          "id": "f10",
+          "type": "fern",
+          "x": 2.8,
+          "z": 2.8,
+          "rot": 0,
+          "color": "#c2c6a4",
+          "active": false
+        },
+        {
+          "id": "f11",
+          "type": "painting",
+          "x": 1.1,
+          "z": 0.115,
+          "rot": 0,
+          "color": "#c4a375",
+          "active": false,
+          "wallKey": "1,0,x"
+        },
+        {
+          "id": "f12",
+          "type": "clock",
+          "x": 5.8,
+          "z": 0.13,
+          "rot": 0,
+          "color": "#bc9b72",
+          "active": false,
+          "wallKey": "5,0,x"
+        },
+        {
+          "id": "f13",
+          "type": "wardrobe",
+          "x": 7.22,
+          "z": 0.45,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f14",
+          "type": "armchair",
+          "x": 6.3,
+          "z": 3.7,
+          "rot": 3,
+          "color": "#d5b59a",
+          "active": false
+        },
+        {
+          "id": "f15",
+          "type": "roundrug",
+          "x": 5.9,
+          "z": 3.8,
+          "rot": 0,
+          "color": "#a6b9ae",
+          "active": false
+        },
+        {
+          "id": "f16",
+          "type": "floorlamp",
+          "x": 7.25,
+          "z": 3.65,
+          "rot": 0,
+          "color": "#d8c69f",
+          "active": true
+        },
+        {
+          "id": "f17",
+          "type": "nightstand",
+          "x": 5.45,
+          "z": 4.75,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f18",
+          "type": "mug",
+          "x": 5.45,
+          "z": 4.75,
+          "rot": 0,
+          "color": "#b9c9b3",
+          "active": false,
+          "supportId": "f17"
+        },
+        {
+          "id": "f19",
+          "type": "catbed",
+          "x": 1.45,
+          "z": 4.7,
+          "rot": 0,
+          "color": "#c9ad91",
+          "active": false
+        },
+        {
+          "id": "f20",
+          "type": "rubber",
+          "x": 7.3,
+          "z": 5.2,
+          "rot": 0,
+          "color": "#d0a78f",
+          "active": false
+        },
+        {
+          "id": "f21",
+          "type": "catfood",
+          "x": 2.45,
+          "z": 4.8,
+          "rot": 0,
+          "color": "#b4bea2",
+          "active": false
+        }
+      ],
+      "floors": [
+        {
+          "x": 0,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "material": "white",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "material": "white",
+          "zone": "room"
+        }
+      ],
+      "edges": {
+        "3,0,x": "window",
+        "4,0,x": "window",
+        "0,3,z": "window",
+        "0,4,z": "window"
+      },
+      "wallColor": "#e7d9cd",
+      "index": 0
+    }
+  ],
+  "slotName": "我的小屋"
+}

@@ -62,7 +62,7 @@ function load(api = {}, wxOverrides = {}) {
       clearTimeout() {},
       setTimeout,
       require: (name) =>
-        name.endsWith("/world-joystick")
+        name.endsWith("/world-cottage") ? require("../wechat/services/world-cottage") : name.endsWith("/world-pets") ? require("../wechat/services/world-pets") : name.endsWith("/world-joystick")
           ? require("../wechat/services/world-joystick")
           : name.endsWith("/world-camera")
             ? require("../wechat/services/world-camera")

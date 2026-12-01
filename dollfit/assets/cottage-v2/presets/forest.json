@@ -1,0 +1,1527 @@
+{
+  "version": 2,
+  "name": "林间复式与阁楼",
+  "template": "forest",
+  "style": "forest",
+  "roof": {
+    "type": "gable",
+    "color": "#75866a",
+    "chimney": true
+  },
+  "viewMode": "exterior",
+  "activeLevel": 0,
+  "levels": [
+    {
+      "index": 0,
+      "name": "1F · 起居与厨房",
+      "autoWindows": true,
+      "height": 3.15,
+      "wallColor": "#e8dfc9",
+      "items": [
+        {
+          "id": "f1",
+          "type": "desk",
+          "x": 4.5,
+          "z": 0.55,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f2",
+          "type": "chair",
+          "x": 4.5,
+          "z": 1.5,
+          "rot": 2,
+          "color": "#99aa8b",
+          "active": false
+        },
+        {
+          "id": "f3",
+          "type": "books",
+          "x": 4.13,
+          "z": 0.57,
+          "rot": 0,
+          "color": "#aab79e",
+          "active": false,
+          "supportId": "f1"
+        },
+        {
+          "id": "f4",
+          "type": "radio",
+          "x": 4.72,
+          "z": 0.47,
+          "rot": 0,
+          "color": "#9cbaa9",
+          "active": false,
+          "supportId": "f1"
+        },
+        {
+          "id": "f5",
+          "type": "bookshelf",
+          "x": 0.28,
+          "z": 3.65,
+          "rot": 1,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f6",
+          "type": "monstera",
+          "x": 2.8,
+          "z": 1.8,
+          "rot": 0,
+          "color": "#d8c6a5",
+          "active": false
+        },
+        {
+          "id": "f7",
+          "type": "fern",
+          "x": 2.8,
+          "z": 2.8,
+          "rot": 0,
+          "color": "#c2c6a4",
+          "active": false
+        },
+        {
+          "id": "f8",
+          "type": "painting",
+          "x": 1.1,
+          "z": 0.115,
+          "rot": 0,
+          "color": "#c4a375",
+          "active": false,
+          "wallKey": "1,0,x"
+        },
+        {
+          "id": "f9",
+          "type": "clock",
+          "x": 5.8,
+          "z": 0.13,
+          "rot": 0,
+          "color": "#bc9b72",
+          "active": false,
+          "wallKey": "5,0,x"
+        },
+        {
+          "id": "f10",
+          "type": "kitchen",
+          "x": 6.28,
+          "z": 0.45,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f11",
+          "type": "fridge",
+          "x": 7.55,
+          "z": 0.46,
+          "rot": 0,
+          "color": "#e5e2d1",
+          "active": false
+        },
+        {
+          "id": "f12",
+          "type": "flowers",
+          "x": 6.85,
+          "z": 0.45,
+          "rot": 0,
+          "color": "#d3b99f",
+          "active": false,
+          "supportId": "f10"
+        },
+        {
+          "id": "f13",
+          "type": "sofa",
+          "x": 5.65,
+          "z": 4.1,
+          "rot": 0,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f14",
+          "type": "rug",
+          "x": 5.55,
+          "z": 4.88,
+          "rot": 0,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f15",
+          "type": "coffee",
+          "x": 5.55,
+          "z": 5.35,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f16",
+          "type": "mug",
+          "x": 5.23,
+          "z": 5.35,
+          "rot": 0,
+          "color": "#b9c9b3",
+          "active": false,
+          "supportId": "f15"
+        },
+        {
+          "id": "f17",
+          "type": "books",
+          "x": 5.74,
+          "z": 5.35,
+          "rot": 0,
+          "color": "#aab79e",
+          "active": false,
+          "supportId": "f15"
+        },
+        {
+          "id": "f18",
+          "type": "armchair",
+          "x": 3.57,
+          "z": 4.6,
+          "rot": 1,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f19",
+          "type": "floorlamp",
+          "x": 7.18,
+          "z": 3.65,
+          "rot": 0,
+          "color": "#d8c69f",
+          "active": true
+        },
+        {
+          "id": "f20",
+          "type": "rubber",
+          "x": 7.25,
+          "z": 5.8,
+          "rot": 0,
+          "color": "#d0a78f",
+          "active": false
+        },
+        {
+          "id": "f21",
+          "type": "console",
+          "x": 0.32,
+          "z": 5.75,
+          "rot": 1,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f22",
+          "type": "plant",
+          "x": 0.32,
+          "z": 5.8,
+          "rot": 0,
+          "color": "#a9b698",
+          "active": false,
+          "supportId": "f21"
+        },
+        {
+          "id": "f23",
+          "type": "catbed",
+          "x": 1.72,
+          "z": 5.65,
+          "rot": 0,
+          "color": "#c9ad91",
+          "active": false
+        },
+        {
+          "id": "f24",
+          "type": "catfood",
+          "x": 2.45,
+          "z": 5.1,
+          "rot": 0,
+          "color": "#b4bea2",
+          "active": false
+        },
+        {
+          "id": "f25",
+          "type": "roundrug",
+          "x": 1.7,
+          "z": 4.85,
+          "rot": 0,
+          "color": "#c2c8ad",
+          "active": false
+        },
+        {
+          "id": "f26",
+          "type": "stairs",
+          "x": 1.5,
+          "z": 2.5,
+          "rot": 0,
+          "color": "#bda17c",
+          "active": false
+        },
+        {
+          "id": "f27",
+          "type": "fireplace",
+          "x": 2.7,
+          "z": 0.3,
+          "rot": 0,
+          "color": "#dfd2bd",
+          "active": true
+        },
+        {
+          "id": "f44",
+          "type": "picnic",
+          "x": 4.5,
+          "z": 8,
+          "rot": 0,
+          "color": "#bda17c",
+          "active": false
+        },
+        {
+          "id": "f45",
+          "type": "planter",
+          "x": 6.9,
+          "z": 8.35,
+          "rot": 0,
+          "color": "#b58f70",
+          "active": false
+        },
+        {
+          "id": "f46",
+          "type": "gardenlamp",
+          "x": 0.6,
+          "z": 8.4,
+          "rot": 0,
+          "color": "#aaa27d",
+          "active": true
+        },
+        {
+          "id": "f47",
+          "type": "mailbox",
+          "x": 0.25,
+          "z": 8,
+          "rot": 0,
+          "color": "#bb9f89",
+          "active": false
+        }
+      ],
+      "floors": [
+        {
+          "x": 0,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 0,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 1,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 1,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 2,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 2,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 3,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 3,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 4,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 5,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 6,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 7,
+          "z": 8,
+          "material": "deck",
+          "zone": "outdoor"
+        }
+      ],
+      "edges": {
+        "3,0,x": "window",
+        "4,0,x": "window",
+        "0,3,z": "window",
+        "0,4,z": "window",
+        "1,7,x": "door",
+        "1,0,x": "wall",
+        "5,0,x": "wall"
+      }
+    },
+    {
+      "index": 1,
+      "name": "2F · 卧室与书房",
+      "autoWindows": true,
+      "height": 3.15,
+      "wallColor": "#e8dfc9",
+      "items": [
+        {
+          "id": "f28",
+          "type": "bed",
+          "x": 4.5,
+          "z": 1.6,
+          "rot": 0,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f29",
+          "type": "nightstand",
+          "x": 6,
+          "z": 0.65,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f30",
+          "type": "lamp",
+          "x": 6,
+          "z": 0.65,
+          "rot": 0,
+          "color": "#e6d4ac",
+          "active": true,
+          "supportId": "f29"
+        },
+        {
+          "id": "f31",
+          "type": "wardrobe",
+          "x": 2.7,
+          "z": 0.45,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f32",
+          "type": "desk",
+          "x": 0.5,
+          "z": 5.5,
+          "rot": 1,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f33",
+          "type": "chair",
+          "x": 1.4,
+          "z": 5.5,
+          "rot": 3,
+          "color": "#99aa8b",
+          "active": false
+        },
+        {
+          "id": "f34",
+          "type": "armchair",
+          "x": 3.3,
+          "z": 4,
+          "rot": 1,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f35",
+          "type": "roundrug",
+          "x": 3.6,
+          "z": 4.35,
+          "rot": 0,
+          "color": "#a6b9ae",
+          "active": false
+        },
+        {
+          "id": "f36",
+          "type": "bookshelf",
+          "x": 7.72,
+          "z": 1.5,
+          "rot": 3,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f37",
+          "type": "floorlamp",
+          "x": 4.2,
+          "z": 4.4,
+          "rot": 0,
+          "color": "#d8c69f",
+          "active": true
+        },
+        {
+          "id": "f38",
+          "type": "rubber",
+          "x": 2.5,
+          "z": 2.8,
+          "rot": 0,
+          "color": "#d0a78f",
+          "active": false
+        },
+        {
+          "id": "f39",
+          "type": "sofa",
+          "x": 4.5,
+          "z": 5.7,
+          "rot": 0,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f40",
+          "type": "painting",
+          "x": 2.7,
+          "z": 0.115,
+          "rot": 0,
+          "color": "#c4a375",
+          "active": false,
+          "wallKey": "2,0,x"
+        },
+        {
+          "id": "f41",
+          "type": "bench",
+          "x": 9,
+          "z": 5.5,
+          "rot": 1,
+          "color": "#99aa87",
+          "active": false
+        },
+        {
+          "id": "f42",
+          "type": "planter",
+          "x": 9,
+          "z": 3.35,
+          "rot": 0,
+          "color": "#b58f70",
+          "active": false
+        },
+        {
+          "id": "f43",
+          "type": "gardenlamp",
+          "x": 9.6,
+          "z": 6.6,
+          "rot": 0,
+          "color": "#aaa27d",
+          "active": true
+        },
+        {
+          "id": "f48",
+          "type": "stairs",
+          "x": 6.5,
+          "z": 4.5,
+          "rot": 0,
+          "color": "#bda17c",
+          "active": false
+        }
+      ],
+      "floors": [
+        {
+          "x": 0,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 8,
+          "z": 6,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "material": "deck",
+          "zone": "outdoor"
+        },
+        {
+          "x": 9,
+          "z": 6,
+          "material": "deck",
+          "zone": "outdoor"
+        }
+      ],
+      "edges": {
+        "3,0,x": "window",
+        "4,0,x": "window",
+        "5,0,x": "window",
+        "0,4,z": "window",
+        "0,5,z": "window",
+        "8,4,z": "door",
+        "2,0,x": "wall"
+      }
+    },
+    {
+      "index": 2,
+      "name": "3F · 阳光阁楼",
+      "autoWindows": true,
+      "height": 2.65,
+      "wallColor": "#e8dfc9",
+      "items": [
+        {
+          "id": "f49",
+          "type": "desk",
+          "x": 4.1,
+          "z": 0.55,
+          "rot": 0,
+          "color": "#c1a078",
+          "active": false
+        },
+        {
+          "id": "f50",
+          "type": "books",
+          "x": 4.1,
+          "z": 0.55,
+          "rot": 0,
+          "color": "#aab79e",
+          "active": false,
+          "supportId": "f49"
+        },
+        {
+          "id": "f51",
+          "type": "chair",
+          "x": 4.1,
+          "z": 1.5,
+          "rot": 2,
+          "color": "#99aa8b",
+          "active": false
+        },
+        {
+          "id": "f52",
+          "type": "easel",
+          "x": 7.4,
+          "z": 1.6,
+          "rot": 0,
+          "color": "#bda17c",
+          "active": false
+        },
+        {
+          "id": "f53",
+          "type": "armchair",
+          "x": 4.25,
+          "z": 2.8,
+          "rot": 0,
+          "color": "#9eae89",
+          "active": false
+        },
+        {
+          "id": "f54",
+          "type": "plant",
+          "x": 5.2,
+          "z": 3.3,
+          "rot": 0,
+          "color": "#a9b698",
+          "active": false
+        },
+        {
+          "id": "f55",
+          "type": "floorlamp",
+          "x": 3.3,
+          "z": 2.3,
+          "rot": 0,
+          "color": "#d8c69f",
+          "active": true
+        }
+      ],
+      "floors": [
+        {
+          "x": 3,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        }
+      ],
+      "edges": {
+        "3,1,z": "window",
+        "4,0,x": "window",
+        "5,0,x": "window"
+      }
+    }
+  ],
+  "stars": 0,
+  "claimed": [],
+  "pets": 0,
+  "photos": 0,
+  "tipSeen": false,
+  "sound": {
+    "muted": false,
+    "ambience": 0.25,
+    "effects": 0.5
+  },
+  "nextId": 56,
+  "time": "afternoon",
+  "weather": "sunny",
+  "season": "spring"
+}

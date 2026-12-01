@@ -532,3 +532,4 @@ page {
   margin-top: 0;
   flex-shrink: 0;
 }
+.town-dock{grid-template-columns:repeat(6,minmax(0,1fr));gap:4rpx}.town-dock button{min-width:0;padding:12rpx 6rpx;font-size:23rpx}.town-setting-tabs{flex-wrap:wrap}.town-setting-tabs button{min-width:40%;flex:1}

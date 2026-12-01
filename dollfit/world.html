@@ -7,9 +7,9 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.11.30-free-motion" />
+    <meta name="dollfit-frontend-version" content="2026.12.01-cottage-v2" />
     <title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261130-free-motion" />
+    <link rel="stylesheet" href="world.css?v=20261201-cottage-v2" />
     <script defer src="world-room.js?v=20261130-mosslight2"></script>
     <script defer src="mosslight-art.js?v=20261130-mosslight2"></script>
     <script defer src="world-art.js?v=20261130-mosslight2"></script>
@@ -18,11 +18,12 @@
     <script defer src="world-landscape.js?v=20261130-free-motion"></script>
     <script defer src="world-camera.js?v=20261130-free-motion"></script>
     <script defer src="world-collision.js?v=20261130-free-motion"></script>
-    <script defer src="world-map.js?v=20261130-free-motion"></script>
+    <script defer src="world-map.js?v=20261201-cottage-v2"></script>
     <script defer src="world-features.js?v=20261130-free-motion"></script>
     <script defer src="world-motion.js?v=20261130-free-motion"></script>
+    <script defer src="world-pets.js?v=20261201-cottage-v2"></script>
     <script defer src="world-joystick.js?v=20261130-free-motion"></script>
-    <script defer src="world.js?v=20261130-free-motion"></script>
+    <script defer src="world.js?v=20261201-cottage-v2"></script>
   </head>
   <body>
     <header class="world-header">
@@ -124,7 +125,7 @@
       ><button id="my-wardrobe">
         <span aria-hidden="true">▥</span>我的衣柜</button
       ><button id="my-design"><span aria-hidden="true">✎</span>设计新衣</button
-      ><button id="settings"><span aria-hidden="true">✿</span>小家装扮</button>
+      ><button id="my-cottage" type="button" title="整栋装修与猫咪">⌂ 整栋小家</button><button id="settings"><span aria-hidden="true">✿</span>小家装扮</button>
     </footer>
     <dialog id="world-dialog" aria-labelledby="dialog-title">
       <div class="dialog-head">
@@ -188,6 +189,7 @@
         <button class="primary" id="auth-submit">登录并返回小镇</button>
       </form>
     </dialog>
+    <dialog id="world-cottage" class="cottage-dialog" aria-labelledby="cottage-title"><div class="cottage-dialog-head"><h2 id="cottage-title">我的整栋小家</h2><button id="close-cottage" aria-label="保存并回到小镇">×</button></div><iframe id="cottage-frame" title="整栋小家装修、猫咪与生活相册" allow="fullscreen"></iframe></dialog>
     <dialog id="world-tools" class="tools-dialog" aria-labelledby="tools-title">
       <div class="dialog-head">
         <h2 id="tools-title">我的娃娃衣柜</h2>

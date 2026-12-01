@@ -1,0 +1,35 @@
+{
+  "version": "20261201-cottage-v2",
+  "upstream": "mosslight-cottage 2.0.0",
+  "source_sha256": "46b752013b1e534fb91afffdc242d07aad3caafb29488c0c7d93c011ef066c59",
+  "game": "/assets/cottage-v2/game.7789958a2d1ba31a.js",
+  "style": "/assets/cottage-v2/style.74c1792f369cfb2f.css",
+  "template": "/assets/cottage-v2/index.template.html",
+  "catalog": "cottage-catalog.json",
+  "catalogue_count": 74,
+  "preset_count": 8,
+  "max_levels": 4,
+  "adaptations": [
+    "Initial design comes from the account bridge, not shared browser localStorage.",
+    "Readonly visits do not autosave.",
+    "Private account photo callback replaces the original local /api/photo endpoint.",
+    "Readonly keyboard keeps only camera, floor viewing and Escape.",
+    "Background and nested-window frame guard avoids unnecessary house rendering.",
+    "Readonly debug remains; mutable test controls are removed; host receives canonical state access and account cat controls.",
+    "Escape custom floor names in the floor rail.",
+    "Escape custom floor names in deletion confirmation.",
+    "Escape account slot names without stripping characters."
+  ],
+  "bridge": {
+    "initial": "Canonical v2 account design or null, set before the bundle executes.",
+    "readonly": "Boolean. Autosave is suppressed on readonly visits.",
+    "save": "async save(canonicalDesign). Callback owns save-status; rejected saves display a retry/export notice.",
+    "storage": "Synchronous getItem/setItem for mosslight.slots.v2, backed by the host account store, not browser localStorage.",
+    "photo": "async photo(pngDataURL,designName). Host handles private account persistence and optional browser download.",
+    "ready": "ready({getState:()=>canonicalDesignClone,pet:feed=>void,applyPet:settings=>void}) after scene, HouseUI and event wiring exist.",
+    "active": "Optional boolean. false pauses scene rendering and resets the frame delta clock; document.hidden also pauses.",
+    "pet": "Account cat settings: enabled, name and coat (honey/cream/gray). Applied immediately on ready and by applyPet.",
+    "interact": "Optional async interact(feedBoolean), called after an accepted source cat-interaction cooldown. The host owns account counters."
+  },
+  "bundle": "/assets/cottage-v2/game.7789958a2d1ba31a.js"
+}

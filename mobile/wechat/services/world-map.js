@@ -592,6 +592,70 @@
           }
         }
       }
+      for (const pet of opt.pets || [])
+        entities.push({
+          depth: pet.drawX + pet.drawY + 1.4,
+          paint() {
+            const [a, b] = g.project(pet.drawX + 0.5, pet.drawY + 0.5),
+              size = u * 1.35;
+            const coat = {
+              honey: ["#d0a570", "#f0d7b4"],
+              cream: ["#eadcc7", "#fff6e8"],
+              gray: ["#92999c", "#dce1df"],
+            }[pet.coat] || ["#d0a570", "#f0d7b4"];
+            const flip = pet.direction === "left" ? -1 : 1,
+              bob = pet.moving
+                ? Math.sin((opt.time || 0) / 95) * size * 0.04
+                : 0;
+            disc(a, b, u * 0.38, v * 0.28, "#5e64482a");
+            disc(a, b - size * 0.22 + bob, size * 0.42, size * 0.24, coat[0]);
+            const head = a + flip * size * 0.29,
+              hy = b - size * 0.48 + bob;
+            disc(head, hy, size * 0.23, size * 0.25, coat[1]);
+            for (const d of [-1, 1]) {
+              poly(
+                [
+                  [head + d * size * 0.2, hy - size * 0.1],
+                  [head + d * size * 0.15, hy - size * 0.4],
+                  [head + d * size * 0.03, hy - size * 0.19],
+                ],
+                coat[0],
+              );
+              disc(
+                head + d * size * 0.08,
+                hy,
+                size * 0.018,
+                size * 0.035,
+                "#544f4d",
+              );
+              disc(
+                a + d * size * 0.22,
+                b - size * 0.04,
+                size * 0.08,
+                size * 0.05,
+                coat[1],
+              );
+            }
+            ctx.strokeStyle = coat[0];
+            ctx.lineWidth = Math.max(2, size * 0.1);
+            ctx.beginPath();
+            ctx.moveTo(a - flip * size * 0.35, b - size * 0.23);
+            ctx.quadraticCurveTo(
+              a - flip * size * 0.72,
+              b - size * 0.7,
+              a - flip * size * 0.45,
+              b - size * 0.77,
+            );
+            ctx.stroke();
+            hits.push({
+              left: a - size * 0.8,
+              right: a + size * 0.8,
+              top: b - size,
+              bottom: b + 2,
+              pet,
+            });
+          },
+        });
       for (const p of s.players || [])
         entities.push({
           depth: (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,

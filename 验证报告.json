@@ -431,5 +431,40 @@
     "multiplayer_load_tested": false,
     "new_paid_generations": 0,
     "render_deployed_verified": false
+  },
+  "cottage_v2_release": {
+    "version": "2026.12.01-cottage-v2",
+    "frontend_native_checks_passed": 131,
+    "backend_complete_checks_passed": 96,
+    "native_services_real_http_contract_passed": true,
+    "source_project": "mosslight-cottage 2.0.0",
+    "source_original_files_verified": 16,
+    "source_sha256": "46b752013b1e534fb91afffdc242d07aad3caafb29488c0c7d93c011ef066c59",
+    "presets": 8,
+    "furniture_types": 74,
+    "maximum_floors": 4,
+    "account_collection_slots": 6,
+    "house_editor_in_same_page_modal": true,
+    "legacy_2d_walk_room_preserved": true,
+    "cloud_revision_conflicts_and_idempotent_network_retry_checked": true,
+    "local_draft_recovery_and_unavailable_storage_fallback": true,
+    "visitor_acl_and_private_album_tested": true,
+    "single_use_native_handoff_no_session_in_url": true,
+    "offline_collision_aware_local_pet_follow": true,
+    "browser_mobile_viewports": [
+      "390x844",
+      "320x568"
+    ],
+    "browser_house_tabs_and_pagination_checked": true,
+    "browser_photo_album_and_wardrobe_modal_checked": true,
+    "browser_console_errors": 0,
+    "original_handoff_wxml_compiled": 23,
+    "original_handoff_wxss_compiled": 18,
+    "original_handoff_files_synced": 8,
+    "shared_pet_renderer_identical": true,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }

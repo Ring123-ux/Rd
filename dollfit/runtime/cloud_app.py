@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.11.30-free-motion'
+VERSION = '2026.12.01-cottage-v2'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -329,7 +329,7 @@ async def security(request, call_next):
     response = await call_next(request)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     # The homepage opens the real workbench in a same-origin dialog.
-    if request.url.path == '/workbench.html':
+    if request.url.path in ('/workbench.html','/cottage.html'):
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
     else:
@@ -666,6 +666,11 @@ async def api_post(path: str, request: Request):
         body = json.loads(buffer)
         if not isinstance(body, dict):
             raise ValueError('请求内容无效。')
+        if path == 'auth/cottage-handoff':
+            user = await run_in_threadpool(community_world.cottages.consume_ticket, body.get('ticket'))
+            response=JSONResponse({'ok':True})
+            response.set_cookie(COOKIE,auth.new_session(user),httponly=True,secure=SECURE_COOKIE,samesite='lax',max_age=14*86400)
+            return response
         session = request.cookies.get(COOKIE, '')
         user = auth.user(session)
         guest = auth.guest(request.cookies.get('dollfit_guest'))
@@ -707,6 +712,8 @@ async def api_post(path: str, request: Request):
         if path in ('design', 'tripo', 'retry-design') and not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', request_id):
             raise ValueError('请求编号缺失，请刷新后重试。')
         return await run_in_threadpool(post, path, body, user, request_id)
+    except community_world.cottages.Conflict as error:
+        return fail(error,409)
     except (FileNotFoundError, KeyError):
         return fail('记录不存在。', 404)
     except PermissionError as error:
@@ -783,4 +790,5 @@ def static_file(path: str, request: Request):
     if target.suffix.lower() in ('.png', '.jpg', '.webp', '.svg'):
         types = {'.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml'}
         return cached_media(request, target, types[target.suffix.lower()])
-    return FileResponse(target, media_type='application/wasm' if target.suffix == '.wasm' else None)
+    cache_headers = {'Cache-Control':'public, max-age=31536000, immutable'} if path.startswith('assets/cottage-v2/') and re.fullmatch(r'(game|style)\.[a-f0-9]{16}\.(js|css)',target.name) else {}
+    return FileResponse(target, media_type='application/wasm' if target.suffix == '.wasm' else None,headers=cache_headers)

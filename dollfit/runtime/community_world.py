@@ -5,7 +5,7 @@ import re
 import math
 import time
 
-from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics
+from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 HOME_WIDTH, HOME_HEIGHT = 24, 18
@@ -46,6 +46,7 @@ def init():
                 UNIQUE(reporter,request_id)
             );
         ''')
+        cottages.init(conn)
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
         if 'motion_sequence' not in columns:
             conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
@@ -108,6 +109,7 @@ def describe(conn, viewer, row, details=False):
     if details and result['can_visit']:
         result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']),room_layout=rooms.load(row),layout_revision=row['layout_revision'])
     result['avatar_job_id']=row['avatar_job_id']
+    result['cottage']=cottages.summary(conn,row['owner_id'])
     return result
 
 
@@ -198,7 +200,8 @@ def snapshot(conn, user, client_id):
                         'fx': p['precise_x'] if p['precise_x'] is not None else p['x'],
                         'fy': p['precise_y'] if p['precise_y'] is not None else p['y'],
                         'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
-                        'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id'])})
+                        'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id']),
+                        'pet':cottages.summary(conn,p['user_id'])['pet']})
     count = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
     return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': (count - 1) // 12 + 1,
             'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
@@ -213,6 +216,16 @@ def snapshot(conn, user, client_id):
 def read(path, user, query):
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN')
+        if path.startswith('cottage-access/'):
+            target=home(conn,path.removeprefix('cottage-access/'))
+            if not can_visit(conn,user['id'],target):raise PermissionError('主人调整了家门权限，请回到小镇。')
+            return {'viewer_id':user['id'],'allowed':True}
+        if path == 'cottage' or path.startswith('cottage/'):
+            return cottages.read(conn,user,path.removeprefix('cottage').strip('/'))
+        if path.startswith('cottage-photo/'):
+            row=conn.execute('SELECT owner_id,image FROM world_cottage_photos WHERE id=?',(path.removeprefix('cottage-photo/'),)).fetchone()
+            if not row or row['owner_id']!=user['id']:raise FileNotFoundError()
+            return bytes(row['image'])
         if path.startswith('avatar-media/'):
             return avatars.media(conn,user,path.removeprefix('avatar-media/').split('/'))
         if path.startswith('avatar/'):
@@ -251,6 +264,11 @@ def write(path, body, user, request_id):
         return avatars.view(job)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path.startswith('cottage-') and body.get('owner_id',viewer)!=viewer:raise PermissionError('账号已变化，请重新打开自己的小家。')
+        if path=='cottage-save':return cottages.save(conn,user,body,request_id)
+        if path=='cottage-pet':return cottages.pet_action(conn,user,body)
+        if path=='cottage-photo':return cottages.photo(conn,user,body,request_id)
+        if path=='cottage-link':return cottages.ticket(conn,user)
         if path=='avatar-use':
             if body.get('job_id'):
                 job=avatars.read(body.get('job_id'),user)

@@ -1,0 +1,87 @@
+{
+  "source_project": "mosslight-cottage",
+  "source_version": "2.0.0",
+  "source_sha256": "46b752013b1e534fb91afffdc242d07aad3caafb29488c0c7d93c011ef066c59",
+  "files": [
+    {
+      "path": "src/audio.js",
+      "bytes": 3131,
+      "sha256": "30e0b33387543b93fbe46dc2d778e454eb5b6780cc16c0595f4a1ba73377ac9d"
+    },
+    {
+      "path": "src/building.js",
+      "bytes": 9010,
+      "sha256": "2783cdc167b075bbd35e6e47ec2713fc0ef9e0140646a0d9c7dee225148abdaa"
+    },
+    {
+      "path": "src/data-extra.js",
+      "bytes": 4528,
+      "sha256": "3868d5f89b01c52650fb96749d30ea7c65a92d4a23e30d44d68b29f6b2485a34"
+    },
+    {
+      "path": "src/data.js",
+      "bytes": 8872,
+      "sha256": "1c5b2a554df4d877c67e05f9faf0b53662366723457ca32382a3f62410da1a90"
+    },
+    {
+      "path": "src/house-ui.js",
+      "bytes": 12921,
+      "sha256": "a574010354c761b32e6d9711de67002df2fd72efdc4229d3c2826ff48304ca0c"
+    },
+    {
+      "path": "src/house.js",
+      "bytes": 9488,
+      "sha256": "c3e1a93d968b6d65dcc0ca6c830f8471c6206c4537673df7671d82b40009e34e"
+    },
+    {
+      "path": "src/main.js",
+      "bytes": 55107,
+      "sha256": "28e125c2f37c49f9bcd98d8bff8297b7795405a9058b3f805bdafd7591b3f478"
+    },
+    {
+      "path": "src/models-extra.js",
+      "bytes": 12470,
+      "sha256": "02b894b7ac020db27cb7ebe2235759dc774f7136499858a8a26c55efbd4478b6"
+    },
+    {
+      "path": "src/models.js",
+      "bytes": 17518,
+      "sha256": "26cc2a991a8259efd39a293ddf414bb432520a3db0b016ff86c268614b35874b"
+    },
+    {
+      "path": "src/navigation.js",
+      "bytes": 5461,
+      "sha256": "9ea088079c99755434faf0a1e63dcecebce683d664704c7cdf5a84ec77525743"
+    },
+    {
+      "path": "src/scene.js",
+      "bytes": 25291,
+      "sha256": "ccd4aa3170e201bedc4e6a44ff60b21a2440fff3e313d1e02535f00b0ed3d37f"
+    },
+    {
+      "path": "index.html",
+      "bytes": 6784,
+      "sha256": "46f3f80a65516a3979a2c0b907eb697a0307c4ce1ebab3e1b2b3f7f9968b288f"
+    },
+    {
+      "path": "style.css",
+      "bytes": 31466,
+      "sha256": "629c7bb904147a50237dd48cf24650be23847c1e4468a6f9c48fae4e2fdf45ae"
+    },
+    {
+      "path": "README.md",
+      "bytes": 8134,
+      "sha256": "ef0165460b7dc9a263ff53e3009bd02a7b5f040e55c1c0cd25860a0cb2622444"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.txt",
+      "bytes": 2293,
+      "sha256": "efe75272970bab06e78404c16556e8e201093b35b881f481c48a1cb83660721a"
+    },
+    {
+      "path": "icon.svg",
+      "bytes": 353,
+      "sha256": "0b910d68b75bdec6cd5e7b2fc26d2d929c57c783a30d3f78579585a296b37724"
+    }
+  ]
+}

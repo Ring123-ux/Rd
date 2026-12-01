@@ -40,7 +40,7 @@ def finalize():
     code='/* Generated from user-provided MOSS & LIGHT models. See assets/mosslight/ASSET_ORIGIN.md. */\n'
     code+='(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.MosslightArt=factory();})(typeof window==="object"?window:this,function(){return '+json.dumps(m,ensure_ascii=False,separators=(',',':'))+';});\n'
     (ROOT/'dollfit/mosslight-art.js').write_text(code,encoding='utf-8')
-    for name in ('mosslight-art.js','world-art.js','world-room.js','world-map.js','world-camera.js','world-motion.js','world-joystick.js','world-town-data.js','world-terrain.js','world-landscape.js','world-collision.js'):
+    for name in ('mosslight-art.js','world-art.js','world-room.js','world-map.js','world-camera.js','world-motion.js','world-joystick.js','world-town-data.js','world-terrain.js','world-landscape.js','world-collision.js','world-pets.js'):
         (ROOT/'mobile/wechat/services'/name).write_bytes((ROOT/'dollfit'/name).read_bytes())
     print('Finalized',len(m['frames']),'furniture types,',len(m['room_shells']),'room finishes with exact hit bounds.')
 

@@ -56,6 +56,7 @@
   }
   let extras;
   const motion = DollTownMotion.create(state);
+  const companions = DollTownPets.create();
   const stick = $("#joystick");
   let stickPointer = null,
     stickBounds = null;
@@ -173,6 +174,7 @@
   function clearPrivate() {
     stopJoystick();
     camera.clear();
+    companions.clear();
     cancelCameraGesture();
     active = false;
     mode = "preview";
@@ -192,6 +194,7 @@
     sceneEpoch++;
     for (const d of document.querySelectorAll("dialog[open]")) d.close();
     $("#tools-frame").removeAttribute("src");
+    $("#cottage-frame").removeAttribute("src");
     $("#chat-messages").replaceChildren();
     $("#dialog-body").replaceChildren();
     $("#intro").hidden = false;
@@ -395,7 +398,7 @@
         ? "点击门牌拜访，也可以在街坊列表里找到朋友。"
         : state.visiting?.welcome ||
           (own
-            ? "衣柜、相册、书桌和信箱，都在手边。"
+            ? "衣柜与书桌就在手边；整栋小家可装修四层、庭院和屋顶花园。"
             : "欢迎做客 · 仅展示主人开放的内容");
     const others = state.players.filter((p) => p.user.id !== myId()).length;
     $("#presence").textContent = netOffline
@@ -577,6 +580,59 @@
     box.append(actions);
     return actions;
   }
+  function cottage(owner, entry = "house") {
+    return ensure(async () => {
+      stopJoystick();
+      motion.pause();
+      const target =
+        owner ||
+        (state.room !== "city" && state.visiting
+          ? state.visiting.owner.id
+          : account.user.id);
+      if ($("#world-dialog").open) $("#world-dialog").close();
+      $("#cottage-title").textContent =
+        target === account.user.id
+          ? "我的整栋小家 · 装修与猫咪"
+          : "参观娃友的整栋小家";
+      $("#cottage-frame").src =
+        "cottage.html?owner=" +
+        encodeURIComponent(target) +
+        "&entry=" +
+        encodeURIComponent(entry);
+      $("#world-cottage").showModal();
+    });
+  }
+  function requestCottageClose() {
+    $("#cottage-frame").contentWindow?.postMessage(
+      { type: "dollfit:cottage-close-request" },
+      location.origin,
+    );
+  }
+  $("#close-cottage").onclick = requestCottageClose;
+  $("#world-cottage").addEventListener("cancel", (e) => {
+    e.preventDefault();
+    requestCottageClose();
+  });
+  $("#world-cottage").addEventListener("close", () => {
+    $("#cottage-frame").removeAttribute("src");
+    if (mode === "live" && account.user)
+      run(null, async () => {
+        if (await verifyIdentity()) useState(await worldCall("heartbeat"));
+      });
+  });
+  window.addEventListener("message", (e) => {
+    if (
+      e.origin !== location.origin ||
+      e.source !== $("#cottage-frame").contentWindow
+    )
+      return;
+    if (e.data?.type === "dollfit:cottage-close") $("#world-cottage").close();
+    if (
+      e.data?.type === "dollfit:cottage-tool" &&
+      ["studio", "design"].includes(e.data.entry)
+    )
+      run(null, () => tools(e.data.entry));
+  });
   function tools(entry = "studio") {
     return ensure(async () => {
       held = "";
@@ -590,6 +646,7 @@
           location.origin,
         );
       else frame.src = "workbench.html?entry=" + entry;
+      if($("#world-cottage").open)$("#cottage-frame").contentWindow?.postMessage({type:"dollfit:cottage-active",active:false},location.origin);
       $("#world-tools").showModal();
     });
   }
@@ -608,6 +665,7 @@
         a.target = "_top";
   });
   $("#world-tools").addEventListener("close", () => {
+    if($("#world-cottage").open)$("#cottage-frame").contentWindow?.postMessage({type:"dollfit:cottage-active",active:true},location.origin);
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
@@ -820,6 +878,12 @@
           } else await person(h.owner.id);
         }),
       );
+      if (h.can_visit && mode === "live")
+        card.append(
+          button(h.mine ? "装修整栋小家" : "参观整栋小家", () =>
+            cottage(h.owner.id),
+          ),
+        );
       grid.append(card);
     }
     if (!state.houses.length)
@@ -1200,6 +1264,8 @@
         box = open("账户与小家", "账户昵称用于门牌与聊天，不会更改小镇名称"),
         form = node("form", undefined, "settings-form");
       controls(box, [
+        ["整栋装修 · 八种房型", () => cottage(account.user.id)],
+        ["我的猫咪", () => cottage(account.user.id, "pet")],
         ["布置家具", () => extras.decorate()],
         ["我的娃娃角色", () => extras.avatars()],
       ]);
@@ -1422,6 +1488,8 @@
           true,
         ],
         ["小家装扮", settings],
+        ["整栋装修 · 八种房型", () => cottage(account.user.id)],
+        ["我的猫咪", () => cottage(account.user.id, "pet")],
         ["布置家具", () => extras.decorate()],
         ["我的娃娃角色", () => extras.avatars()],
         [
@@ -1452,6 +1520,7 @@
   $("#my-wardrobe").onclick = () => run($("#my-wardrobe"), () => tools());
   $("#my-design").onclick = () => run($("#my-design"), () => tools());
   $("#settings").onclick = () => run($("#settings"), settings);
+  $("#my-cottage").onclick = () => run($("#my-cottage"), () => cottage());
   $("#storage-dismiss").onclick = () => {
     storageAcknowledged.add(account.user?.id);
     $("#storage-warning").hidden = true;
@@ -1481,6 +1550,14 @@
     if (extras?.editing() || !geometry) return;
     const [x, y] = geometry.at(px, py),
       hit = geometry.hit?.(px, py);
+    if (hit?.pet) {
+      run(null, () =>
+        hit.pet.ownerId === myId()
+          ? cottage(myId(), "pet")
+          : person(hit.pet.ownerId),
+      );
+      return;
+    }
     if (hit?.player && hit.player.user.id !== myId()) {
       run(null, () => person(hit.player.user.id));
       return;
@@ -1796,6 +1873,9 @@
         camera: camera.get(state),
         artImages,
         images: spriteImages,
+        pets: document.querySelector("dialog[open]")
+          ? []
+          : companions.update({ ...state, players }, myId(), Date.now()),
         layout: extras?.draft(),
         selected: extras?.selected(),
         myId: myId(),

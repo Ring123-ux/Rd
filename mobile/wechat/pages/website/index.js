@@ -1,4 +1,4 @@
-const { WEBSITE_URL } = require('../../services/dollfit');
+const { WEBSITE_URL } = require("../../services/dollfit");
 
 Page({
   data: {
@@ -9,11 +9,30 @@ Page({
   },
 
   onLoad(options) {
-    const workbench = options.entry === 'workbench';
+    const workbench = options.entry === "workbench";
+    const cottage = options.entry === "cottage";
+    const owner = /^[a-f0-9]{32}$/.test(options.owner || "")
+      ? options.owner
+      : "";
+    const cottageUrl =
+      WEBSITE_URL + "cottage.html" + (owner ? "?owner=" + owner : "");
+    const ticket = /^[A-Za-z0-9_-]{43}$/.test(options.ticket || "")
+      ? options.ticket
+      : "";
     this.setData({
-      websiteUrl: workbench ? WEBSITE_URL + 'workbench.html' : WEBSITE_URL,
+      websiteUrl: cottage
+        ? cottageUrl + (ticket ? "#ticket=" + ticket : "")
+        : workbench
+          ? WEBSITE_URL + "workbench.html"
+          : WEBSITE_URL,
+      safeUrl: cottage
+        ? cottageUrl
+        : workbench
+          ? WEBSITE_URL + "workbench.html"
+          : WEBSITE_URL,
+      cottage,
       workbench,
-      embedded: !workbench,
+      embedded: cottage || !workbench,
     });
   },
 
@@ -27,9 +46,9 @@ Page({
 
   copyWebsite() {
     wx.setClipboardData({
-      data: this.data.websiteUrl,
-      success: () => wx.showToast({ title: '网址已复制', icon: 'none' }),
-      fail: () => wx.showToast({ title: '可长按网址复制', icon: 'none' }),
+      data: this.data.safeUrl || this.data.websiteUrl,
+      success: () => wx.showToast({ title: "网址已复制", icon: "none" }),
+      fail: () => wx.showToast({ title: "可长按网址复制", icon: "none" }),
     });
   },
 });

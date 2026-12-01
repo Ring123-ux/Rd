@@ -1,0 +1,337 @@
+{
+  "version": 2,
+  "name": "等待被填满的小天地",
+  "template": "blank",
+  "time": "afternoon",
+  "weather": "sunny",
+  "season": "spring",
+  "stars": 0,
+  "claimed": [],
+  "pets": 0,
+  "photos": 0,
+  "tipSeen": false,
+  "sound": {
+    "muted": false,
+    "ambience": 0.25,
+    "effects": 0.5
+  },
+  "nextId": 1,
+  "style": "forest",
+  "roof": {
+    "type": "gable",
+    "color": "#75866a",
+    "chimney": true
+  },
+  "viewMode": "edit",
+  "activeLevel": 0,
+  "levels": [
+    {
+      "name": "1F · 起居层",
+      "height": 3.15,
+      "items": [],
+      "floors": [
+        {
+          "x": 0,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "material": "oak",
+          "zone": "room"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "material": "oak",
+          "zone": "room"
+        }
+      ],
+      "edges": {
+        "2,0,x": "window",
+        "3,0,x": "window"
+      },
+      "wallColor": "#eee6d4",
+      "index": 0
+    }
+  ],
+  "slotName": "我的小屋"
+}

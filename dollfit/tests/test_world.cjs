@@ -169,6 +169,7 @@ async function page(signed = false, settings = {}) {
   };
   w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-joystick.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-pets.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world.js"), "utf8"));
   const settle = async () => {
     for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
