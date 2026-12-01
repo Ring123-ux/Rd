@@ -1,11 +1,11 @@
 {
-  "version": "20261201-living-home",
+  "version": "20261202-decor-strip",
   "upstream": "mosslight-cottage 2.0.0",
   "source_sha256": "46b752013b1e534fb91afffdc242d07aad3caafb29488c0c7d93c011ef066c59",
   "game": {
-    "url": "/assets/cottage-v2/game.f532e7a3ab0397b1.js",
-    "bytes": 952669,
-    "sha256": "f532e7a3ab0397b15bdc5792f6933162e20cd631c1e9ce8c2e0e27c0621719b6"
+    "url": "/assets/cottage-v2/game.8f0c2ad2a38a8453.js",
+    "bytes": 952691,
+    "sha256": "8f0c2ad2a38a8453789178b0cd9f3ccd0ec1d0f6aa33d1998971efebee0d9d0c"
   },
   "style": {
     "url": "/assets/cottage-v2/style.74c1792f369cfb2f.css",

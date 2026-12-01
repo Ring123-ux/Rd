@@ -505,5 +505,42 @@
     "multiplayer_load_tested": false,
     "new_paid_generations": 0,
     "render_deployed_verified": false
+  },
+  "decor_strip_release": {
+    "version": "2026.12.02-decor-strip",
+    "frontend_native_checks_passed": 151,
+    "backend_complete_checks_passed": 101,
+    "furniture_material_build_style_level_roof_choices_single_horizontal_row": true,
+    "scene_reserves_space_for_shallow_dock": true,
+    "placement_auto_folds_to_36px": true,
+    "mouse_drag_wheel_keyboard_navigation_checked": true,
+    "mouse_drag_does_not_accidentally_place_furniture": true,
+    "search_and_inspector_expand_folded_strip": true,
+    "source_async_mode_save_guard_retained": true,
+    "templates_and_import_export_collection_single_row": true,
+    "source_project": "mosslight-cottage 2.0.0",
+    "source_original_files_verified": 16,
+    "source_sha256": "46b752013b1e534fb91afffdc242d07aad3caafb29488c0c7d93c011ef066c59",
+    "presets": 8,
+    "furniture_types": 74,
+    "maximum_floors": 4,
+    "account_collection_slots": 6,
+    "cloud_revision_conflicts_and_idempotent_network_retry_checked": true,
+    "local_draft_recovery_and_unavailable_storage_fallback": true,
+    "visitor_acl_and_private_album_tested": true,
+    "browser_viewports": [
+      "1280x720",
+      "390x844",
+      "320x568"
+    ],
+    "browser_console_errors": 0,
+    "original_handoff_wxml_compiled": 23,
+    "original_handoff_wxss_compiled": 18,
+    "original_handoff_files_synced": 0,
+    "mini_program_uses_same_webview_editor": true,
+    "native_real_device_verified": false,
+    "multiplayer_load_tested": false,
+    "new_paid_generations": 0,
+    "render_deployed_verified": false
   }
 }

@@ -116,16 +116,29 @@ async function page(options = {}) {
       json: async () => JSON.parse(JSON.stringify(out)),
     };
   };
+  w.eval(fs.readFileSync(path.join(root, "decor-strip.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "cottage-cloud.js"), "utf8"));
   const settle = async () => {
     for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
   };
   await settle();
+  if (options.modeButton) {
+    const life = w.document.createElement("nav"),
+      b = w.document.createElement("button");
+    life.id = "house-life-tools";
+    life.append(b);
+    w.document.body.append(life);
+    options.modeButton(b, w);
+  }
   let current = JSON.parse(JSON.stringify(w.DollCottage.initial || sample()));
   await w.DollCottage.ready({
     getState: () => JSON.parse(JSON.stringify(current)),
     pet() {},
     applyPet() {},
+    walk: options.modeButton ? {} : null,
+    deselect() {
+      w.document.querySelector("#inspector").classList.add("hidden");
+    },
   });
   return {
     w,
@@ -249,26 +262,42 @@ test("six account slots use the account save queue and never browser shared loca
   }
 });
 
-test("furniture pagination stays outside the clipped grid and keeps six visible cards", async () => {
+test("furniture choices remain a single horizontally browsable lane without pagination", async () => {
   const p = await page();
   try {
     const grid = p.w.document.querySelector("#catalog-grid");
     for (let i = 0; i < 14; i++) {
-      const card = p.w.document.createElement("button");
-      card.textContent = "家具 " + i;
-      grid.append(card);
+      const b = p.w.document.createElement("button");
+      b.textContent = "家具 " + i;
+      grid.append(b);
     }
     await p.settle();
-    const pager = grid.nextElementSibling;
-    assert.ok(pager.classList.contains("cottage-pager"));
-    assert.equal(grid.querySelector(".cottage-pager"), null);
-    assert.equal([...grid.children].filter((e) => !e.hidden).length, 6);
-    pager.lastElementChild.click();
-    assert.equal(pager.querySelector("span").textContent, "2 / 3");
+    assert.ok(grid.classList.contains("decor-lane"));
     assert.equal(
-      [...grid.children].filter((e) => !e.hidden)[0].textContent,
-      "家具 6",
+      p.w.document.querySelector("#furniture-pane .cottage-pager"),
+      null,
     );
+    assert.equal([...grid.children].filter((e) => !e.hidden).length, 14);
+    Object.defineProperties(grid, {
+      scrollWidth: { value: 1400 },
+      clientWidth: { value: 300 },
+    });
+    const wheel = new p.w.WheelEvent("wheel", {
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    grid.dispatchEvent(wheel);
+    assert.equal(grid.scrollLeft, 120);
+    assert.ok(wheel.defaultPrevented);
+    grid.dispatchEvent(
+      new p.w.KeyboardEvent("keydown", { key: "End", bubbles: true }),
+    );
+    assert.equal(grid.scrollLeft, 1400);
+    grid.dispatchEvent(
+      new p.w.KeyboardEvent("keydown", { key: "Home", bubbles: true }),
+    );
+    assert.equal(grid.scrollLeft, 0);
   } finally {
     p.close();
   }
@@ -327,7 +356,7 @@ test("older offline draft remains exportable and cannot be reported as saved ove
   }
 });
 
-test("short live-home viewports page three furniture cards and retain a reachable pager", async () => {
+test("all furniture stay reachable in short live-home viewports and placement folds the strip", async () => {
   const p = await page({ live: true });
   try {
     Object.defineProperty(p.w, "innerHeight", {
@@ -337,18 +366,152 @@ test("short live-home viewports page three furniture cards and retain a reachabl
     const grid = p.w.document.querySelector("#catalog-grid");
     for (let i = 0; i < 10; i++) {
       const b = p.w.document.createElement("button");
-      b.textContent = String(i);
+      b.dataset.item = String(i);
       grid.append(b);
     }
     p.w.dispatchEvent(new p.w.Event("resize"));
     await p.settle();
-    assert.equal([...grid.children].filter((e) => !e.hidden).length, 3);
-    assert.equal(
-      grid.nextElementSibling.querySelector("span").textContent,
-      "1 / 4",
-    );
-    grid.nextElementSibling.lastElementChild.click();
-    assert.equal([...grid.children].find((e) => !e.hidden).textContent, "3");
+    assert.equal([...grid.children].filter((e) => !e.hidden).length, 10);
+    grid.firstElementChild.click();
+    await p.settle();
+    assert.ok(p.w.document.body.classList.contains("decor-folded"));
+    const fold = p.w.document.querySelector("#decor-fold");
+    assert.equal(fold.getAttribute("aria-expanded"), "false");
+    fold.click();
+    assert.ok(!p.w.document.body.classList.contains("decor-folded"));
+  } finally {
+    p.close();
+  }
+});
+test("mouse drag browses furniture without invoking source placement or accidental clicks", async () => {
+  const p = await page();
+  try {
+    const grid = p.w.document.querySelector("#catalog-grid"),
+      b = p.w.document.createElement("button");
+    b.dataset.item = "sofa";
+    grid.append(b);
+    await p.settle();
+    let downs = 0,
+      clicks = 0;
+    grid.addEventListener("pointerdown", () => downs++);
+    b.onclick = () => clicks++;
+    const pointer = (type, x) => {
+      const e = new p.w.MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        clientX: x,
+        clientY: 20,
+      });
+      Object.defineProperties(e, {
+        pointerId: { value: 1 },
+        pointerType: { value: "mouse" },
+      });
+      b.dispatchEvent(e);
+    };
+    pointer("pointerdown", 180);
+    pointer("pointermove", 80);
+    pointer("pointerup", 80);
+    b.click();
+    assert.equal(grid.scrollLeft, 100);
+    assert.equal(downs, 0);
+    assert.equal(clicks, 0);
+  } finally {
+    p.close();
+  }
+});
+test("compact filters invoke source categories and selected furniture can return to the list", async () => {
+  const p = await page();
+  try {
+    const doc = p.w.document,
+      cats = doc.querySelector("#categories");
+    let selected = "";
+    for (const name of ["全部", "绿植"]) {
+      const b = doc.createElement("button");
+      b.textContent = name;
+      b.onclick = () => {
+        selected = name;
+        [...cats.children].forEach((e) =>
+          e.classList.toggle("active", e === b),
+        );
+      };
+      cats.append(b);
+    }
+    await p.settle();
+    const filter = doc.querySelector("#decor-filter");
+    filter.value = "1";
+    filter.dispatchEvent(new p.w.Event("change"));
+    assert.equal(selected, "绿植");
+    const inspector = doc.querySelector("#inspector");
+    inspector.classList.remove("hidden");
+    await p.settle();
+    assert.ok(doc.body.classList.contains("decor-inspecting"));
+    assert.equal(doc.querySelector("#decor-back").hidden, false);
+    doc.querySelector("#decor-back").click();
+    await p.settle();
+    assert.ok(inspector.classList.contains("hidden"));
+    assert.ok(!doc.body.classList.contains("decor-inspecting"));
+    const rail = doc.createElement("nav");
+    rail.id = "floor-rail";
+    doc.body.append(rail);
+    await p.settle();
+    assert.equal(rail.parentElement.id, "decor-tools-scroll");
+    doc.body.classList.add("house-walking");
+    await p.settle();
+    assert.equal(rail.parentElement, doc.body);
+    doc.body.classList.remove("house-walking");
+    await p.settle();
+    assert.equal(rail.parentElement.id, "decor-tools-scroll");
+  } finally {
+    p.close();
+  }
+});
+
+test("mode button keeps its asynchronous save guard when moving between walking and editing", async () => {
+  let original;
+  const p = await page({
+    modeButton: (b, w) => {
+      original = b;
+      b.onclick = async () => {
+        await Promise.resolve();
+        w.document.body.classList.toggle("house-walking");
+      };
+    },
+  });
+  try {
+    const doc = p.w.document;
+    assert.equal(doc.querySelector("#decor-finish"), original);
+    original.click();
+    await p.settle();
+    assert.ok(doc.body.classList.contains("house-walking"));
+    assert.equal(original.parentElement.id, "house-life-tools");
+    assert.equal(original.textContent, "装修这个家");
+    original.click();
+    await p.settle();
+    assert.equal(original.parentElement.id, "decor-utilities");
+    assert.equal(original.textContent, "完成装修");
+  } finally {
+    p.close();
+  }
+});
+test("search reopens a folded list and save slots keep import/export in the same row", async () => {
+  const p = await page();
+  try {
+    const d = p.w.document;
+    d.querySelector("#decor-fold").click();
+    d.querySelector("#decor-search-toggle").click();
+    assert.ok(!d.body.classList.contains("decor-folded"));
+    assert.ok(d.body.classList.contains("decor-searching"));
+    d.querySelector("#modal-content").innerHTML =
+      '<div class="save-actions"><button id="export-design">导出</button><button id="import-design">导入</button></div><div class="save-slots"><div>收藏槽</div></div>';
+    let exports = 0;
+    d.querySelector("#export-design").onclick = () => exports++;
+    await p.settle();
+    const row = d.querySelector(".save-slots");
+    assert.equal(row.children.length, 3);
+    assert.equal(row.firstElementChild.id, "export-design");
+    row.firstElementChild.click();
+    assert.equal(exports, 1);
   } finally {
     p.close();
   }

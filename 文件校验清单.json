@@ -46,13 +46,18 @@
   },
   {
     "path": "dollfit/COTTAGE_V2_README.md",
-    "bytes": 5379,
-    "sha256": "3bc8cdb1a651aefcf9e56e7787b727271fe84457efd6de94f54c533dc06a94f6"
+    "bytes": 5501,
+    "sha256": "609f6866f6ab9354993773970744d70db7a0fa791130d39b98c5100bdac79847"
   },
   {
     "path": "dollfit/COZY_WORLD_README.md",
     "bytes": 5179,
     "sha256": "baa053d8b85d6a17d327f2a94a3ed844c8294335c5a05df9161e95bac3a334a8"
+  },
+  {
+    "path": "dollfit/DECOR_STRIP_README.md",
+    "bytes": 3054,
+    "sha256": "aa6b4c4cef066b147cdd84b718cd7af99268386ae009ab03949043f2f9cc87eb"
   },
   {
     "path": "dollfit/FREE_MOTION_README.md",
@@ -66,8 +71,8 @@
   },
   {
     "path": "dollfit/LIVING_HOME_README.md",
-    "bytes": 5379,
-    "sha256": "3bc8cdb1a651aefcf9e56e7787b727271fe84457efd6de94f54c533dc06a94f6"
+    "bytes": 5501,
+    "sha256": "609f6866f6ab9354993773970744d70db7a0fa791130d39b98c5100bdac79847"
   },
   {
     "path": "dollfit/MOSSLIGHT_WORLD_README.md",
@@ -197,12 +202,17 @@
   {
     "path": "dollfit/assets/cottage-v2/build-manifest.json",
     "bytes": 2740,
-    "sha256": "a6db386b0e10220b130b8b540e70d2ceca6940eccec1d0a69fc30e70e6be3635"
+    "sha256": "af6e52c440990f0d4bb8f2115f21be0ae847b71f463a006fcca98a7b38310ba0"
   },
   {
     "path": "dollfit/assets/cottage-v2/game.7789958a2d1ba31a.js",
     "bytes": 753433,
     "sha256": "7789958a2d1ba31a744fbfdcd0b31cb489ba706bf7bb0cb028a811b4c4370486"
+  },
+  {
+    "path": "dollfit/assets/cottage-v2/game.8f0c2ad2a38a8453.js",
+    "bytes": 952691,
+    "sha256": "8f0c2ad2a38a8453789178b0cd9f3ccd0ec1d0f6aa33d1998971efebee0d9d0c"
   },
   {
     "path": "dollfit/assets/cottage-v2/game.f532e7a3ab0397b1.js",
@@ -217,12 +227,12 @@
   {
     "path": "dollfit/assets/cottage-v2/index.template.html",
     "bytes": 6944,
-    "sha256": "2798a3a18c567066a18eda0973e8c1bd71c7c99949200b5330e962946b9758df"
+    "sha256": "f58d1391ad61de0dec246d4b953eeb3f504f9d335f65ed145dda51fa0597c8ab"
   },
   {
     "path": "dollfit/assets/cottage-v2/manifest.json",
     "bytes": 2560,
-    "sha256": "c47cd353f42677fee05d425ed93dcd3f8b9bdf9722872352498c5d528ad71bc6"
+    "sha256": "78f33d0e20e04a77474051ff2725be39442dcd8fc1923b13ddccd81a33935369"
   },
   {
     "path": "dollfit/assets/cottage-v2/presets/bedroom.json",
@@ -721,13 +731,23 @@
   },
   {
     "path": "dollfit/cottage-cloud.js",
-    "bytes": 24885,
-    "sha256": "b168d4ee8df81d9e5fa6ecf9ee0be2093bbc2294e2c75b39e36f3aae792cb39d"
+    "bytes": 24755,
+    "sha256": "29ddde265e20730c2a0a5db2e68c51d52cc991c0a461223905de991ba7f8a0f0"
   },
   {
     "path": "dollfit/cottage.html",
-    "bytes": 10223,
-    "sha256": "03d661f8f058642213e564ae0cb07486d55a07009d8454fd236f93a99be334fe"
+    "bytes": 10333,
+    "sha256": "2c291452bd65d9e8a2b1dfd0bdcff84892f0bd017e3a431258dcf4d24cd26630"
+  },
+  {
+    "path": "dollfit/decor-strip.css",
+    "bytes": 17322,
+    "sha256": "14231aba9fbfca12e8b18e6eff475d0abf50cc23538e8993b6778c261ce68e36"
+  },
+  {
+    "path": "dollfit/decor-strip.js",
+    "bytes": 11989,
+    "sha256": "fc5ccf1ac4b8262eb5804e08954922466f476af6bb25b264fb412f6790473b7e"
   },
   {
     "path": "dollfit/deployment/__init__.py",
@@ -842,7 +862,7 @@
   {
     "path": "dollfit/runtime/cloud_app.py",
     "bytes": 42672,
-    "sha256": "7eef194524fb85168bf586f82e430a9802a0bba341046aff40c27f9f4ee8d1e3"
+    "sha256": "af784d889e7f26ef14778b63d7d03351fddcac5a34d169707e5a48465412032a"
   },
   {
     "path": "dollfit/runtime/cloud_measure.py",
@@ -981,8 +1001,8 @@
   },
   {
     "path": "dollfit/tests/test_cottage_cloud.cjs",
-    "bytes": 10966,
-    "sha256": "4b876d735dd716854033e552cd803654a1cd47b92a42b0b45bbd59186e31deff"
+    "bytes": 16463,
+    "sha256": "1202d3a5163d5747bfec7d7d5f8449d6c50ca374b650765a2b42af354fe23976"
   },
   {
     "path": "dollfit/tests/test_cozy.py",
@@ -1781,13 +1801,13 @@
   },
   {
     "path": "tools/cottage-page-build.py",
-    "bytes": 4808,
-    "sha256": "6e4297378d8299f1e7a5480f846938b962a05e2e97c49b83f54809aca78586a6"
+    "bytes": 4918,
+    "sha256": "fb14621bcc7a7b3500d4e60e029fed1d18e8b4eff3d6a63f94a6e3e38b2fbe66"
   },
   {
     "path": "tools/cottage-v2-build.cjs",
-    "bytes": 19468,
-    "sha256": "0370fd66b307b57c996314d15df7f8092dc5ff93c48c14fb2f32631d36d944e7"
+    "bytes": 19494,
+    "sha256": "3b93dd52dcc7ce962854541a92626a5a1931f6cc662a17a36c99639f5e30eb79"
   },
   {
     "path": "tools/mosslight-export.cjs",
@@ -1811,7 +1831,7 @@
   },
   {
     "path": "验证报告.json",
-    "bytes": 19520,
-    "sha256": "abed68725565b4cc6d3ce53bf75135f42557f85580b2b781e19ef85c31723cb0"
+    "bytes": 21100,
+    "sha256": "d86ba8dc84c2fafce3b5d234da2b2f2562a983c2f3474573752edf58cad56c6e"
   }
 ]

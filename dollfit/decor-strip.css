@@ -1,0 +1,726 @@
+/* Reserve a shallow strip below the room instead of covering it. */
+.decor-strip-on {
+  --decor-height: 124px;
+  --decor-top: 70px;
+  --side: 0px;
+}
+.decor-strip-on.decor-folded {
+  --decor-height: 36px;
+}
+.decor-strip-on:not(.house-walking) #stage {
+  inset: var(--decor-top) 0 var(--decor-height) !important;
+}
+.decor-strip-on:not(.house-walking) .topbar {
+  height: 36px;
+  padding: 0 10px;
+}
+.decor-strip-on .topbar #brand {
+  display: none;
+}
+.decor-strip-on .project-heading {
+  flex-direction: row;
+  gap: 8px;
+}
+.decor-strip-on .project-heading input {
+  height: 28px;
+  width: 160px;
+  font-size: 12px;
+}
+.decor-strip-on .project-heading #save-status {
+  font-size: 10px;
+}
+.decor-strip-on .top-actions .soft-btn {
+  font-size: 0;
+}
+.decor-strip-on .top-actions .soft-btn span,
+.decor-strip-on .top-actions .soft-btn b {
+  font-size: 12px;
+}
+.decor-strip-on .top-actions .dark-btn {
+  padding: 6px 9px;
+  font-size: 10px;
+}
+.decor-strip-on .top-actions .circle-btn {
+  height: 26px;
+  width: 26px;
+}
+.decor-strip-on #catalog-panel {
+  position: fixed;
+  inset: auto 0 0 !important;
+  transform: none !important;
+  width: 100%;
+  height: var(--decor-height) !important;
+  max-height: var(--decor-height) !important;
+  min-height: 0;
+  border: 1px solid #e8dad1;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 14px #80636612;
+  overflow: hidden !important;
+  padding: 0;
+  z-index: 24;
+  background: #fffdf9;
+  display: flex;
+  flex-direction: column;
+}
+.decor-strip-on #catalog-panel > .catalog-title,
+.decor-strip-on #catalog-panel > .panel-tabs,
+.decor-strip-on .catalog-description,
+.decor-strip-on .catalog-bottom,
+.decor-strip-on #categories,
+.decor-strip-on .cottage-house-tabs,
+.decor-strip-on .build-intro,
+.decor-strip-on .build-note,
+.decor-strip-on #catalog-panel .section-label,
+.decor-strip-on .house-current,
+.decor-strip-on #catalog-panel .cottage-pager,
+.decor-strip-on #mobile-catalog,
+.decor-strip-on .scene-heading,
+.decor-strip-on .room-badge,
+.decor-strip-on .bottom-left {
+  display: none !important;
+}
+#decor-strip-head {
+  height: 35px;
+  min-height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  overflow: hidden;
+}
+#decor-strip-head button,
+#decor-strip-head select {
+  height: 28px;
+  min-height: 28px;
+  border: 1px solid #e4d7cf;
+  border-radius: 14px;
+  padding: 3px 9px;
+  background: #faf5f0;
+  color: #674b57;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#decor-mode {
+  width: 80px;
+  background: #a66683 !important;
+  color: white !important;
+}
+#decor-filter {
+  width: 136px;
+  max-width: 38vw;
+}
+#decor-fold {
+  margin-left: auto;
+}
+#decor-search-toggle {
+  font-size: 19px !important;
+  width: 29px;
+  padding: 0 !important;
+}
+.decor-scroll-arrow {
+  width: 29px;
+  font-size: 20px !important;
+  padding: 0 !important;
+}
+.decor-strip-on #furniture-pane,
+.decor-strip-on #build-pane,
+.decor-strip-on #house-pane {
+  padding: 0 !important;
+  margin: 0 !important;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden !important;
+}
+.decor-strip-on #house-pane > section,
+.decor-strip-on #build-pane > section {
+  height: 100%;
+  padding: 0;
+}
+.decor-strip-on .decor-lane {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--decor-height) - 36px);
+  max-height: calc(var(--decor-height) - 36px);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 3px 10px 6px !important;
+  touch-action: pan-x pinch-zoom;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d4b8c5 transparent;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 10px;
+}
+.decor-strip-on .decor-lane > [hidden],
+.decor-strip-on #catalog-panel .hidden,
+.decor-strip-on .decor-lane[hidden] {
+  display: none !important;
+}
+.decor-lane:focus-visible {
+  outline: 2px solid #a66683;
+  outline-offset: -2px;
+}
+.decor-strip-on .decor-lane > * {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+.decor-strip-on #catalog-grid .item-card {
+  height: 75px !important;
+  width: 94px;
+  min-width: 94px;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  padding: 4px 5px !important;
+  border-radius: 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+.decor-strip-on #catalog-grid .item-image {
+  height: 45px !important;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.decor-strip-on #catalog-grid .item-name {
+  font-size: 11px;
+  line-height: 1.25;
+  color: #674b57;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.decor-strip-on #catalog-grid .item-tag {
+  display: none !important;
+}
+.decor-strip-on #catalog-grid .item-add {
+  font-size: 12px;
+  position: absolute;
+  right: 5px;
+  top: 3px;
+}
+.decor-strip-on #build-tools,
+.decor-strip-on #floor-materials,
+.decor-strip-on #wall-colors,
+.decor-strip-on .style-grid,
+.decor-strip-on .house-actions,
+.decor-strip-on .roof-options {
+  display: contents !important;
+}
+.decor-strip-on #build-tools button,
+.decor-strip-on #floor-materials button,
+.decor-strip-on .style-grid button,
+.decor-strip-on .house-actions button,
+.decor-strip-on .roof-options button,
+.decor-strip-on .roof-toggle,
+.decor-presets-card {
+  width: 105px;
+  height: 72px !important;
+  min-height: 0 !important;
+  flex: 0 0 auto;
+  padding: 5px 8px !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+  font-size: 11px !important;
+  color: #674b57 !important;
+  border: 1px solid #dfd6cc;
+  background: #f4f3e8;
+  white-space: normal;
+}
+.decor-strip-on #build-tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.decor-strip-on #build-tools button > span {
+  font-size: 21px;
+}
+.decor-strip-on #floor-materials button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  justify-content: center;
+}
+.decor-strip-on #floor-materials button i {
+  height: 30px;
+  min-height: 30px;
+}
+.decor-strip-on .style-grid .mini-house {
+  margin-top: 13px;
+  height: 23px;
+  width: 30px;
+  flex-shrink: 0;
+}
+.decor-strip-on .style-grid b {
+  font-size: 11px;
+}
+.decor-strip-on #wall-colors button {
+  height: 45px;
+  width: 45px;
+  min-width: 45px;
+  margin: 6px;
+}
+.decor-strip-on .level-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 280px;
+  min-width: 280px;
+  height: 65px;
+}
+.decor-strip-on .level-edit input,
+.decor-strip-on .level-edit select {
+  height: 36px;
+  font-size: 12px;
+}
+.decor-strip-on .roof-toggle {
+  width: 132px;
+}
+.decor-strip-on #inspector {
+  margin: 0;
+  border-top: 0;
+  flex: 1;
+  align-items: center;
+}
+.decor-inspecting #catalog-panel > #furniture-pane,
+.decor-inspecting #catalog-panel > #build-pane,
+.decor-inspecting #catalog-panel > #house-pane {
+  display: none !important;
+}
+.decor-strip-on .inspector-head {
+  width: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+.decor-strip-on .inspector-colors,
+.decor-strip-on .inspector-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.decor-strip-on .inspector-colors .color-chip {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+}
+.decor-strip-on .inspector-actions button,
+.decor-strip-on .inspector-interact button {
+  height: 36px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.decor-strip-on #move-level {
+  margin: 0;
+  height: 36px;
+  width: 160px;
+  font-size: 12px;
+}
+.decor-strip-on #decor-search {
+  display: none;
+  margin: 0;
+  position: fixed;
+  bottom: calc(var(--decor-height) + 6px);
+  right: 10px;
+  height: 35px;
+  width: min(290px, calc(100vw - 20px));
+  z-index: 35;
+  box-shadow: 0 3px 15px #674b571f;
+  border-radius: 14px;
+  background: #fffdf9;
+}
+.decor-strip-on.decor-searching #decor-search {
+  display: flex;
+}
+.decor-strip-on #decor-search input {
+  font-size: 12px;
+}
+.decor-strip-on.decor-folded #catalog-panel > section,
+.decor-strip-on.decor-folded #decor-search {
+  display: none !important;
+}
+#decor-utilities {
+  position: fixed;
+  top: 36px;
+  left: 0;
+  right: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  background: #fffdf9ed;
+  border-bottom: 1px solid #ede1d8;
+  z-index: 25;
+}
+#decor-finish {
+  height: 28px;
+  min-height: 28px;
+  border-radius: 16px;
+  background: #a66683;
+  color: white;
+  padding: 3px 12px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.decor-strip-on #decor-tools-scroll {
+  padding: 0 !important;
+  gap: 8px;
+  flex: 1;
+  width: auto;
+  height: 30px !important;
+  max-height: 30px !important;
+  scrollbar-width: none;
+  scroll-snap-type: none;
+}
+.decor-strip-on #decor-tools-scroll > .left-rail,
+.decor-strip-on #decor-tools-scroll > .tool-dock,
+.decor-strip-on #decor-tools-scroll > #floor-rail {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  width: auto;
+  height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.decor-strip-on #decor-tools-scroll button {
+  height: 27px !important;
+  min-height: 27px !important;
+  min-width: 28px;
+  width: 28px !important;
+  padding: 2px !important;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.decor-strip-on #decor-tools-scroll .left-rail small,
+.decor-strip-on #decor-tools-scroll .tool-dock small,
+.decor-strip-on #decor-tools-scroll .floor-kicker,
+.decor-strip-on #decor-tools-scroll .floor-connect,
+.decor-strip-on #decor-tools-scroll .floor-levels span,
+.decor-strip-on #decor-tools-scroll .floor-levels small,
+.decor-strip-on #decor-tools-scroll .floor-plus span {
+  display: none;
+}
+.decor-strip-on #decor-tools-scroll .view-switch,
+.decor-strip-on #decor-tools-scroll .floor-levels,
+.decor-strip-on #decor-tools-scroll .dock-tools {
+  display: flex;
+  flex-direction: row;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.decor-strip-on #decor-tools-scroll .floor-plus {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.decor-strip-on #decor-tools-scroll .left-rail span,
+.decor-strip-on #decor-tools-scroll .dock-tools span {
+  font-size: 17px;
+}
+.decor-strip-on:not(.house-walking) #house-life-tools {
+  display: none !important;
+}
+.house-walking #decor-utilities {
+  display: none !important;
+}
+.decor-strip-on .action-hint {
+  bottom: calc(var(--decor-height) + 8px) !important;
+}
+/* House templates and saved designs also use one horizontal row, not a tall grid. */
+.decor-strip-on #modal:has(.new-presets),
+.decor-strip-on #modal:has(.template-grid),
+.decor-strip-on #modal:has(.save-slots) {
+  align-items: flex-end;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+.decor-strip-on #modal:has(.new-presets) .modal-card,
+.decor-strip-on #modal:has(.template-grid) .modal-card,
+.decor-strip-on #modal:has(.save-slots) .modal-card {
+  width: 100%;
+  max-width: none;
+  padding: 10px 12px 8px;
+  border-radius: 18px 18px 0 0;
+  max-height: 200px;
+  box-shadow: 0 -5px 20px #674b5715;
+}
+.decor-strip-on #modal:has(.new-presets) h2,
+.decor-strip-on #modal:has(.template-grid) h2,
+.decor-strip-on #modal:has(.save-slots) h2 {
+  font-size: 14px;
+  margin: 0 40px 6px 0;
+}
+.decor-strip-on #modal:has(.new-presets) .modal-kicker,
+.decor-strip-on #modal:has(.template-grid) .modal-kicker,
+.decor-strip-on #modal:has(.new-presets) .modal-subtitle,
+.decor-strip-on #modal:has(.template-grid) .modal-subtitle {
+  display: none;
+}
+.decor-strip-on #modal .new-presets,
+.decor-strip-on #modal .template-grid {
+  height: 83px !important;
+  max-height: 83px !important;
+  padding: 2px 0 !important;
+  gap: 7px;
+}
+.decor-strip-on #modal .template-btn {
+  width: 138px;
+  height: 77px !important;
+  min-height: 77px !important;
+  padding: 6px !important;
+  justify-content: center;
+  gap: 2px;
+}
+.decor-strip-on #modal .template-btn > .mini-house {
+  height: 19px !important;
+  width: 30px !important;
+  margin: 7px 0 2px !important;
+}
+.decor-strip-on #modal .template-btn > .mini-house:before {
+  height: 12px;
+  top: -9px;
+}
+.decor-strip-on #modal .template-btn > .mini-house:after {
+  top: 5px;
+  height: 7px;
+  width: 6px;
+  left: 5px;
+  box-shadow: 12px 0 #bed5c7;
+}
+.decor-strip-on #modal .template-btn b {
+  font-size: 11px;
+}
+.decor-strip-on #modal .template-btn small {
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.decor-strip-on #modal .warning-note {
+  font-size: 10px;
+  margin: 4px 0;
+  line-height: 1.3;
+}
+.decor-strip-on #modal .modal-actions {
+  margin-top: 4px;
+  gap: 7px;
+}
+.decor-strip-on #modal .modal-actions button {
+  padding: 6px 12px;
+  font-size: 11px;
+  min-height: 27px;
+}
+.decor-strip-on #modal .save-slots {
+  height: 94px !important;
+  max-height: 94px !important;
+}
+.decor-strip-on .save-slots > div {
+  width: 250px;
+  height: 84px;
+  min-width: 250px;
+  padding: 8px;
+}
+.decor-strip-on #modal .modal-close {
+  height: 26px;
+  width: 26px;
+  right: 10px;
+  top: 7px;
+}
+.decor-strip-on #modal:has(.save-slots) textarea {
+  height: 38px;
+  min-height: 38px;
+}
+.decor-strip-on #modal:has(.save-slots) .modal-subtitle {
+  display: none;
+}
+@media (max-width: 760px) {
+  .decor-strip-on {
+    --decor-height: 112px;
+    --decor-top: 70px;
+  }
+  .decor-strip-on .project-heading input {
+    width: 113px;
+  }
+  .decor-strip-on .project-heading #save-status {
+    display: none;
+  }
+  .decor-strip-on #decor-strip-head {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  .decor-strip-on #decor-mode {
+    width: 69px;
+  }
+  .decor-strip-on #decor-filter {
+    width: 123px;
+    max-width: 42vw;
+  }
+  .decor-strip-on .decor-scroll-arrow {
+    display: none;
+  }
+  .decor-strip-on #catalog-grid .item-card {
+    width: 85px;
+    min-width: 85px;
+    height: 66px !important;
+  }
+  .decor-strip-on #catalog-grid .item-image {
+    height: 37px !important;
+  }
+  .decor-strip-on #catalog-grid .item-name {
+    font-size: 10px;
+  }
+  .decor-strip-on #decor-tools-scroll {
+    gap: 6px;
+  }
+  .decor-strip-on #decor-finish {
+    font-size: 11px;
+    padding-inline: 10px;
+  }
+  .decor-strip-on #build-tools button,
+  .decor-strip-on #floor-materials button,
+  .decor-strip-on .style-grid button,
+  .decor-strip-on .house-actions button,
+  .decor-strip-on .roof-options button,
+  .decor-strip-on .roof-toggle,
+  .decor-presets-card {
+    height: 64px !important;
+    width: 95px;
+  }
+  .decor-strip-on #modal .warning-note {
+    font-size: 9px;
+  }
+  .decor-strip-on #modal .new-presets,
+  .decor-strip-on #modal .template-grid {
+    height: 76px !important;
+    max-height: 76px !important;
+  }
+  .decor-strip-on #modal .template-btn {
+    height: 70px !important;
+    min-height: 70px !important;
+  }
+  .decor-strip-on #modal .template-btn small {
+    font-size: 8px;
+  }
+  .decor-strip-on #modal:has(.new-presets) .modal-card {
+    max-height: 190px;
+  }
+}
+@media (max-height: 500px) {
+  .decor-strip-on {
+    --decor-height: 104px;
+    --decor-top: 64px;
+  }
+  .decor-strip-on:not(.house-walking) .topbar {
+    height: 32px;
+  }
+  .decor-strip-on #decor-utilities {
+    top: 32px;
+    height: 32px;
+  }
+  .decor-strip-on #catalog-grid .item-card {
+    height: 59px !important;
+  }
+  .decor-strip-on #catalog-grid .item-image {
+    height: 31px !important;
+  }
+  .decor-strip-on #build-tools button,
+  .decor-strip-on #floor-materials button,
+  .decor-strip-on .style-grid button,
+  .decor-strip-on .house-actions button,
+  .decor-strip-on .roof-options button,
+  .decor-strip-on .roof-toggle,
+  .decor-presets-card {
+    height: 57px !important;
+  }
+  .decor-strip-on #floor-materials button i {
+    height: 24px;
+    min-height: 24px;
+  }
+  .decor-strip-on.decor-folded {
+    --decor-height: 36px;
+  }
+  .decor-strip-on #modal:has(.new-presets) .modal-card,
+  .decor-strip-on #modal:has(.template-grid) .modal-card {
+    max-height: 175px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-strip-on .decor-lane {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keep every confirmation and import/export action inside the shallow chooser. */
+.decor-strip-on #modal .new-presets,
+.decor-strip-on #modal .template-grid,
+.decor-strip-on #modal .save-slots {
+  margin: 4px 0 !important;
+}
+.decor-strip-on #modal:has(.save-slots) .modal-kicker,
+.decor-strip-on #modal:has(.save-slots) .save-actions {
+  display: none;
+}
+.decor-strip-on #modal:has(.save-slots) .section-label {
+  margin: 4px 0;
+  font-size: 10px;
+}
+.decor-strip-on #modal .save-slots > button {
+  width: 130px;
+  height: 84px;
+  border-radius: 12px;
+  padding: 8px;
+  border: 1px solid #dfd6cc;
+  background: #f4f3e8;
+  color: #674b57;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.decor-strip-on #modal .save-slots > button span {
+  font-size: 20px;
+}
+.decor-strip-on #modal .save-slots > button small {
+  font-size: 9px;
+}
+.decor-strip-on #modal:has(.save-slots) .warning-note {
+  margin: 4px 0;
+}
+.decor-strip-on #modal:has(.new-presets) .modal-card,
+.decor-strip-on #modal:has(.template-grid) .modal-card,
+.decor-strip-on #modal:has(.save-slots) .modal-card {
+  height: auto;
+}

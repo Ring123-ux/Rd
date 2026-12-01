@@ -299,14 +299,10 @@
       "cottage-has-modal",
       !!document.querySelector("#modal:not(.hidden)"),
     );
-    const compact = liveHome && innerHeight < 500;
-    paginate($("#catalog-grid"), compact ? 3 : 6);
-    paginate($("#floor-materials"), compact ? 4 : 6);
-    paginate($(".new-presets"), 4);
-    paginate($(".save-slots"), 3);
     paginate($(".help-grid"), 2);
     housePages();
     buildPages();
+    window.DollDecorStrip?.refresh();
     if (record && !record.mine) {
       document.body.classList.add("cottage-readonly");
       document
@@ -393,6 +389,7 @@
     project.title = "房屋设计名称，账户昵称在小镇账号设置中修改";
     $("#cloud-login").hidden = true;
     $("#cloud-tools").hidden = false;
+    if (record.mine) window.DollDecorStrip?.mount(engine);
     compactPanels();
     new MutationObserver(compactPanels).observe(document.body, {
       childList: true,

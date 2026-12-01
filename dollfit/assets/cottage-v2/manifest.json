@@ -1,8 +1,8 @@
 {
-  "version": "20261201-living-home",
+  "version": "20261202-decor-strip",
   "upstream": "mosslight-cottage 2.0.0",
   "source_sha256": "46b752013b1e534fb91afffdc242d07aad3caafb29488c0c7d93c011ef066c59",
-  "game": "/assets/cottage-v2/game.f532e7a3ab0397b1.js",
+  "game": "/assets/cottage-v2/game.8f0c2ad2a38a8453.js",
   "style": "/assets/cottage-v2/style.74c1792f369cfb2f.css",
   "template": "/assets/cottage-v2/index.template.html",
   "catalog": "cottage-catalog.json",
@@ -33,5 +33,5 @@
     "pet": "Account cat settings: enabled, name and coat (honey/cream/gray). Applied immediately on ready and by applyPet.",
     "interact": "Optional async interact(feedBoolean), called after an accepted source cat-interaction cooldown. The host owns account counters."
   },
-  "bundle": "/assets/cottage-v2/game.f532e7a3ab0397b1.js"
+  "bundle": "/assets/cottage-v2/game.8f0c2ad2a38a8453.js"
 }
