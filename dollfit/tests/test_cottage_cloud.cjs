@@ -12,7 +12,9 @@ async function page(options = {}) {
   const dom = new JSDOM(
     fs.readFileSync(path.join(root, "cottage.html"), "utf8"),
     {
-      url: "https://test.invalid/cottage.html",
+      url:
+        "https://test.invalid/cottage.html" +
+        (options.live ? "?live=1&client=" + owner : ""),
       runScripts: "outside-only",
       pretendToBeVisual: true,
     },
@@ -81,6 +83,12 @@ async function page(options = {}) {
       out = { user: { id: owner }, token: "test-csrf", test_entry: true };
     else if (url === "/api/social/world/bootstrap") out = { enrolled: true };
     else if (url === "/api/social/world/cottage/" + owner) out = record;
+    else if (url === "/api/social/world/house-sync")
+      out = {
+        revision,
+        players: [],
+        position: { x: 1, y: 0.045, z: 1, level: 0 },
+      };
     else if (url === "/api/social/world/cottage-save") {
       if (mode === "offline") throw TypeError("network offline");
       if (mode === "conflict") {
@@ -314,6 +322,33 @@ test("older offline draft remains exportable and cannot be reported as saved ove
       /请先导出本机草稿/,
     );
     assert.equal(p.w.document.querySelector("#cloud-export").hidden, false);
+  } finally {
+    p.close();
+  }
+});
+
+test("short live-home viewports page three furniture cards and retain a reachable pager", async () => {
+  const p = await page({ live: true });
+  try {
+    Object.defineProperty(p.w, "innerHeight", {
+      value: 420,
+      configurable: true,
+    });
+    const grid = p.w.document.querySelector("#catalog-grid");
+    for (let i = 0; i < 10; i++) {
+      const b = p.w.document.createElement("button");
+      b.textContent = String(i);
+      grid.append(b);
+    }
+    p.w.dispatchEvent(new p.w.Event("resize"));
+    await p.settle();
+    assert.equal([...grid.children].filter((e) => !e.hidden).length, 3);
+    assert.equal(
+      grid.nextElementSibling.querySelector("span").textContent,
+      "1 / 4",
+    );
+    grid.nextElementSibling.lastElementChild.click();
+    assert.equal([...grid.children].find((e) => !e.hidden).textContent, "3");
   } finally {
     p.close();
   }

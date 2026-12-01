@@ -12,8 +12,8 @@ if not game:raise ValueError('Missing game bundle URL in cottage-v2 manifest')
 if not game.startswith('/'):game='/assets/cottage-v2/'+game
 html=html.replace('href="style.css"',f'href="{manifest["style"]}"')
 html=html.replace('href="icon.svg"','href="/assets/cottage-v2/icon.svg"')
-html=html.replace('<script defer src="dist/game.js"></script>',f'<meta name="cottage-game" content="{game}"><link rel="stylesheet" href="cottage-cloud.css?v=20261201"><script defer src="cottage-cloud.js?v=20261201"></script>')
-html=html.replace('<title>森间小筑 · MOSS & LIGHT</title>','<title>我的整栋小家 · 娃衣小筑</title><meta name="dollfit-frontend-version" content="2026.12.01-cottage-v2"><meta name="referrer" content="same-origin">')
+html=html.replace('<script defer src="dist/game.js"></script>',f'<meta name="cottage-game" content="{game}"><link rel="stylesheet" href="cottage-cloud.css?v=20261201-living"><script defer src="cottage-cloud.js?v=20261201-living"></script>')
+html=html.replace('<title>森间小筑 · MOSS & LIGHT</title>','<title>我的整栋小家 · 娃衣小筑</title><meta name="dollfit-frontend-version" content="2026.12.01-living-home"><meta name="referrer" content="same-origin">')
 html=html.replace('id="loading"><div','id="loading"><div').replace('<p>正在为你打开一扇窗……</p>','<p id="cloud-loading-text">正在读取你的小家存档…</p>')
 html=html.replace('<span>森间小筑<small>MOSS & LIGHT</small></span>','<span>娃衣小筑<small>MY LITTLE COTTAGE</small></span>')
 overlay='''

@@ -54,6 +54,9 @@
     img.onload = () => artImages.set(url, img);
     img.src = url;
   }
+  let houseKey = "",
+    houseReady = false,
+    pendingHomeEntry = "";
   let extras;
   const motion = DollTownMotion.create(state);
   const companions = DollTownPets.create();
@@ -195,6 +198,9 @@
     for (const d of document.querySelectorAll("dialog[open]")) d.close();
     $("#tools-frame").removeAttribute("src");
     $("#cottage-frame").removeAttribute("src");
+    houseKey = "";
+    houseReady = false;
+    pendingHomeEntry = "";
     $("#chat-messages").replaceChildren();
     $("#dialog-body").replaceChildren();
     $("#intro").hidden = false;
@@ -386,7 +392,8 @@
     };
   }
   function updateScene() {
-    stick.hidden = !active;
+    syncHomeScene();
+    stick.hidden = !active || homeLive();
     cameraLabel();
     const own = state.room === "home:" + myId();
     $("#scene-name").textContent =
@@ -398,7 +405,7 @@
         ? "点击门牌拜访，也可以在街坊列表里找到朋友。"
         : state.visiting?.welcome ||
           (own
-            ? "衣柜与书桌就在手边；整栋小家可装修四层、庭院和屋顶花园。"
+            ? "这就是你的家。走近衣柜和书桌使用功能，沿楼梯走上楼。"
             : "欢迎做客 · 仅展示主人开放的内容");
     const others = state.players.filter((p) => p.user.id !== myId()).length;
     $("#presence").textContent = netOffline
@@ -580,58 +587,135 @@
     box.append(actions);
     return actions;
   }
-  function cottage(owner, entry = "house") {
-    return ensure(async () => {
-      stopJoystick();
-      motion.pause();
-      const target =
-        owner ||
-        (state.room !== "city" && state.visiting
-          ? state.visiting.owner.id
-          : account.user.id);
-      if ($("#world-dialog").open) $("#world-dialog").close();
-      $("#cottage-title").textContent =
-        target === account.user.id
-          ? "我的整栋小家 · 装修与猫咪"
-          : "参观娃友的整栋小家";
-      $("#cottage-frame").src =
-        "cottage.html?owner=" +
-        encodeURIComponent(target) +
-        "&entry=" +
-        encodeURIComponent(entry);
-      $("#world-cottage").showModal();
+  const houseFlushes = new Map();
+  function flushHome() {
+    if (!homeLive() || !houseReady) return Promise.resolve(true);
+    const id = uuid();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        houseFlushes.delete(id);
+        resolve(false);
+      }, 10000);
+      houseFlushes.set(id, (ok) => {
+        clearTimeout(timer);
+        resolve(ok);
+      });
+      $("#cottage-frame").contentWindow?.postMessage(
+        { type: "dollfit:cottage-flush", id },
+        location.origin,
+      );
     });
   }
-  function requestCottageClose() {
-    $("#cottage-frame").contentWindow?.postMessage(
-      { type: "dollfit:cottage-close-request" },
-      location.origin,
+  function homeLive() {
+    return (
+      mode === "live" &&
+      active &&
+      state.room !== "city" &&
+      account.features?.walkable_homes === true
     );
   }
-  $("#close-cottage").onclick = requestCottageClose;
-  $("#world-cottage").addEventListener("cancel", (e) => {
-    e.preventDefault();
-    requestCottageClose();
-  });
-  $("#world-cottage").addEventListener("close", () => {
-    $("#cottage-frame").removeAttribute("src");
-    if (mode === "live" && account.user)
-      run(null, async () => {
-        if (await verifyIdentity()) useState(await worldCall("heartbeat"));
-      });
-  });
+  function syncHomeScene() {
+    const frame = $("#cottage-frame"),
+      live = homeLive();
+    $("#game").classList.toggle("home-live", live);
+    frame.hidden = !live;
+    if (!live) {
+      if (houseKey) {
+        frame.removeAttribute("src");
+        houseKey = "";
+        houseReady = false;
+      }
+      return;
+    }
+    motion.pause();
+    stopJoystick();
+    const owner = state.visiting?.owner.id || myId(),
+      key = owner + ":" + clientId;
+    if (key === houseKey) return;
+    houseKey = key;
+    houseReady = false;
+    frame.src =
+      "cottage.html?live=1&owner=" +
+      encodeURIComponent(owner) +
+      "&client=" +
+      encodeURIComponent(clientId) +
+      "&entry=walk";
+  }
+  function houseCommand(command) {
+    if (houseReady)
+      $("#cottage-frame").contentWindow?.postMessage(
+        { type: "dollfit:house-command", command },
+        location.origin,
+      );
+    else pendingHomeEntry = command;
+  }
+  function cottage(owner, entry = "house") {
+    return ensure(async () => {
+      const target = owner || myId();
+      if ($("#world-dialog").open) $("#world-dialog").close();
+      if (state.room !== "home:" + target) await enter("home:" + target);
+      syncHomeScene();
+      houseCommand(
+        entry === "pet"
+          ? "pet"
+          : target !== myId() || entry === "walk"
+            ? "walk"
+            : "edit",
+      );
+    });
+  }
   window.addEventListener("message", (e) => {
     if (
       e.origin !== location.origin ||
       e.source !== $("#cottage-frame").contentWindow
     )
       return;
-    if (e.data?.type === "dollfit:cottage-close") $("#world-cottage").close();
+    if (e.data?.type === "dollfit:house-flushed") {
+      houseFlushes.get(e.data.id)?.(e.data.ok === true);
+      houseFlushes.delete(e.data.id);
+    }
+    if (e.data?.type === "dollfit:cottage-ready") {
+      houseReady = true;
+      if (pendingHomeEntry) {
+        houseCommand(pendingHomeEntry);
+        pendingHomeEntry = "";
+      }
+    }
+    if (e.data?.type === "dollfit:cottage-close")
+      run(null, () => enter("city"));
     if (
       e.data?.type === "dollfit:cottage-tool" &&
       ["studio", "design"].includes(e.data.entry)
     )
       run(null, () => tools(e.data.entry));
+    if (e.data?.type === "dollfit:house-action")
+      run(null, async () => {
+        const { kind, id } = e.data;
+        if (kind === "kicked") {
+          await enter("city");
+          return;
+        }
+        if (kind === "person" && /^[a-f0-9]{32}$/.test(id)) {
+          await person(id);
+          return;
+        }
+        if (["wardrobe", "design", "mail", "album", "exit"].includes(kind))
+          await interact({ kind });
+      });
+  });
+  new MutationObserver(() => {
+    if (homeLive())
+      $("#cottage-frame").contentWindow?.postMessage(
+        {
+          type: "dollfit:cottage-active",
+          active: !document.querySelector("dialog[open]"),
+        },
+        location.origin,
+      );
+  }).observe(document.body, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ["open"],
   });
   function tools(entry = "studio") {
     return ensure(async () => {
@@ -646,7 +730,11 @@
           location.origin,
         );
       else frame.src = "workbench.html?entry=" + entry;
-      if($("#world-cottage").open)$("#cottage-frame").contentWindow?.postMessage({type:"dollfit:cottage-active",active:false},location.origin);
+      if (homeLive())
+        $("#cottage-frame").contentWindow?.postMessage(
+          { type: "dollfit:cottage-active", active: false },
+          location.origin,
+        );
       $("#world-tools").showModal();
     });
   }
@@ -665,10 +753,16 @@
         a.target = "_top";
   });
   $("#world-tools").addEventListener("close", () => {
-    if($("#world-cottage").open)$("#cottage-frame").contentWindow?.postMessage({type:"dollfit:cottage-active",active:true},location.origin);
+    if (homeLive())
+      $("#cottage-frame").contentWindow?.postMessage(
+        { type: "dollfit:cottage-active", active: true },
+        location.origin,
+      );
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
+    if (homeLive() && room !== state.room && !(await flushHome()))
+      throw Error("小家的修改尚未保存，请先完成同步或导出草稿，再出门。");
     stopJoystick();
     motion.pause();
     pendingPoint = null;
@@ -1264,9 +1358,15 @@
         box = open("账户与小家", "账户昵称用于门牌与聊天，不会更改小镇名称"),
         form = node("form", undefined, "settings-form");
       controls(box, [
-        ["整栋装修 · 八种房型", () => cottage(account.user.id)],
+        ["装修我的家 · 家具与楼层", () => cottage(account.user.id)],
         ["我的猫咪", () => cottage(account.user.id, "pet")],
-        ["布置家具", () => extras.decorate()],
+        [
+          "布置家具",
+          () =>
+            account.features?.walkable_homes
+              ? cottage(myId())
+              : extras.decorate(),
+        ],
         ["我的娃娃角色", () => extras.avatars()],
       ]);
       $("#world-dialog").classList.add("house-settings");
@@ -1488,9 +1588,15 @@
           true,
         ],
         ["小家装扮", settings],
-        ["整栋装修 · 八种房型", () => cottage(account.user.id)],
+        ["装修我的家 · 家具与楼层", () => cottage(account.user.id)],
         ["我的猫咪", () => cottage(account.user.id, "pet")],
-        ["布置家具", () => extras.decorate()],
+        [
+          "布置家具",
+          () =>
+            account.features?.walkable_homes
+              ? cottage(myId())
+              : extras.decorate(),
+        ],
         ["我的娃娃角色", () => extras.avatars()],
         [
           "退出登录",
@@ -1850,6 +1956,10 @@
   function frame(now) {
     frameId = 0;
     if (document.hidden) return;
+    if (homeLive()) {
+      frameId = requestAnimationFrame(frame);
+      return;
+    }
     advanceLocal(Date.now());
     if (now - lastFrame > 15) {
       lastFrame = now;
@@ -2032,5 +2142,19 @@
     settings,
   });
   updateScene();
-  bootstrap().catch((e) => connection(e.message + " 示意地图仍可游览。"));
+  (async () => {
+    const query = new URLSearchParams(location.search),
+      ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
+    if (ticket) {
+      history.replaceState(null, "", location.pathname + location.search);
+      await api("auth/cottage-handoff", { ticket });
+    }
+    await bootstrap();
+    const owner = query.get("home");
+    if (account.user && /^[a-f0-9]{32}$/.test(owner || "")) {
+      await join();
+      if (state.room !== "home:" + owner) await enter("home:" + owner);
+      if (query.get("edit") === "1") houseCommand("edit");
+    }
+  })().catch((e) => connection(e.message + " 示意地图仍可游览。"));
 })();

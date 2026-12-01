@@ -30,7 +30,7 @@ def test_catalogue_and_all_original_v2_presets_roundtrip():
 def test_account_house_and_six_slots_persist_without_replacing_legacy_layout(client):
     owner=account(client);token,old=join(client)
     before=client.get('/api/social/world/cottage').json()
-    assert before['mine'] and before['design'] is None
+    assert before['mine'] and len(before['design']['levels'])==1
     slots=[design('blank'),None,design('japanese'),None,None,design('cottage')]
     result=save(client,slots=slots,owner_id=owner['id'])
     assert result.status_code==200,result.text

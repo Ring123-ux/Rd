@@ -19,6 +19,10 @@
     cache = null;
   const id = () => crypto.randomUUID().replace(/-/g, "");
   const clone = (v) => JSON.parse(JSON.stringify(v));
+  const liveHome =
+    query.get("live") === "1" &&
+    /^[a-f0-9]{32}$/.test(query.get("client") || "");
+  document.body.classList.toggle("live-house", liveHome);
   const key = () => account.user.id + ":" + record.owner_id;
   const postParent = (data) => {
     if (parent !== window) parent.postMessage(data, location.origin);
@@ -216,6 +220,7 @@
     const old = pagers.get(grid);
     if (
       old &&
+      old.size === size &&
       old.entries.length === entries.length &&
       old.entries[0] === entries[0]
     )
@@ -249,7 +254,7 @@
     };
     nav.append(prev, text, next);
     grid.after(nav);
-    pagers.set(grid, { entries, nav });
+    pagers.set(grid, { entries, nav, size });
     render();
   }
   function housePages() {
@@ -294,8 +299,9 @@
       "cottage-has-modal",
       !!document.querySelector("#modal:not(.hidden)"),
     );
-    paginate($("#catalog-grid"), 6);
-    paginate($("#floor-materials"), 6);
+    const compact = liveHome && innerHeight < 500;
+    paginate($("#catalog-grid"), compact ? 3 : 6);
+    paginate($("#floor-materials"), compact ? 4 : 6);
     paginate($(".new-presets"), 4);
     paginate($(".save-slots"), 3);
     paginate($(".help-grid"), 2);
@@ -372,6 +378,8 @@
   }
   async function ready(apiEngine) {
     engine = apiEngine;
+    if (liveHome && query.get("entry") === "house")
+      engine.walk?.setEditing(!record.mine ? false : true);
     lastDesign = engine.getState();
     document.body.classList.add("cottage-connected");
     document.body.classList.toggle("cottage-readonly", !record.mine);
@@ -503,6 +511,27 @@
       const owner = query.get("owner") || account.user.id;
       if (!/^[a-f0-9]{32}$/.test(owner)) throw Error("小家地址无效。");
       record = await api("social/world/cottage/" + owner);
+      let house = null;
+      async function syncHouse(body) {
+        const result = await api("social/world/house-sync", {
+          ...body,
+          owner_id: record.owner_id,
+          client_id: query.get("client"),
+          revision: record.revision,
+        });
+        if (result.revision !== record.revision && !running && !pending) {
+          const fresh = await api("social/world/cottage/" + owner);
+          record = { ...record, ...fresh };
+          engine?.applyDesign?.(record.design);
+          notice("小家的装修已更新，已同步同一份房屋布局。");
+        }
+        return result;
+      }
+      if (liveHome) {
+        house = await syncHouse({ sequence: 0 });
+        house.viewerId = account.user.id;
+        house.player = house.players.find((p) => p.user.id === account.user.id);
+      }
       slots = record.slots || [];
       cache = await openCache();
       let initial = record.design;
@@ -522,6 +551,20 @@
         $("#cloud-export").hidden = false;
       }
       window.DollCottage = {
+        house,
+        beforeWalk: flush,
+        specs: Object.fromEntries(
+          (record.furniture_specs || []).map((s) => [s.id, s]),
+        ),
+        syncHouse,
+        action: (kind, id) => {
+          if (kind === "pet") {
+            if (record.mine) petPanel();
+            else notice("这是主人家的猫咪。");
+            return;
+          }
+          postParent({ type: "dollfit:house-action", kind, id });
+        },
         initial,
         readonly: !record.mine,
         pet: record.pet,
@@ -670,6 +713,17 @@
     if (
       e.origin === location.origin &&
       e.source === parent &&
+      e.data?.type === "dollfit:house-command"
+    ) {
+      if (e.data.command === "edit") engine?.walk?.setEditing(true);
+      if (e.data.command === "walk") engine?.walk?.setEditing(false);
+      if (e.data.command === "pet" && record.mine) petPanel();
+      if (e.data.command === "album" && record.mine)
+        album().catch((e) => notice(e.message, true));
+    }
+    if (
+      e.origin === location.origin &&
+      e.source === parent &&
       e.data?.type === "dollfit:cottage-active" &&
       window.DollCottage
     )
@@ -679,7 +733,9 @@
       e.source === parent &&
       e.data?.type === "dollfit:cottage-flush"
     )
-      flush();
+      flush().then((ok) =>
+        postParent({ type: "dollfit:house-flushed", id: e.data.id, ok }),
+      );
     if (
       e.origin === location.origin &&
       e.source === parent &&
@@ -688,5 +744,6 @@
       $("#cloud-back").click();
   });
 
+  window.addEventListener("resize", compactPanels);
   boot();
 })();

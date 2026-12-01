@@ -139,6 +139,8 @@ Page({
       });
   },
   onShow() {
+    this.returningHome = !!this.returnFromHouse;
+    this.returnFromHouse = false;
     this.visible = true;
     this.setData({ busy: false });
     const epoch = ++this.epoch;
@@ -194,6 +196,10 @@ Page({
       if (this.live || this.pendingJoin) {
         this.pendingJoin = false;
         await this.join();
+        if (this.returningHome) {
+          this.returningHome = false;
+          await this.enter("city");
+        }
       }
     } catch (e) {
       if (this.visible && epoch === this.epoch) this.fail(e);
@@ -242,6 +248,15 @@ Page({
       this.transitioning = false;
       if (this.visible && epoch === this.epoch) this.setData({ busy: false });
     }
+    if (
+      this.visible &&
+      epoch === this.epoch &&
+      !this.returningHome &&
+      !this.openingCottage &&
+      this.live &&
+      this.account?.features?.walkable_homes
+    )
+      await this.openCottage();
   },
   reconnect() {
     this.retryAt = 0;
@@ -805,6 +820,22 @@ Page({
     } finally {
       this.transitioning = false;
     }
+    if (
+      this.visible &&
+      this.live &&
+      room !== "city" &&
+      this.account?.features?.walkable_homes
+    )
+      await this.openCottage({
+        currentTarget: { dataset: { owner: room.slice(5) } },
+      });
+  },
+  decorate() {
+    if (this.account?.features?.walkable_homes)
+      return this.openCottage({
+        currentTarget: { dataset: { owner: this.account.user.id, edit: true } },
+      });
+    return cozy.decorate.call(this);
   },
   goHome() {
     if (!this.live) return this.enter("home:preview");

@@ -5,7 +5,7 @@ import re
 import math
 import time
 
-from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages
+from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages, world_house as houses
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 HOME_WIDTH, HOME_HEIGHT = 24, 18
@@ -47,6 +47,7 @@ def init():
             );
         ''')
         cottages.init(conn)
+        houses.init(conn)
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
         if 'motion_sequence' not in columns:
             conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
@@ -264,6 +265,7 @@ def write(path, body, user, request_id):
         return avatars.view(job)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path=='house-sync':return houses.sync(conn,user,body)
         if path.startswith('cottage-') and body.get('owner_id',viewer)!=viewer:raise PermissionError('账号已变化，请重新打开自己的小家。')
         if path=='cottage-save':return cottages.save(conn,user,body,request_id)
         if path=='cottage-pet':return cottages.pet_action(conn,user,body)

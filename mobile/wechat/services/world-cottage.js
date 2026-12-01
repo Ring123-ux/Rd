@@ -1,7 +1,8 @@
 /* Native entry to the shared house editor and account-owned companion settings. */
 module.exports = {
   async openCottage(e) {
-    if (this.data.busy) return;
+    if (this.data.busy || this.openingCottage || this.returnFromHouse) return;
+    this.openingCottage=true;
     try {
       if (!this.account?.user) {
         await this.join();
@@ -17,22 +18,30 @@ module.exports = {
         e?.currentTarget?.dataset?.owner ||
         this.scene.visiting?.owner?.id ||
         this.account.user.id;
+      if (this.scene.room !== "home:" + owner) {
+        const next = await this.world("enter", { room: "home:" + owner });
+        this.apply(next, true);
+      }
       this.stopJoystick();
       this.motion.pause();
       this.setData({ busy: true });
       const result = await this.api.worldWrite("cottage-link", {
         owner_id: this.account.user.id,
       });
+      this.returnFromHouse = true;
       wx.navigateTo({
         url:
-          "/pages/website/index?entry=cottage&owner=" +
+          "/pages/website/index?entry=home&owner=" +
           encodeURIComponent(owner) +
+          "&edit=" +
+          (e?.currentTarget?.dataset?.edit ? "1" : "0") +
           "&ticket=" +
           encodeURIComponent(result.ticket),
       });
     } catch (error) {
       this.fail(error);
     } finally {
+      this.openingCottage=false;
       this.setData({ busy: false });
     }
   },

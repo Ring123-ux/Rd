@@ -158,16 +158,18 @@ def ensure(conn, owner):
 
 def read(conn, user, owner):
     from . import community_world as world
+    from . import world_house as houses
     owner = owner or user['id']
     home = world.home(conn, owner)
     if not world.can_visit(conn, user['id'], home):
         raise PermissionError('主人还没有对你开放小家。')
     row = conn.execute('SELECT * FROM world_cottages WHERE owner_id=?', (owner,)).fetchone()
     mine = owner == user['id']
+    raw_design,_ = houses.design_for(conn,owner)
     photos = conn.execute('SELECT id,name,created FROM world_cottage_photos WHERE owner_id=? ORDER BY created DESC', (owner,)).fetchall() if mine else []
     return {'owner_id': owner, 'mine': mine, 'revision': row['revision'] if row else 0,
-            'design': json.loads(row['design']) if row else None, 'slots': json.loads(row['slots']) if row and mine else [],
-            'pet': pet(row), 'summary': summary(conn, owner), 'photos': [{**dict(p), 'url':'/api/social/world/cottage-photo/'+p['id']} for p in photos]}
+            'design': json.loads(raw_design), 'slots': json.loads(row['slots']) if row and mine else [],
+            'pet': pet(row), 'summary': summary(conn, owner), 'furniture_specs':catalogue()['furniture'], 'photos': [{**dict(p), 'url':'/api/social/world/cottage-photo/'+p['id']} for p in photos]}
 
 
 def save(conn, user, body, request_id):

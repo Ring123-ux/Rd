@@ -20,6 +20,7 @@ const notes=[];
 function replaceExact(code,needle,replacement,label){if(!code.includes(needle))throw Error('Source adaptation marker missing: '+label);notes.push(label);return code.replace(needle,replacement);}
 function adaptMain(raw){
  let code=raw.replace(/\r\n/g,'\n');
+ code='import * as T from \'three\';\nimport {mountHouseWalk} from '+JSON.stringify(path.join(root,'dollfit/house-walk.js').replaceAll('\\','/'))+';\nlet walkLife=null;\n'+code;
  const begin=code.indexOf("try{const stored=localStorage.getItem(STORAGE);"),end=code.indexOf('\nfunction persist()',begin);
  if(begin<0||end<0)throw Error('Cottage initial-state marker changed');
  code=code.slice(0,begin)+`try{
@@ -47,7 +48,8 @@ function adaptMain(raw){
     if(!marker.test(code))throw Error('Readonly function marker changed: '+name);
     code=code.replace(marker,match=>match+'if(window.DollCottage.readonly)return;');
   }
-  code=replaceExact(code,"document.addEventListener('keydown',e=>{","document.addEventListener('keydown',e=>{if(window.DollCottage.readonly&&!['PageUp','PageDown','KeyQ','KeyE','Escape'].includes(e.code))return;",'Readonly keyboard keeps only camera, floor viewing and Escape.');
+  for(const name of ['pointerStart','pointerMove','releasePointer']){const re=new RegExp('function '+name+'\\([^)]*\\)\\{');if(!re.test(code))throw Error('Missing input hook '+name);code=code.replace(re,m=>m+'if(walkLife&&!walkLife.editing())return;');}
+  code=replaceExact(code,"document.addEventListener('keydown',e=>{","document.addEventListener('keydown',e=>{if(walkLife&&!walkLife.editing())return;if(window.DollCottage.readonly&&!['PageUp','PageDown','KeyQ','KeyE','Escape'].includes(e.code))return;",'Readonly keyboard keeps only camera, floor viewing and Escape.');
   const petBegin=code.indexOf('function pet(feed=false){'),petEnd=code.indexOf('\n',petBegin);
   if(petBegin<0||petEnd<0)throw Error('Pet interaction marker changed');
   code=code.slice(0,petBegin)+`function pet(feed=false){
@@ -78,12 +80,17 @@ function applyAccountPet(pet=window.DollCottage.pet||{}){
   code=appearance+code;
   code=code.replaceAll("'♧ 奶糖'+scene.catMode","'♧ '+(window.DollCottage.pet?.name||'奶糖')+scene.catMode");
   code=replaceExact(code,'function frame(now){const dt=',"function frame(now){if(document.hidden||window.DollCottage.active===false){last=0;requestAnimationFrame(frame);return;}const dt=",'Background and nested-window frame guard avoids unnecessary house rendering.');
+ code=code.replace('scene.update(dt);uiTimer+=dt;','walkLife?.tick(dt,now);scene.update(dt);uiTimer+=dt;');
  const t=code.indexOf(" if(new URLSearchParams(location.search).has('test'))api.test="),u=code.indexOf(' window.__cottage=api;',t);
  if(t<0||u<0)throw Error('Cottage debug marker changed');
  code=code.slice(0,t)+code.slice(u);
  code=replaceExact(code,' window.__cottage=api;',` window.__cottage=Object.freeze(api);
  applyAccountPet();
- window.DollCottage.ready({getState:()=>clone(state),pet:feed=>pet(!!feed),applyPet:applyAccountPet});`,'Readonly debug remains; mutable test controls are removed; host receives canonical state access and account cat controls.');
+ walkLife=mountHouseWalk({T,scene,getState:()=>state,showFloor:(level,reset=false)=>{state.activeLevel=level;state.viewMode='edit';scene.load(state,reset);houseUI.refresh();refreshSummary();},toast,interactItem:item=>{
+ const action={wardrobe:'wardrobe',desk:'design',sewing:'design',mailbox:'mail',bookshelf:'album',catfood:'pet'}[item.type];
+ if(action){window.DollCottage.action?.(action);return;}if(!window.DollCottage.readonly){select(item.id);interact();}
+ }});
+ window.DollCottage.ready({getState:()=>clone(state),pet:feed=>pet(!!feed),applyPet:applyAccountPet,walk:walkLife,applyDesign:design=>{state=attachAliases(parseDesign(clone(design)));scene.load(state,false);houseUI.refresh();refreshSummary();}});`,'Readonly debug remains; mutable test controls are removed; host receives canonical state access and account cat controls.');
  code=code.replaceAll('${l.name}','${escapeHTML(l.name)}');
  code=code.replaceAll('当前小屋会自动保存在本浏览器。','当前小屋会自动保存到你的账号。');
  code=code.replaceAll('照片保存在游戏目录的 album 文件夹；直接打开离线 HTML 时，会由浏览器下载保存。','照片保存在你的账号相册，也可下载到当前设备。');
@@ -110,7 +117,7 @@ function adaptHouseUI(raw){
 const plugin={name:'account-cottage-v2',setup(build){build.onLoad({filter:/\.js$/},args=>{
  if(!args.path.startsWith(path.join(source,'src')+path.sep))return;
  const raw=fs.readFileSync(args.path,'utf8'),name=path.basename(args.path);
- return{contents:name==='main.js'?adaptMain(raw):name==='house-ui.js'?adaptHouseUI(raw):raw,loader:'js',resolveDir:path.dirname(args.path)};
+ return{contents:name==='main.js'?adaptMain(raw):name==='house-ui.js'?adaptHouseUI(raw):name==='house.js'?raw.replace('fern.x=2.75;fern.z=6.5;','fern.x=6.5;fern.z=6.5;'):raw,loader:'js',resolveDir:path.dirname(args.path)};
 });}};
 (async()=>{
 const result=await esbuild.build({entryPoints:[path.join(source,'src/main.js')],bundle:true,format:'iife',platform:'browser',write:false,minify:true,target:['chrome110','edge110'],legalComments:'eof',nodePaths:[path.join(original,'node_modules')],plugins:[plugin]});
@@ -129,22 +136,27 @@ const data=dataModule.exports,roofMatch=fs.readFileSync(path.join(source,'src/ho
 if(!roofMatch)throw Error('Cottage roof definitions changed');
 const roofs=Array.from(roofMatch[1].matchAll(/\['([^']+)','([^']+)'\]/g),m=>({id:m[1],name:m[2]}));
 const defaults=Object.fromEntries(data.PRESETS.map(p=>[p.id,JSON.parse(JSON.stringify(data.defaultState(p.id)))]));
+const japaneseFern=defaults.japanese.levels[0].items.find(i=>i.type==='fern');if(japaneseFern){japaneseFern.x=6.5;japaneseFern.z=6.5;}
 if(data.CATALOG.length!==74||data.PRESETS.length!==8||roofs.length!==5)throw Error('Unexpected Cottage 2.0 catalogue counts');
 const catalog={version:2,source_version:'2.0.0',source_sha256:sourceDigest,max_levels:data.MAX_LEVELS,limits:{max_floors_per_level:400,max_items_per_level:220,max_items_per_house:600,floor_coordinate_min:-8,floor_coordinate_max:17,item_coordinate_min:-9,item_coordinate_max:19},furniture:data.CATALOG,categories:data.CATEGORIES,styles:data.STYLES,presets:data.PRESETS,floor_material_ids:data.FLOOR_TYPES.map(f=>f.id),floor_materials:data.FLOOR_TYPES,roof_ids:roofs.map(r=>r.id),roofs,quest_ids:data.QUESTS.map(q=>q.id),defaults};
 fs.writeFileSync(path.join(root,'dollfit/cottage-catalog.json'),JSON.stringify(catalog,null,2)+'\n');
 for(const[id,design]of Object.entries(defaults)){const folder=path.join(output,'presets');fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,id+'.json'),JSON.stringify(design,null,2)+'\n');}
-const manifest={version:'20261201-cottage-v2',upstream:'mosslight-cottage 2.0.0',source_sha256:sourceDigest,game:{url:'/assets/cottage-v2/'+gameName,bytes:game.length,sha256:gameHash},style:{url:'/assets/cottage-v2/'+cssName,bytes:css.length,sha256:cssHash},template:'/assets/cottage-v2/index.template.html',catalog:'cottage-catalog.json',catalogue_count:data.CATALOG.length,preset_count:data.PRESETS.length,max_levels:data.MAX_LEVELS,adaptations:notes,bridge:{initial:'Canonical v2 account design or null, set before the bundle executes.',readonly:'Boolean. Autosave is suppressed on readonly visits.',save:'async save(canonicalDesign). Callback owns save-status; rejected saves display a retry/export notice.',storage:'Synchronous getItem/setItem for mosslight.slots.v2, backed by the host account store, not browser localStorage.',photo:'async photo(pngDataURL,designName). Host handles private account persistence and optional browser download.',ready:'ready({getState:()=>canonicalDesignClone,pet:feed=>void}) is called after scene, HouseUI and event wiring exist.'}};
+const manifest={version:'20261201-living-home',upstream:'mosslight-cottage 2.0.0',source_sha256:sourceDigest,game:{url:'/assets/cottage-v2/'+gameName,bytes:game.length,sha256:gameHash},style:{url:'/assets/cottage-v2/'+cssName,bytes:css.length,sha256:cssHash},template:'/assets/cottage-v2/index.template.html',catalog:'cottage-catalog.json',catalogue_count:data.CATALOG.length,preset_count:data.PRESETS.length,max_levels:data.MAX_LEVELS,adaptations:notes,bridge:{initial:'Canonical v2 account design or null, set before the bundle executes.',readonly:'Boolean. Autosave is suppressed on readonly visits.',save:'async save(canonicalDesign). Callback owns save-status; rejected saves display a retry/export notice.',storage:'Synchronous getItem/setItem for mosslight.slots.v2, backed by the host account store, not browser localStorage.',photo:'async photo(pngDataURL,designName). Host handles private account persistence and optional browser download.',ready:'ready({getState:()=>canonicalDesignClone,pet:feed=>void}) is called after scene, HouseUI and event wiring exist.'}};
+manifest.bridge.house='Live home context with viewerId, players and authoritative world-space position; this is the original home, not a second room.';
+manifest.bridge.syncHouse='async syncHouse({sequence,trail,direction,moving}); local movement and stair climbing do not wait for this call.';
 manifest.bridge.active='Optional boolean. false pauses scene rendering and resets the frame delta clock; document.hidden also pauses.';
 manifest.bridge.pet='Account cat settings: enabled, name and coat (honey/cream/gray). Applied immediately on ready and by applyPet.';
 manifest.bridge.interact='Optional async interact(feedBoolean), called after an accepted source cat-interaction cooldown. The host owns account counters.';
 manifest.bridge.ready='ready({getState:()=>canonicalDesignClone,pet:feed=>void,applyPet:settings=>void}) after scene, HouseUI and event wiring exist.';
 fs.writeFileSync(path.join(output,'build-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
 fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify({...manifest,game:manifest.game.url,bundle:manifest.game.url,style:manifest.style.url},null,2)+'\n');
+let shippedGames=null;try{shippedGames=new Set(require('node:child_process').execFileSync('git',['ls-files','dollfit/assets/cottage-v2/game.*.js'],{cwd:root,encoding:'utf8'}).trim().split('\n').map(n=>path.basename(n)));}catch{}
 for(const name of fs.readdirSync(output)){
+ if(!shippedGames||shippedGames.has(name))continue;
  if(!/^game\.[a-f0-9]{16}\.js$/.test(name)||name===gameName)continue;
  const obsolete=path.resolve(output,name);if(path.dirname(obsolete)!==output)throw Error('Generated asset path escaped the output folder');
  fs.unlinkSync(obsolete);
 }
-fs.writeFileSync(path.join(output,'ADAPTATION.md'),['# 森间小筑 2.0 账号适配','','source/ 内的 11 个 JavaScript 文件、原始 HTML/CSS/README 和第三方声明为逐字节原样保留；哈希见 source-manifest.json。原始项目保持不变。','','构建：node tools/cottage-v2-build.cjs --source E:/game/mosslight-cottage。使用该项目已经安装的 esbuild 与 Three.js，无需额外安装。构建仅在内存适配 src/main.js 与 src/house-ui.js。','','主站先提供 window.DollCottage 再加载 build-manifest.json 中的指纹脚本。账号初始设计、异步自动保存、同步账号收藏位置与私有相册均由主站桥接实现；编辑器不读取或写入跨账号共享的浏览器 localStorage。','','保留原来的 74 类家具、八套起点、六种建筑风格、五种屋顶、四层布局、楼梯与奶糖猫咪语义。去除 ?test 写入接口，只保留只读 window.__cottage 调试观察。楼层和账号收藏名称在插入 HTML 时转义。','','生成器不启动浏览器或服务器。WebGL 和浏览器交互检查由主站集成后进行。游戏源中的模型、自然音和场景均在本地打包，运行时不请求 CDN。','','桥接协议细节和最终文件名见 build-manifest.json。第三方许可证见 THIRD_PARTY_NOTICES.txt。',''].join('\n'));
+fs.writeFileSync(path.join(output,'ADAPTATION.md'),['# 森间小筑 2.0 账号适配','','source/ 内的 11 个 JavaScript 文件、原始 HTML/CSS/README 和第三方声明为逐字节原样保留；哈希见 source-manifest.json。原始项目保持不变。','','构建：node tools/cottage-v2-build.cjs --source E:/game/mosslight-cottage。使用该项目已经安装的 esbuild 与 Three.js，无需额外安装。构建仅在内存适配 src/main.js 与 src/house-ui.js。','','主站先提供 window.DollCottage 再加载 build-manifest.json 中的指纹脚本。账号初始设计、异步自动保存、同步账号收藏位置与私有相册均由主站桥接实现；编辑器不读取或写入跨账号共享的浏览器 localStorage。','','保留原来的 74 类家具、八套起点、六种建筑风格、五种屋顶、四层布局、楼梯与奶糖猫咪语义。去除 ?test 写入接口，只保留只读 window.__cottage 调试观察。楼层和账号收藏名称在插入 HTML 时转义。','','整栋房屋现在是小镇原来的家的主场景；house-walk.js / world-house-physics.js / house-actors.js 负责角色行走、楼梯与同一布局装修。新日式预设的蕨类移到右侧，给一楼楼梯留出通道。原始源码不变。','','生成器不启动浏览器或服务器。WebGL 和浏览器交互检查由主站集成后进行。游戏源中的模型、自然音和场景均在本地打包，运行时不请求 CDN。','','桥接协议细节和最终文件名见 build-manifest.json。第三方许可证见 THIRD_PARTY_NOTICES.txt。',''].join('\n'));
 console.log(JSON.stringify({output,game:manifest.game,style:manifest.style,catalogue:data.CATALOG.length,presets:Object.keys(defaults),floors:catalog.floor_material_ids,roofs:catalog.roof_ids,source_sha256:sourceDigest},null,2));
 })().catch(error=>{console.error(error);process.exitCode=1;});

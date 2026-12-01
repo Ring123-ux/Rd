@@ -100,7 +100,7 @@ async function page(signed = false, settings = {}) {
         test_entry: !!settings.testEntry,
         profiles: [],
         ephemeral_storage: true,
-        features: { pixel_world: true },
+        features: { pixel_world: true,walkable_homes:!!settings.living },
       };
     else if (url === "/api/auth/login" || url === "/api/auth/play")
       logged = true;
@@ -817,4 +817,8 @@ test('entering town focuses self once, while subsequent walking and sync preserv
   const view={...p.camera()};const b=p.w.document.querySelector('[data-move="left"]');b.dispatchEvent(new p.w.Event('pointerdown',{bubbles:true,cancelable:true}));await p.advance(160);b.dispatchEvent(new p.w.Event('pointerup',{bubbles:true}));await p.poll();await p.advance(16);assert.deepEqual(p.camera(),view);
   p.click('#go-home');await p.settle();p.click('#go-city');await p.settle();await p.advance(16);assert.equal(p.camera().cx,-11);
  }finally{p.close();}
+});
+
+test('returning home uses the original game surface and decoration changes mode without creating a second room',async()=>{
+ const p=await page(true,{living:true});try{p.click('#join');await p.settle();const frame=p.w.document.querySelector('#cottage-frame'),src=frame.getAttribute('src');assert.equal(frame.parentElement.id,'game');assert.match(src,/live=1&owner=/);assert.ok(p.w.document.querySelector('#game').classList.contains('home-live'));assert.equal(p.w.document.querySelector('#world-cottage'),null);const messages=[];frame.contentWindow.postMessage=m=>messages.push(m);p.w.dispatchEvent(new p.w.MessageEvent('message',{source:frame.contentWindow,origin:'https://local.invalid',data:{type:'dollfit:cottage-ready'}}));p.click('#my-cottage');await p.settle();assert.equal(frame.getAttribute('src'),src);assert.ok(messages.some(m=>m.type==='dollfit:house-command'&&m.command==='edit'));assert.equal(p.w.document.querySelector('dialog[open]'),null);}finally{p.close();}
 });

@@ -76,7 +76,7 @@ test("native house handoff stays in the website WebView and never copies its sin
   p.copyWebsite();
   assert.equal(
     copies[0],
-    "https://test.invalid/cottage.html?owner=" + "a".repeat(32),
+    "https://test.invalid/world.html?home=" + "a".repeat(32),
   );
   assert.ok(!copies[0].includes("ticket"));
 });
@@ -95,7 +95,7 @@ test("native cottage opens for the intended house but authorizes only the curren
   assert.equal(calls[0][1].owner_id, "a".repeat(32));
   assert.match(
     routes[0],
-    new RegExp("owner=" + "b".repeat(32) + "&ticket=y{43}"),
+    new RegExp("owner=" + "b".repeat(32) + "&edit=0&ticket=y{43}"),
   );
   assert.equal(p.data.busy, false);
 });
@@ -129,4 +129,8 @@ test("native cat settings and feeding use account-owned services and refresh the
   await p.interactPet({ currentTarget: { dataset: { action: "feed" } } });
   assert.equal(calls[1][1].action, "feed");
   assert.equal(p.data.busy, false);
+});
+
+test('native entry that first joins the world opens the same home only once',async()=>{
+ let links=0;const {p,routes}=cottage({worldWrite:async()=>{links++;return {ticket:'y'.repeat(43)};}});p.live=false;p.join=async()=>{p.live=true;if(!p.openingCottage)await p.openCottage();};await p.openCottage();assert.equal(links,1);assert.equal(routes.length,1);assert.equal(p.openingCottage,false);
 });

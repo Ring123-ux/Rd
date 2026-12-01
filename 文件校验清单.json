@@ -46,8 +46,8 @@
   },
   {
     "path": "dollfit/COTTAGE_V2_README.md",
-    "bytes": 5611,
-    "sha256": "f41c3c5a8baed2327ae48bb7799d8f209b4924e36f32947fefa388f5d93144fa"
+    "bytes": 5379,
+    "sha256": "3bc8cdb1a651aefcf9e56e7787b727271fe84457efd6de94f54c533dc06a94f6"
   },
   {
     "path": "dollfit/COZY_WORLD_README.md",
@@ -63,6 +63,11 @@
     "path": "dollfit/JOYSTICK_WORLD_README.md",
     "bytes": 2239,
     "sha256": "14f8344264c58242f2dcd64f7e1f7d2582113940ec1a49cd008ecce6c6c01786"
+  },
+  {
+    "path": "dollfit/LIVING_HOME_README.md",
+    "bytes": 5379,
+    "sha256": "3bc8cdb1a651aefcf9e56e7787b727271fe84457efd6de94f54c533dc06a94f6"
   },
   {
     "path": "dollfit/MOSSLIGHT_WORLD_README.md",
@@ -181,8 +186,8 @@
   },
   {
     "path": "dollfit/assets/cottage-v2/ADAPTATION.md",
-    "bytes": 1244,
-    "sha256": "1d6069bc93436718cb2c10e43e9c02d4dc3995981b5150899686051119560093"
+    "bytes": 1498,
+    "sha256": "14ecb511085c5c6429ee5f84d7ffda473344ee3ce7d4a3713ba46b5a9a6e6f03"
   },
   {
     "path": "dollfit/assets/cottage-v2/THIRD_PARTY_NOTICES.txt",
@@ -191,13 +196,18 @@
   },
   {
     "path": "dollfit/assets/cottage-v2/build-manifest.json",
-    "bytes": 2463,
-    "sha256": "33b48511771d9a73af128e251956acde2b9ee32ac13bac2f52648401d4aab11d"
+    "bytes": 2740,
+    "sha256": "a6db386b0e10220b130b8b540e70d2ceca6940eccec1d0a69fc30e70e6be3635"
   },
   {
     "path": "dollfit/assets/cottage-v2/game.7789958a2d1ba31a.js",
     "bytes": 753433,
     "sha256": "7789958a2d1ba31a744fbfdcd0b31cb489ba706bf7bb0cb028a811b4c4370486"
+  },
+  {
+    "path": "dollfit/assets/cottage-v2/game.f532e7a3ab0397b1.js",
+    "bytes": 952669,
+    "sha256": "f532e7a3ab0397b15bdc5792f6933162e20cd631c1e9ce8c2e0e27c0621719b6"
   },
   {
     "path": "dollfit/assets/cottage-v2/icon.svg",
@@ -207,12 +217,12 @@
   {
     "path": "dollfit/assets/cottage-v2/index.template.html",
     "bytes": 6944,
-    "sha256": "5b179a0040ae119d7694f67a083b750e485dff23fdf1a743abbd18abfdd933dc"
+    "sha256": "2798a3a18c567066a18eda0973e8c1bd71c7c99949200b5330e962946b9758df"
   },
   {
     "path": "dollfit/assets/cottage-v2/manifest.json",
-    "bytes": 2283,
-    "sha256": "06ce1640ffc929db9154878980df34b412a3e7a2dec75cca39f8bf022ce9cbdb"
+    "bytes": 2560,
+    "sha256": "c47cd353f42677fee05d425ed93dcd3f8b9bdf9722872352498c5d528ad71bc6"
   },
   {
     "path": "dollfit/assets/cottage-v2/presets/bedroom.json",
@@ -241,8 +251,8 @@
   },
   {
     "path": "dollfit/assets/cottage-v2/presets/japanese.json",
-    "bytes": 22172,
-    "sha256": "1e40f638dfbaea0c5cd2aa63fc4787ceaafa9bd48b5cf8fde6e8d03fd2ebf68d"
+    "bytes": 22171,
+    "sha256": "25096b7b450ad8242182460bf47c2d6fd95c0554a12fa2280eea4eeb1feee311"
   },
   {
     "path": "dollfit/assets/cottage-v2/presets/nordic.json",
@@ -701,23 +711,23 @@
   },
   {
     "path": "dollfit/cottage-catalog.json",
-    "bytes": 238226,
-    "sha256": "fa3e7f6023de45b489989231e03c830f0388e3d2c9f8cbb6edd2be9dc2d5b70f"
+    "bytes": 238225,
+    "sha256": "172ca6947c84d2f4cd2a457789bb82e89176999f3e1d3210adb7b1ed45512f51"
   },
   {
     "path": "dollfit/cottage-cloud.css",
-    "bytes": 13871,
-    "sha256": "ca4fef1fb3e504fae2422a634cec89dfe3b2eebf914d8f68274c890be24361d3"
+    "bytes": 17790,
+    "sha256": "3379d4fb9aeb8b3fed800538b3cdce036e0e06c6c4ae047a230be09312d70764"
   },
   {
     "path": "dollfit/cottage-cloud.js",
-    "bytes": 22629,
-    "sha256": "636e63ac8bf888c21649223de00716cb6013409216a0efe318c12b89e091d37d"
+    "bytes": 24885,
+    "sha256": "b168d4ee8df81d9e5fa6ecf9ee0be2093bbc2294e2c75b39e36f3aae792cb39d"
   },
   {
     "path": "dollfit/cottage.html",
-    "bytes": 10208,
-    "sha256": "e4818eaa47be2bb498ee74d3aa2811f663c848029c833e04d7666cc73787ef6c"
+    "bytes": 10223,
+    "sha256": "03d661f8f058642213e564ae0cb07486d55a07009d8454fd236f93a99be334fe"
   },
   {
     "path": "dollfit/deployment/__init__.py",
@@ -748,6 +758,16 @@
     "path": "dollfit/garden.css",
     "bytes": 4096,
     "sha256": "115f399f2449cae720865face5e7e229ac35432739ec472db9cb2f0c1bae7502"
+  },
+  {
+    "path": "dollfit/house-actors.js",
+    "bytes": 18880,
+    "sha256": "5a25a75531cd12b7b10a263cfc53606b20afee811ab21fc7ef68314b91e4915c"
+  },
+  {
+    "path": "dollfit/house-walk.js",
+    "bytes": 18118,
+    "sha256": "9cdff09d2400eb4ba7a99eba433055639a6ab6ab4e11600d5c7059b645d91b2e"
   },
   {
     "path": "dollfit/index.html",
@@ -821,8 +841,8 @@
   },
   {
     "path": "dollfit/runtime/cloud_app.py",
-    "bytes": 42648,
-    "sha256": "20f35e25298889f2733a175a2cbdd8918698c4e87c5c5257d2b631b641a563aa"
+    "bytes": 42672,
+    "sha256": "7eef194524fb85168bf586f82e430a9802a0bba341046aff40c27f9f4ee8d1e3"
   },
   {
     "path": "dollfit/runtime/cloud_measure.py",
@@ -851,8 +871,8 @@
   },
   {
     "path": "dollfit/runtime/community_world.py",
-    "bytes": 23971,
-    "sha256": "08f35845efba9b71e469fd7945c44cdaf9d6184ea0d1fdb29db41c4e86b3492e"
+    "bytes": 24085,
+    "sha256": "c2e1663662ace7a62e1291e6e495ecad7e813c7d1d3347cf37117e2c98c75c85"
   },
   {
     "path": "dollfit/runtime/scale_policy.py",
@@ -901,8 +921,13 @@
   },
   {
     "path": "dollfit/runtime/world_cottage.py",
-    "bytes": 14333,
-    "sha256": "4ae9e9d58cbf097ad7cc8dd7db05225df876fb3ea335d15a7f36330941783eef"
+    "bytes": 14446,
+    "sha256": "adf5fafda435654d3bab101b628874b752809352efa1873937ba9083869eb59b"
+  },
+  {
+    "path": "dollfit/runtime/world_house.py",
+    "bytes": 12568,
+    "sha256": "e3c7ec8d9d1eeeee6bffbbacce00c5d689693f00eab3f79d1611d4467510dda4"
   },
   {
     "path": "dollfit/runtime/world_physics.py",
@@ -951,18 +976,28 @@
   },
   {
     "path": "dollfit/tests/test_cottage.py",
-    "bytes": 8130,
-    "sha256": "570735a5781ccb8b8c7e1c808ebd769cd62ad3f73fb8d6c66e46ea337b4fc5a8"
+    "bytes": 8140,
+    "sha256": "35822216141d017aaa955db6a6d350fe6bebb36af7fd650831fccc09bba7be34"
   },
   {
     "path": "dollfit/tests/test_cottage_cloud.cjs",
-    "bytes": 9849,
-    "sha256": "07b3023cbdd7b8ab476a4bd251588981f36c78b1170ddd70d1e119848e610198"
+    "bytes": 10966,
+    "sha256": "4b876d735dd716854033e552cd803654a1cd47b92a42b0b45bbd59186e31deff"
   },
   {
     "path": "dollfit/tests/test_cozy.py",
     "bytes": 6021,
     "sha256": "bdb91b112518af5d807e6d34ac59e39a01351839cd1ec9d5b7a2c568a50e9986"
+  },
+  {
+    "path": "dollfit/tests/test_house_actors.cjs",
+    "bytes": 6700,
+    "sha256": "a5e75a4058408bd23fc37b069b30d233d1a1d8ada7e76cb58357f25dcf847b63"
+  },
+  {
+    "path": "dollfit/tests/test_house_walk.cjs",
+    "bytes": 6760,
+    "sha256": "0dedcb4f352a0060fbefe97a2d6df1ff9423725af17bf3715a301aae0d736bce"
   },
   {
     "path": "dollfit/tests/test_mosslight.cjs",
@@ -991,8 +1026,8 @@
   },
   {
     "path": "dollfit/tests/test_world.cjs",
-    "bytes": 27229,
-    "sha256": "732c024b9f2ad1ab488c6c0abf8dab0d074239afcab1d19a9e9399031bd9e428"
+    "bytes": 28242,
+    "sha256": "fd8436b75dd0e9954f0b86d7ccb41fbda5b887e6df5b481f7371eb327b83fbfc"
   },
   {
     "path": "dollfit/tests/test_world.py",
@@ -1003,6 +1038,11 @@
     "path": "dollfit/tests/test_world_camera.cjs",
     "bytes": 4385,
     "sha256": "cfb1233df52397f90d4bef1509e08efcdb0a87f0dad751491e525012b22a5cc7"
+  },
+  {
+    "path": "dollfit/tests/test_world_house.py",
+    "bytes": 3941,
+    "sha256": "ce34ad311091c69ea3b347255154b80f670c4cfb98dd4184cc16ab23d41090d8"
   },
   {
     "path": "dollfit/tests/test_world_joystick.cjs",
@@ -1095,6 +1135,11 @@
     "sha256": "c49131585ed4c3ab6be8df31778a05b4890acfe2b4c6b7e132bbc208c6911916"
   },
   {
+    "path": "dollfit/world-house-physics.js",
+    "bytes": 11244,
+    "sha256": "bdc3ac0948b408bda1ff70613e666d0acd3451ed88be8490f3918418a0523b7c"
+  },
+  {
     "path": "dollfit/world-joystick.js",
     "bytes": 1037,
     "sha256": "3e6b37e2b9f8d9cf2b3b896f371c480a4cbe841986e0011158785465fd376d07"
@@ -1141,23 +1186,23 @@
   },
   {
     "path": "dollfit/world.css",
-    "bytes": 25812,
-    "sha256": "e7f28592cca857ae88f3a16c89711ae3f3799875610ac2ad207b4c46d7e5c77c"
+    "bytes": 26462,
+    "sha256": "eca8515eae9cca39679361262281b88ed6f4d06458f0eb6a04a459b5e6979a22"
   },
   {
     "path": "dollfit/world.html",
-    "bytes": 10523,
-    "sha256": "2bcfcef0fe949c6dc15eaff49ea41b59542128b62800e259a9a8bee3eb8c8b4a"
+    "bytes": 10278,
+    "sha256": "55918bc5e567897e64490724a980d307677a35aa535ffbe6caca167107091b72"
   },
   {
     "path": "dollfit/world.js",
-    "bytes": 65364,
-    "sha256": "20f1d0892986896d3460f47a8dba78ee59c6c7c3ceabfa7541051ddeb9018b82"
+    "bytes": 68633,
+    "sha256": "e072e0e7ffeb8b79990be463baffa542b575d9e9b4410148143570653dea27b0"
   },
   {
     "path": "mobile/tests/cottage.cjs",
-    "bytes": 3594,
-    "sha256": "0cd59d49d636be6a9ae0b9337c0867536e4b6859599638df9eea5ee236ed7999"
+    "bytes": 3993,
+    "sha256": "f2363966e683739f03790b99ad276b268804628498f853054b9ea7286fec6642"
   },
   {
     "path": "mobile/tests/pages.cjs",
@@ -1581,8 +1626,8 @@
   },
   {
     "path": "mobile/wechat/pages/website/index.js",
-    "bytes": 1443,
-    "sha256": "8f04d9151dcf6a38ed9319c21e669dc1c219d85d70c00fd0a3d15cc41260561b"
+    "bytes": 1533,
+    "sha256": "e20f847ead22f026a7e92adf60fd072f20038ffbd5e9d4b17e0479177bbf17a9"
   },
   {
     "path": "mobile/wechat/pages/website/index.json",
@@ -1596,8 +1641,8 @@
   },
   {
     "path": "mobile/wechat/pages/world/index.js",
-    "bytes": 32287,
-    "sha256": "affcf1479f93653375ede162a71d2361d7abcb96033d59e2f8dd44f5771821a5"
+    "bytes": 33167,
+    "sha256": "aca82154921ba0a656468b71bc0759fd91779bd5d12c255e10ca12fd388591d0"
   },
   {
     "path": "mobile/wechat/pages/world/index.json",
@@ -1606,8 +1651,8 @@
   },
   {
     "path": "mobile/wechat/pages/world/index.wxml",
-    "bytes": 12288,
-    "sha256": "5611749bbe45fea3b64e887b3580e3a5c6dd90782c2c07f76c59a80291c9bbef"
+    "bytes": 12309,
+    "sha256": "daa1b1f9d1551bb1d6836c7d6d5deb5d48e9c055450ba29011c4b0f92bd8b25a"
   },
   {
     "path": "mobile/wechat/pages/world/index.wxss",
@@ -1676,8 +1721,8 @@
   },
   {
     "path": "mobile/wechat/services/world-cottage.js",
-    "bytes": 3344,
-    "sha256": "7e4f33542411b1dbc45479be7d212a33e55441a76cf50bb807676ac4c25bd04b"
+    "bytes": 3729,
+    "sha256": "f658422e04f7b8804c069ea9e3c9afe5e1e18cb472e8acf9ffae63e8b6dc7fde"
   },
   {
     "path": "mobile/wechat/services/world-features.js",
@@ -1736,13 +1781,13 @@
   },
   {
     "path": "tools/cottage-page-build.py",
-    "bytes": 4793,
-    "sha256": "573b38c19d16dc89b0027589e742ef104cbf8d8e32e9855356758b2e0dc243a5"
+    "bytes": 4808,
+    "sha256": "6e4297378d8299f1e7a5480f846938b962a05e2e97c49b83f54809aca78586a6"
   },
   {
     "path": "tools/cottage-v2-build.cjs",
-    "bytes": 17225,
-    "sha256": "87e4266389a991b89bf8c1e12a596c886d95935517be39ebf2a15c157344d233"
+    "bytes": 19468,
+    "sha256": "0370fd66b307b57c996314d15df7f8092dc5ff93c48c14fb2f32631d36d944e7"
   },
   {
     "path": "tools/mosslight-export.cjs",
@@ -1766,7 +1811,7 @@
   },
   {
     "path": "验证报告.json",
-    "bytes": 17800,
-    "sha256": "3e80ce4d4e5ba47e547a98d480eaee618c3962ddfafb1ec18d80e7544bb37094"
+    "bytes": 19520,
+    "sha256": "abed68725565b4cc6d3ce53bf75135f42557f85580b2b781e19ef85c31723cb0"
   }
 ]

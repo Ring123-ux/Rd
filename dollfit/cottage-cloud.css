@@ -806,3 +806,193 @@ body.cottage-has-modal #cloud-tools {
     display: none;
   }
 }
+/* Walk and decorate are modes of this same home, never a second room. */
+.live-house #cloud-owner,
+.live-house #cloud-tools {
+  display: none !important;
+}
+body.house-walking .topbar,
+body.house-walking .catalog-panel,
+body.house-walking .left-rail,
+body.house-walking .tool-dock,
+body.house-walking .scene-heading,
+body.house-walking .room-badge,
+body.house-walking #mobile-catalog,
+body.house-walking .bottom-left,
+body.house-walking #welcome-tip {
+  display: none !important;
+}
+body.house-walking #stage {
+  inset: 0 !important;
+}
+body.house-walking #floor-rail {
+  top: 76px;
+  left: 12px;
+}
+body.house-walking #floor-rail .floor-plus,
+body.house-walking #floor-rail .view-switch {
+  display: none !important;
+}
+#house-life-tools {
+  position: fixed;
+  z-index: 35;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+#house-life-tools button {
+  pointer-events: auto;
+  min-height: 36px;
+  border: 1px solid #dacdc6;
+  border-radius: 20px;
+  background: #fffdf9eb;
+  color: #674b57;
+  font-size: 12px;
+  padding: 8px 13px;
+  box-shadow: 0 3px 0 #b4947930;
+}
+#house-life-tools button:first-child {
+  background: #a66683;
+  color: #fff;
+}
+#house-walk-hint {
+  position: fixed;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 36;
+  background: #fffdf9e8;
+  border-radius: 14px;
+  font-size: 12px;
+  color: #754858;
+  padding: 8px;
+  max-width: 80vw;
+}
+#house-walk-hint:empty {
+  display: none;
+}
+#house-stick {
+  position: fixed;
+  left: 18px;
+  bottom: 22px;
+  width: 104px;
+  height: 104px;
+  border: 1px solid #b998a285;
+  border-radius: 50%;
+  background: #fffaf6b0;
+  box-shadow: inset 0 0 0 8px #f4e9e585;
+  z-index: 34;
+  display: none;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+}
+#house-stick span {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: #ae7c8e;
+  color: white;
+  box-shadow: 0 3px 5px #785a6940;
+}
+.live-house:not(.house-walking) #house-life-tools {
+  top: auto;
+  bottom: 16px;
+  right: var(--side);
+  justify-content: center;
+}
+.live-house:not(.house-walking) #house-life-tools button:not(:first-child) {
+  display: none;
+}
+body.catalog-open #house-life-tools {
+  z-index: 8;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .house-walking #house-stick {
+    display: grid;
+  }
+  #house-life-tools {
+    gap: 4px;
+  }
+  #house-life-tools button {
+    font-size: 10px;
+    padding: 7px 10px;
+    min-height: 34px;
+  }
+  .house-walking #floor-rail {
+    top: 94px !important;
+  }
+  .live-house:not(.house-walking) #house-life-tools {
+    right: 12px;
+    bottom: 73px;
+    justify-content: flex-end;
+  }
+  .live-house.catalog-open #house-life-tools {
+    top: 60px;
+    bottom: auto;
+    z-index: 25;
+  }
+  .live-house:not(.house-walking) #stage {
+    top: 58px;
+  }
+  .live-house.house-walking .photo-mode {
+    z-index: 45;
+  }
+}
+
+.live-house:not(.house-walking) #house-life-tools {
+  top: 65px;
+  bottom: auto;
+  left: 14px;
+  right: auto;
+  justify-content: flex-start;
+}
+@media (max-width: 760px) {
+  .live-house:not(.house-walking) #house-life-tools {
+    top: 61px;
+    left: auto;
+    right: 10px;
+  }
+}
+@media (max-height: 500px) {
+  .live-house #catalog-grid {
+    grid-auto-rows: 72px;
+  }
+  .live-house #catalog-grid .item-card {
+    height: 72px;
+  }
+  .live-house #catalog-grid .item-image {
+    height: 30px;
+  }
+  .live-house #categories,
+  .live-house .search-box {
+    flex-shrink: 0;
+  }
+  .live-house #categories {
+    gap: 2px;
+    padding: 4px 0;
+  }
+  .live-house #categories button {
+    font-size: 9px;
+    padding: 4px 5px;
+  }
+  .live-house #cloud-album-grid img {
+    height: 72px;
+  }
+  .live-house .catalog-title h2 {
+    font-size: 15px;
+  }
+  .live-house .panel-tabs button {
+    font-size: 10px;
+    padding-block: 5px;
+  }
+  .live-house .cottage-pager button {
+    padding: 5px 10px;
+  }
+}

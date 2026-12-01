@@ -10,12 +10,15 @@ Page({
 
   onLoad(options) {
     const workbench = options.entry === "workbench";
-    const cottage = options.entry === "cottage";
+    const cottage = ["cottage", "home"].includes(options.entry);
     const owner = /^[a-f0-9]{32}$/.test(options.owner || "")
       ? options.owner
       : "";
+    const edit = options.edit === "1";
     const cottageUrl =
-      WEBSITE_URL + "cottage.html" + (owner ? "?owner=" + owner : "");
+      WEBSITE_URL +
+      "world.html" +
+      (owner ? "?home=" + owner + (edit ? "&edit=1" : "") : "");
     const ticket = /^[A-Za-z0-9_-]{43}$/.test(options.ticket || "")
       ? options.ticket
       : "";
