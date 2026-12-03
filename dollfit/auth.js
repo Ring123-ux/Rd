@@ -118,10 +118,13 @@ logoutButton.onclick = () =>
   });
 window.addEventListener("dollfit-account-required", showAccount);
 
-async function restoreActiveProfile(profiles, { keepDraft = false } = {}) {
+async function restoreActiveProfile(profiles, { keepDraft = false, preferredId } = {}) {
   if (current || !profiles.length) return;
   const last = localStorage.getItem("dollfit-active-profile");
-  const choice = profiles.find((profile) => profile.id === last) || profiles[0];
+  const choice =
+    profiles.find((profile) => profile.id === preferredId) ||
+    profiles.find((profile) => profile.id === last) ||
+    profiles[0];
   const profile = await api("profile/" + choice.id);
   if (!current)
     useProfile(profile, {
@@ -129,6 +132,12 @@ async function restoreActiveProfile(profiles, { keepDraft = false } = {}) {
     });
 }
 if (entryMode === "profile") openProfile({ create: true });
+if (entryMode === "account") showAccount();
 bootstrap()
-  .then((b) => restoreActiveProfile(b.profiles))
+  .then(async (b) => {
+    await restoreActiveProfile(b.profiles, {
+      preferredId: workbenchQuery.get("profile"),
+    });
+    if (entryMode === "details" && current) openProfile();
+  })
   .catch((error) => notify(error.message, true));

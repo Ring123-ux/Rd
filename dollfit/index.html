@@ -3,40 +3,173 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>娃衣小筑 · 给娃娃一件心动小衣裳</title>
-  <link rel="stylesheet" href="style.css?v=12">
-  <link rel="stylesheet" href="font-fix.css">
-  <link rel="stylesheet" href="wardrobe.css?v=20261119-tailoring">
-  <link rel="stylesheet" href="landing.css?v=20261118">
-  <script defer src="notebook.js?v=20261118-landing"></script>
+  <meta name="theme-color" content="#fff7f0">
+  <meta name="description" content="逛娃衣穿搭灵感、看娃友动态，为自己的娃娃整理档案和衣柜。">
+  <title>娃衣小筑 · 娃娃穿搭社区</title>
+  <link rel="stylesheet" href="landing.css?v=20261203-home">
+  <script defer src="notebook.js?v=20261203-home"></script>
 </head>
-<body class="landing">
-  <main class="landing-main">
-    <section class="landing-hero" aria-labelledby="landing-title">
-      <div class="landing-intro">
-        <p class="landing-brand"><img src="assets/companion.svg" alt="">娃衣小筑</p>
-        <h1 class="outlined" id="landing-title">
-          <span class="edge outer" aria-hidden="true">给娃娃，<br>一件心动小衣裳</span>
-          <span class="edge inner" aria-hidden="true">给娃娃，<br>一件心动小衣裳</span>
-          <span class="ink">给娃娃，<br>一件心动小衣裳</span>
-        </h1>
-        <p>设计娃衣，查看细节，轻松沟通定制。</p>
-        <div class="landing-actions">
-          <button type="button" id="launch-atelier" aria-haspopup="dialog">开始设计 <span aria-hidden="true">↗</span></button>
-          <button type="button" id="launch-profile" aria-haspopup="dialog">新建娃娃档案</button>
-          <a class="community-entry" href="world.html">小衣镇 · 像素小世界</a><a class="community-entry" href="community.html">娃友社区 ↗</a><a class="community-entry" href="atelier.html">灵感与手作定制 ↗</a>
-        </div>
-      </div>
-      <div class="landing-photos" role="group" aria-label="娃衣设计示例">
-        <div class="landing-photo cotton" role="img" aria-label="奶油蕾丝娃衣，棉花娃娃设计示意"></div>
-        <div class="landing-photo bjd" role="img" aria-label="柔粉花边娃衣，BJD设计示意"></div>
+<body>
+  <a class="skip-link" href="#home-content">跳到首页内容</a>
+  <header class="site-header">
+    <div class="site-shell header-inner">
+      <a class="brand" href="./"><img src="assets/companion.svg" width="39" height="39" alt="">娃衣小筑</a>
+      <form id="home-search" class="home-search" role="search" action="#inspiration" hidden>
+        <button type="submit" aria-label="搜索首页内容"><span class="search-icon" aria-hidden="true"></span></button>
+        <input id="search-input" type="search" aria-label="搜索首页内容" placeholder="搜穿搭、娃体、娃友动态…" autocomplete="off">
+      </form>
+      <nav class="home-nav" aria-label="主导航">
+        <a href="./" aria-current="page">推荐</a>
+        <a href="atelier.html?section=looks">灵感馆</a>
+        <a href="community.html">娃友社区</a>
+        <a href="world.html">小衣镇</a>
+        <a href="workbench.html?entry=studio" data-workbench="studio">我的衣柜</a>
+      </nav>
+      <a id="home-account" class="home-account" href="workbench.html?entry=account" data-workbench="account">
+        <img src="assets/homepage/rose-cotton.webp" width="36" height="36" alt="">
+        <span>登录 / 注册</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="home-content" class="site-shell home-layout">
+    <section class="home-hero" aria-labelledby="home-title">
+      <img class="hero-photo" src="assets/homepage/winter-hero.webp" width="1800" height="600"
+        fetchpriority="high" alt="">
+      <div class="hero-copy">
+        <p class="hero-kicker">穿搭专题</p>
+        <h1 id="home-title">冬日娃娃穿搭</h1>
+        <p>小围巾、软针织，给娃娃搭一身暖融融的冬装。</p>
+        <a class="button primary" href="atelier.html?section=looks">逛穿搭灵感 <span aria-hidden="true">›</span></a>
       </div>
     </section>
+
+    <section class="doll-panel surface" aria-labelledby="doll-title">
+      <header class="section-heading">
+        <h2 id="doll-title"><span aria-hidden="true">♡</span> 我的娃娃</h2>
+        <label id="doll-picker" class="doll-picker" hidden>
+          <span class="sr-only">切换娃娃</span>
+          <select id="doll-select" aria-label="切换娃娃"></select>
+        </label>
+      </header>
+      <div class="doll-body">
+        <div class="doll-identity">
+          <img id="doll-photo" src="assets/homepage/rose-cotton.webp" width="78" height="78" alt="">
+          <div>
+            <h3 id="doll-name">我的娃娃档案</h3>
+            <p id="doll-summary" role="status">登录后查看档案和衣柜。</p>
+          </div>
+        </div>
+        <div class="doll-actions">
+          <a id="doll-action" class="button primary" href="workbench.html?entry=account" data-workbench="account">登录查看</a>
+          <a id="doll-wardrobe" class="button secondary" href="workbench.html?entry=studio" data-workbench="studio">我的衣柜</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="inspiration" class="home-section inspiration" aria-labelledby="inspiration-title">
+      <header class="section-heading">
+        <h2 id="inspiration-title"><span aria-hidden="true">✿</span> 穿搭灵感</h2>
+        <a class="section-link" href="atelier.html?section=looks">查看灵感馆 <span aria-hidden="true">›</span></a>
+      </header>
+      <p id="search-summary" class="search-summary" role="status" hidden></p>
+      <div class="look-grid">
+        <a class="look-card surface" href="assets/homepage/rose-cotton.webp" data-look data-searchable>
+          <div class="look-image">
+            <img src="assets/homepage/rose-cotton.webp" width="384" height="299" alt="粉色蝴蝶结和蕾丝裙的棉花娃娃">
+            <span>棉花娃娃</span>
+          </div>
+          <div class="look-caption"><h3>蔷薇奶油裙</h3><p>粉缎蝴蝶结 · 风格示例</p></div>
+        </a>
+        <a class="look-card surface" href="assets/homepage/apricot-bjd.webp" data-look data-searchable>
+          <div class="look-image">
+            <img src="assets/homepage/apricot-bjd.webp" width="384" height="299" alt="穿杏色花边连衣裙的 BJD 娃娃">
+            <span>BJD</span>
+          </div>
+          <div class="look-caption"><h3>蜜杏花边礼裙</h3><p>杏色百褶 · 风格示例</p></div>
+        </a>
+        <a class="look-card surface" href="assets/homepage/ribbon-lace.webp" data-look data-searchable>
+          <div class="look-image">
+            <img src="assets/homepage/ribbon-lace.webp" width="384" height="299" alt="珍珠扣与粉色蕾丝蝴蝶结的织物细节">
+            <span>配饰细节</span>
+          </div>
+          <div class="look-caption"><h3>珍珠蕾丝蝴蝶结</h3><p>玫瑰粉缎带 · 风格示例</p></div>
+        </a>
+        <a class="look-card surface" href="assets/homepage/floral-embroidery.webp" data-look data-searchable>
+          <div class="look-image">
+            <img src="assets/homepage/floral-embroidery.webp" width="384" height="299" alt="绣着小花的奶油色叠层蕾丝">
+            <span>面料细节</span>
+          </div>
+          <div class="look-caption"><h3>碎花叠层裙摆</h3><p>小花刺绣 · 风格示例</p></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="home-section feed" aria-labelledby="feed-title">
+      <header class="section-heading">
+        <h2 id="feed-title"><span aria-hidden="true">♧</span> 娃友最新动态</h2>
+        <a class="section-link" href="community.html">进入社区 <span aria-hidden="true">›</span></a>
+      </header>
+      <div id="feed-cards" class="feed-grid" hidden></div>
+      <div id="feed-empty" class="feed-empty surface">
+        <img src="assets/homepage/atelier-backdrop.webp" width="460" height="259" loading="lazy" alt="">
+        <div>
+          <h3 id="feed-note-title">看看娃友的新穿搭</h3>
+          <p id="feed-note">登录后浏览最新动态，也可以分享你的娃衣作品。</p>
+          <a id="feed-action" class="button secondary" href="workbench.html?entry=account" data-workbench="account">登录看动态</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section tools" aria-labelledby="workbench-title">
+      <header class="section-heading"><h2 id="workbench-title"><span aria-hidden="true">✂</span> 设计工作台</h2></header>
+      <div class="tool-grid">
+        <a id="launch-atelier" class="tool-card surface" href="workbench.html?entry=studio" data-workbench="studio">
+          <strong>开始设计 <span aria-hidden="true">›</span></strong><span>从款式想法到试穿</span>
+        </a>
+        <a id="launch-profile" class="tool-card surface" href="workbench.html?entry=profile" data-workbench="profile">
+          <strong>新建娃娃档案 <span aria-hidden="true">›</span></strong><span>保存照片和实测尺寸</span>
+        </a>
+        <a class="tool-card surface" href="workbench.html?entry=studio" data-workbench="studio">
+          <strong>打开衣柜 <span aria-hidden="true">›</span></strong><span>查看已有试穿与 3D</span>
+        </a>
+      </div>
+    </section>
+
+    <aside class="home-side" aria-label="继续探索">
+      <section class="discover-panel surface" aria-labelledby="discover-title">
+        <header class="section-heading"><h2 id="discover-title"><span aria-hidden="true">✧</span> 更多灵感</h2></header>
+        <a class="discover-row" href="atelier.html?section=dolls">
+          <img src="assets/homepage/apricot-bjd.webp" width="55" height="52" loading="lazy" alt="">
+          <span><strong>娃娃名片</strong><small>认识同娃体的朋友</small></span><span aria-hidden="true">›</span>
+        </a>
+        <a class="discover-row" href="atelier.html?section=looks">
+          <img src="assets/homepage/ribbon-lace.webp" width="55" height="52" loading="lazy" alt="">
+          <span><strong>穿搭与手作</strong><small>逛风格示例和娃友作品</small></span><span aria-hidden="true">›</span>
+        </a>
+      </section>
+      <a class="town-card surface" href="world.html">
+        <div class="town-scene" aria-hidden="true">
+          <span class="town-house"></span><span class="town-tree"></span><span class="town-house town-sage"></span>
+        </div>
+        <div><strong>去小衣镇逛逛</strong><span>拜访娃友、装饰自己的小家</span></div>
+        <span class="town-arrow" aria-hidden="true">›</span>
+      </a>
+    </aside>
   </main>
+
+  <dialog id="look-dialog" class="look-dialog" aria-labelledby="look-title">
+    <button class="dialog-close" type="button" aria-label="关闭穿搭大图">×</button>
+    <img id="look-photo" width="384" height="299" alt="">
+    <div class="look-detail">
+      <h2 id="look-title"></h2><p id="look-description"></p>
+      <a class="button primary" href="atelier.html?section=looks">逛更多穿搭 <span aria-hidden="true">›</span></a>
+    </div>
+  </dialog>
   <dialog id="panel" class="home-atelier" aria-labelledby="home-atelier-title">
     <div class="home-atelier-bar">
-      <h2 id="home-atelier-title">娃娃衣柜</h2>
-      <button class="close wardrobe-close" type="button" aria-label="关闭工作台">×</button>
+      <h2 id="home-atelier-title">娃衣小筑工作台</h2>
+      <button class="dialog-close" type="button" aria-label="关闭工作台">×</button>
     </div>
     <iframe id="atelier-frame" title="娃娃档案和衣柜工作台"></iframe>
   </dialog>

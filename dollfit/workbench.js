@@ -316,7 +316,8 @@ $('#import-form').onsubmit=e=>{e.preventDefault();action(async()=>{
  }catch(error){$('#import-error').textContent=error.message;throw error}
 })};
 
-let entryMode=new URLSearchParams(location.search).get('entry');
+const workbenchQuery=new URLSearchParams(location.search);
+let entryMode=workbenchQuery.get('entry');
 if(window.parent!==window){
  document.body.classList.add('embedded-workbench');
  window.addEventListener('message',event=>{
@@ -324,9 +325,22 @@ if(window.parent!==window){
   if(event.data.entry==='profile'){
    entryMode='profile';
    openProfile({create:true});
-  }else if(event.data.entry==='studio'){
-   entryMode='studio';
+  }else if(event.data.entry==='account'){
+   entryMode='account';
    profileDialog.close();
+   showAccount();
+  }else if(event.data.entry==='studio'||event.data.entry==='details'){
+   entryMode=event.data.entry;
+   const requestedId=event.data.profileId;
+   if(entryMode==='studio')profileDialog.close();
+   action(async()=>{
+    if(typeof requestedId==='string'&&requestedId&&current?.id!==requestedId){
+     const knownProfile=Array.from($('#saved-profiles').options).some(option=>option.value===requestedId);
+     if(!knownProfile)await bootstrap();
+     await loadProfile(encodeURIComponent(requestedId),{keepDraft:dirty});
+    }
+    if(entryMode==='details')openProfile();
+   });
   }
  });
  document.addEventListener('keydown',event=>{
