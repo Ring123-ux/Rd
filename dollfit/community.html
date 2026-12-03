@@ -3,21 +3,41 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>娃友社区 · 娃衣小筑</title>
-  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261127-studio">
+  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261203-sections">
+  <link rel="stylesheet" href="section-navigation.css?v=20261203-sections">
   <script defer src="community.js?v=20261130-test"></script>
 </head>
-<body>
-  <header><a href="index.html">娃衣小筑</a><nav><a href="world.html">小衣镇</a><a href="atelier.html">灵感与定制</a><a href="workbench.html">我的衣柜</a><button id="logout" hidden>退出登录</button></nav></header>
+<body class="community-page">
+  <header class="site-subpage-header">
+    <div class="site-subpage-bar">
+      <a class="site-subpage-brand" href="index.html" aria-label="娃衣小筑首页">
+        <img src="assets/companion.svg" width="39" height="39" alt="">娃衣小筑
+      </a>
+      <nav class="site-subpage-nav" aria-label="主导航">
+        <a href="index.html">首页</a>
+        <a href="atelier.html">灵感馆</a>
+        <a href="community.html" aria-current="page">娃友社区</a>
+        <a href="world.html">小衣镇</a>
+        <a href="workbench.html">我的衣柜</a>
+      </nav>
+      <div class="community-account">
+        <button id="logout" class="site-subpage-account" type="button" hidden>退出登录</button>
+        <a class="site-subpage-account community-sign-in-link" href="#community-sign-in">登录 / 注册</a>
+      </div>
+    </div>
+  </header>
   <main>
     <div class="intro"><div><p>分享灵感，也认识新的娃友</p><h1>娃友社区</h1></div><span id="identity"></span></div>
     <p id="notice" role="status" hidden></p>
-    <form id="test-login" class="card" hidden><h2>欢迎加入娃衣小筑</h2><label>你的昵称<input id="test-nickname" maxlength="24" required placeholder="输入喜欢的名字即可加入"></label><p>测试版无需密码或邀请码。本设备记住身份；同名不会进入别人的账号。</p><button class="primary">进入社区</button><button type="button" id="existing-account">已有账号登录</button></form>
-    <form id="login-form" class="card" hidden>
-      <h2>登录社区</h2>
-      <label>用户名<input id="username" required autocomplete="username" maxlength="32"></label>
-      <label>密码<input id="password" required type="password" autocomplete="current-password"></label>
-      <button class="primary">登录</button><a href="workbench.html">注册账号</a>
-    </form>
+    <div id="community-sign-in">
+      <form id="test-login" class="card" hidden><h2>欢迎加入娃衣小筑</h2><label>你的昵称<input id="test-nickname" maxlength="24" required placeholder="输入喜欢的名字即可加入"></label><p>测试版无需密码或邀请码。本设备记住身份；同名不会进入别人的账号。</p><button class="primary">进入社区</button><button type="button" id="existing-account">已有账号登录</button></form>
+      <form id="login-form" class="card" hidden>
+        <h2>登录社区</h2>
+        <label>用户名<input id="username" required autocomplete="username" maxlength="32"></label>
+        <label>密码<input id="password" required type="password" autocomplete="current-password"></label>
+        <button class="primary">登录</button><a href="workbench.html">注册账号</a>
+      </form>
+    </div>
     <div id="signed-in" hidden>
       <nav class="tabs" aria-label="社区导航"><button data-tab="feed" aria-pressed="true">动态</button><button data-tab="messages">消息</button><button data-tab="groups">小群</button><button data-tab="friends">好友</button><button data-tab="profile">我的主页</button></nav>
       <section id="feed" class="panel">

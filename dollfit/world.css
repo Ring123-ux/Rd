@@ -112,6 +112,21 @@ textarea:focus-visible {
   font-weight: 400;
   color: var(--muted);
 }
+.world-header .world-home-link {
+  flex: 0 0 auto;
+  min-height: 42px;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid #e9c1bc;
+  border-radius: 999px;
+  color: #812f46;
+  background: #fff9f6;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.world-header .world-home-link:hover { background: #f8dfdb; }
+.world-home-arrow { font-size: 18px; line-height: 1; }
 .world-header nav {
   display: flex;
   gap: 8px;
@@ -738,6 +753,11 @@ dialog::backdrop {
     height: 68px;
     padding: 0 14px;
     gap: 8px;
+  }
+  .world-header .world-home-link {
+    min-height: 38px;
+    padding: 5px 9px;
+    font-size: 13px;
   }
   .brand {
     font-size: 17px;
