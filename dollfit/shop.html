@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fff8f1">
+  <title>逛娃衣 · 娃衣小筑</title>
+  <link rel="stylesheet" href="section-navigation.css?v=20261204-catalog">
+  <link rel="stylesheet" href="catalog.css?v=20261204-catalog">
+  <script defer src="catalog-ui.js?v=20261204-catalog"></script>
+  <script defer src="catalog-shop.js?v=20261204-catalog"></script>
+</head>
+<body class="catalog-page">
+  <header class="site-subpage-header">
+    <div class="site-subpage-bar">
+      <a class="site-subpage-brand" href="index.html" aria-label="娃衣小筑首页"><img src="assets/companion.svg" alt="">娃衣小筑</a>
+      <nav class="site-subpage-nav" aria-label="主导航">
+        <a href="index.html">首页</a><a href="atelier.html">灵感馆</a><a href="shop.html" aria-current="page">逛娃衣</a>
+        <a href="community.html">娃友社区</a><a href="world.html">小衣镇</a><a href="workbench.html">我的衣柜</a>
+      </nav>
+      <div class="catalog-account">
+        <a id="account-link" class="site-subpage-account" href="community.html">登录</a>
+        <a id="seller-link" class="site-subpage-account" href="catalog-seller.html" hidden>商品管理</a>
+      </div>
+    </div>
+  </header>
+  <main class="catalog-shell">
+    <section id="catalog-list">
+      <header class="catalog-hero">
+        <h1>逛娃衣</h1>
+        <p>按娃体挑选小衣裳，看看有哪些现货。</p>
+      </header>
+      <form id="catalog-filters" class="catalog-filters catalog-card">
+        <label id="profile-field" hidden>我的娃娃<select id="catalog-profile"></select></label>
+        <label>适配娃体<input name="body" maxlength="80" placeholder="棉花娃娃、品牌或型号"></label>
+        <fieldset class="price-fields">
+          <legend>价格区间（元）</legend>
+          <input name="min_price" type="number" min="0" max="999999.99" step=".01" aria-label="最低价格（元）" placeholder="最低价">
+          <span aria-hidden="true">–</span>
+          <input name="max_price" type="number" min="0" max="999999.99" step=".01" aria-label="最高价格（元）" placeholder="最高价">
+        </fieldset>
+        <label class="catalog-check"><input name="in_stock" type="checkbox">只看现货</label>
+        <div class="catalog-filter-actions">
+          <button class="catalog-button primary" type="submit">筛选</button>
+          <button class="catalog-button" id="reset-filters" type="button">清除</button>
+        </div>
+      </form>
+      <p id="fit-note" class="fit-note" hidden></p>
+      <div class="catalog-results-head">
+        <h2>娃衣目录</h2>
+        <p id="catalog-results" aria-live="polite"></p>
+      </div>
+      <div id="catalog-grid" class="catalog-grid" aria-busy="true"></div>
+      <div id="catalog-empty" class="catalog-empty catalog-card" hidden>
+        <div>
+          <h3 id="empty-title"></h3><p id="empty-copy"></p>
+          <a id="empty-link" class="catalog-button" href="atelier.html?section=looks">去灵感馆</a>
+        </div>
+      </div>
+      <button id="catalog-more" class="catalog-button more-button" type="button" hidden>查看更多娃衣</button>
+    </section>
+    <section id="catalog-detail" hidden>
+      <a id="detail-back" class="catalog-back" href="shop.html">← 返回逛娃衣</a>
+      <p id="preview-note" class="fit-note" hidden>商家预览 · 以下是已保存的商品内容</p>
+      <div id="detail-card" class="detail-card catalog-card" hidden>
+        <div>
+          <div class="detail-cover"><img id="detail-photo" alt="" hidden><span id="photo-placeholder" hidden>尚未上传商品照片</span></div>
+          <div id="detail-thumbnails" class="detail-thumbnails" aria-label="商品照片"></div>
+        </div>
+        <div class="detail-copy">
+          <p id="detail-seller"></p>
+          <h1 id="detail-title"></h1>
+          <p id="detail-price" class="catalog-price" aria-live="polite"></p>
+          <label id="detail-spec-field">选择规格<select id="detail-spec"></select></label>
+          <p id="detail-stock" class="catalog-stock" role="status"></p>
+          <section class="detail-fit">
+            <h2>适配娃体</h2><ul id="detail-fit"></ul>
+            <h2>尺码说明</h2><p id="detail-size"></p>
+          </section>
+          <section id="detail-description-section" hidden><h2>商品介绍</h2><p id="detail-description"></p></section>
+        </div>
+      </div>
+    </section>
+    <p id="catalog-status" class="catalog-status" role="status" hidden></p>
+  </main>
+  <template id="catalog-tile">
+    <article class="catalog-tile catalog-card">
+      <a class="tile-link">
+        <div class="tile-photo"><img alt="" loading="lazy" width="320" height="280"></div>
+        <div class="tile-copy"><p class="seller-name"></p><h3></h3>
+          <div class="tile-meta"><strong class="catalog-price"></strong><span class="catalog-stock"></span></div>
+          <p class="tile-fit" hidden></p>
+        </div>
+      </a>
+    </article>
+  </template>
+</body>
+</html>

@@ -514,6 +514,9 @@ dialog::backdrop { background: #44292a8c; }
   .tool-card { padding-inline: 8px; font-size: 13px; }
   .feed-empty { grid-template-columns: minmax(90px, .48fr) minmax(0, 1fr); }
 }
+@media (max-width: 350px) {
+  .home-nav { flex-wrap: wrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }

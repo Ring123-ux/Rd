@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from PIL import Image, ImageOps
 
-from . import auth, community, community_world, tripo_api as tripo, wardrobe_jobs as wardrobe
+from . import auth, catalog, community, community_world, tripo_api as tripo, wardrobe_jobs as wardrobe
 from . import tripo_inputs
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
@@ -277,6 +277,7 @@ def run_design(jid):
 def startup():
     auth.init()
     community.init()
+    catalog.init()
     community_world.init()
     community_world.avatars.recover()
     for path in wardrobe.JOBS.glob('*/job.json'):
@@ -374,6 +375,34 @@ def bootstrap(request: Request):
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
     return response
+
+
+@app.get('/api/catalog/{path:path}')
+def get_catalog(path: str, request: Request):
+    user = auth.user(request.cookies.get(COOKIE, ''))
+    try:
+        if path == 'access':
+            return catalog.access(user)
+        if path == 'products':
+            if request.query_params.get('profile') and not user:
+                return fail('请登录后使用我的娃娃筛选。', 401)
+            return catalog.listing(request.query_params, user, read_profile)
+        prefix, _, record = path.partition('/')
+        if prefix == 'product':
+            return catalog.detail(record)
+        if prefix == 'photo':
+            return Response(catalog.photo(record, user), media_type='image/jpeg')
+        if path == 'own' or prefix == 'own':
+            if not user:
+                return fail('请先登录。', 401)
+            return catalog.read_own(user, record) if record else catalog.list_own(user)
+        raise FileNotFoundError()
+    except (FileNotFoundError, KeyError):
+        return fail('商品、照片或档案不存在。', 404)
+    except PermissionError as error:
+        return fail(error, 403)
+    except ValueError as error:
+        return fail(error)
 
 
 @app.get('/api/social/{path:path}')
@@ -705,6 +734,8 @@ async def api_post(path: str, request: Request):
             response.delete_cookie(COOKIE, secure=SECURE_COOKIE, httponly=True, samesite='lax')
             return response
         request_id = request.headers.get('Idempotency-Key', '')
+        if path.startswith('catalog/'):
+            return await run_in_threadpool(catalog.write, path.removeprefix('catalog/'), user, body, request_id)
         if path.startswith('social/'):
             if path.startswith('social/world/'):
                 return await run_in_threadpool(community_world.write, path.removeprefix('social/world/'), body, user, request_id)
@@ -712,7 +743,7 @@ async def api_post(path: str, request: Request):
         if path in ('design', 'tripo', 'retry-design') and not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', request_id):
             raise ValueError('请求编号缺失，请刷新后重试。')
         return await run_in_threadpool(post, path, body, user, request_id)
-    except community_world.cottages.Conflict as error:
+    except (community_world.cottages.Conflict, catalog.Conflict) as error:
         return fail(error,409)
     except (FileNotFoundError, KeyError):
         return fail('记录不存在。', 404)

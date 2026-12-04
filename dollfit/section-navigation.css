@@ -196,6 +196,8 @@
 }
 
 @media (max-width: 350px) {
+  .site-subpage-header .site-subpage-nav { flex-wrap: wrap; }
+
   .site-subpage-header .site-subpage-nav > a,
   .site-subpage-header .site-subpage-nav .nav-current > a {
     padding-inline: 4px;
