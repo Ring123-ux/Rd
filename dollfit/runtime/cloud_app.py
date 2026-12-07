@@ -17,12 +17,12 @@ import sys
 import tempfile
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from PIL import Image, ImageOps
 
 from . import auth, catalog, community, community_world, personal_library, shopping, tripo_api as tripo, wardrobe_jobs as wardrobe
@@ -373,7 +373,8 @@ def bootstrap(request: Request):
         'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
         'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
-                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True, 'personal_library': True}})
+                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True, 'personal_library': True,
+                     'town_map_version': community_world.town.DATA['version']}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
     return response
@@ -820,6 +821,14 @@ def media_file(kind: str, record: str, name: str, request: Request):
 
 @app.get('/{path:path}')
 def static_file(path: str, request: Request):
+    if path == 'cottage.html' and request.query_params.get('live') == '1':
+        owner = request.query_params.get('owner', '')
+        params = {'home': owner} if re.fullmatch('[a-f0-9]{32}', owner) else {}
+        if request.query_params.get('entry') == 'edit' or request.query_params.get('edit') == '1':
+            params['edit'] = '1'
+        if request.query_params.get('from') == 'mini':
+            params['from'] = 'mini'
+        return RedirectResponse('/world.html' + ('?' + urlencode(params) if params else ''), status_code=307)
     target = (APP_ROOT / (path or 'index.html')).resolve()
     if not target.is_relative_to(APP_ROOT) or target.suffix.lower() not in ('.html', '.css', '.js', '.png', '.jpg', '.webp', '.svg', '.ttf', '.woff2', '.wasm'):
         return fail('页面不存在。', 404)

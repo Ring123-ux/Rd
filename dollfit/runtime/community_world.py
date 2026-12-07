@@ -7,6 +7,7 @@ import time
 
 from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages, world_house as houses
 from .world_room_import import import_untouched
+from . import world_addresses as addresses
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 HOME_WIDTH, HOME_HEIGHT = 24, 18
@@ -15,6 +16,7 @@ SHOPS = town.DATA['shops']
 FURNITURE = [(3, 3, 4, 4), (16, 2, 5, 3), (10, 3, 3, 2), (3, 11, 4, 3), (18, 11, 2, 2)]
 TTL = 25
 PALETTES = ('rose', 'sage', 'sky', 'honey')
+AVATAR_STYLES = ('dress', 'overalls', 'custom', 'profile')
 HAIR = ('brown', 'black', 'cream')
 SKIN = ('peach', 'tan', 'cocoa')
 
@@ -64,8 +66,11 @@ def init():
             if name not in columns:
                 conn.execute(f'ALTER TABLE world_presence ADD COLUMN {name} REAL')
         columns={r['name'] for r in conn.execute('PRAGMA table_info(world_homes)')}
-        for name,definition in [('layout',"TEXT NOT NULL DEFAULT ''"),('layout_revision','INTEGER NOT NULL DEFAULT 0'),('avatar_job_id',"TEXT NOT NULL DEFAULT ''")]:
+        for name,definition in [('layout',"TEXT NOT NULL DEFAULT ''"),('layout_revision','INTEGER NOT NULL DEFAULT 0'),('avatar_job_id',"TEXT NOT NULL DEFAULT ''"),('avatar_style',"TEXT NOT NULL DEFAULT 'dress'")]:
             if name not in columns:conn.execute(f'ALTER TABLE world_homes ADD COLUMN {name} {definition}')
+        if 'avatar_style' not in columns:
+            conn.execute("UPDATE world_homes SET avatar_style='profile' WHERE avatar_job_id<>''")
+        addresses.init(conn)
 
 
 def integer(value, low, high):
@@ -112,10 +117,10 @@ def can_visit(conn, viewer, row):
 
 
 def describe(conn, viewer, row, details=False):
-    result = {key: row[key] for key in ('title', 'access', 'palette', 'outfit', 'hair', 'skin')}
+    result = {key: row[key] for key in ('title', 'access', 'palette', 'outfit', 'hair', 'skin', 'avatar_style')}
     result.update(owner=social.find_user(conn, viewer, row['owner_id'], allow_self=True),
                   mine=viewer == row['owner_id'], can_visit=bool(can_visit(conn, viewer, row)),
-                  lot=(row['id'] - 1) % 12, neighborhood=(row['id'] - 1) // 12)
+                  **addresses.address(conn, row['owner_id']))
     if details and result['can_visit']:
         result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']),room_layout=rooms.load(row),layout_revision=row['layout_revision'])
     result['avatar_job_id']=row['avatar_job_id']
@@ -152,12 +157,11 @@ def route_distance(room, start, target, layout=None):
 def relocate(conn, viewer, room, neighborhood=0):
     if room == 'city':
         neighborhood = integer(neighborhood, 0, 100000)
-        maximum = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
-        if neighborhood > (maximum - 1) // 12:
+        if neighborhood >= addresses.districts(conn):
             raise ValueError('这个街区尚未开放。')
         previous = conn.execute('SELECT x,y FROM world_street_return WHERE user_id=? AND neighborhood=?',
                                 (viewer, neighborhood)).fetchone()
-        x, y = (previous['x'], previous['y']) if previous and walkable('city', previous['x'], previous['y']) else (21, 32)
+        x, y = (previous['x'], previous['y']) if previous and walkable('city', previous['x'], previous['y']) else town.DATA['spawn']
     else:
         match = re.fullmatch('home:([a-f0-9]{32})', room)
         if not match:
@@ -166,7 +170,7 @@ def relocate(conn, viewer, room, neighborhood=0):
         if not can_visit(conn, viewer, target):
             raise PermissionError('这扇家门暂未对你开放，可先发送好友申请。')
         import_untouched(conn, target)
-        neighborhood = (target['id'] - 1) // 12
+        neighborhood = addresses.address(conn, target['owner_id'])['neighborhood']
         x, y = 11, 14
         remember_street(conn, viewer)
     conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?',
@@ -199,6 +203,11 @@ def snapshot(conn, user, client_id):
         elif not walkable(me['room'],me['x'],me['y'],rooms.load(target)):
             relocate(conn,viewer,me['room'])
             me=current(conn,viewer,client_id)
+        else:
+            district = addresses.address(conn, target['owner_id'])['neighborhood']
+            if district != me['neighborhood']:
+                conn.execute('UPDATE world_presence SET neighborhood=? WHERE user_id=?',(district,viewer))
+                me=current(conn,viewer,client_id)
     layout = rooms.load(home(conn, me['room'][5:])) if me['room'] != 'city' else None
     position = [me['precise_x'] if me['precise_x'] is not None else me['x'],
                 me['precise_y'] if me['precise_y'] is not None else me['y']]
@@ -206,26 +215,26 @@ def snapshot(conn, user, client_id):
         relocate(conn, viewer, me['room'], me['neighborhood'])
         me = current(conn, viewer, client_id)
         repositioned = True
-    start = me['neighborhood'] * 12 + 1
-    rows = conn.execute('SELECT * FROM world_homes WHERE id>=? AND id<? ORDER BY id', (start, start + 12)).fetchall()
+    rows = conn.execute('''SELECT h.* FROM world_addresses a JOIN world_homes h ON h.owner_id=a.owner_id
+        WHERE a.neighborhood=? ORDER BY a.lot''', (me['neighborhood'],)).fetchall()
     houses = [describe(conn, viewer, r) for r in rows if not social.blocks(conn, viewer, r['owner_id'])]
     players = []
-    for p in conn.execute('''SELECT p.*,h.outfit,h.hair,h.skin,h.avatar_job_id FROM world_presence p
+    for p in conn.execute('''SELECT p.*,h.outfit,h.hair,h.skin,h.avatar_job_id,h.avatar_style FROM world_presence p
         JOIN world_homes h ON h.owner_id=p.user_id
         WHERE p.room=? AND p.neighborhood=? AND p.seen>?
         ORDER BY (p.user_id=?) DESC,p.user_id LIMIT 80''',
                           (me['room'], me['neighborhood'], time.time() - TTL, viewer)):
         if p['user_id'] != viewer and social.blocks(conn, viewer, p['user_id']):
             continue
-        players.append({**{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin')},
+        players.append({**{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin', 'avatar_style')},
                         'fx': p['precise_x'] if p['precise_x'] is not None else p['x'],
                         'fy': p['precise_y'] if p['precise_y'] is not None else p['y'],
                         'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
                         'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id']),
                         'pet':cottages.summary(conn,p['user_id'])['pet']})
-    count = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
-    return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': (count - 1) // 12 + 1,
+    return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': addresses.districts(conn),
             'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
+            'vacancies': addresses.choices(conn, me['neighborhood']),
             'fx': me['precise_x'] if me['precise_x'] is not None else me['x'],
             'fy': me['precise_y'] if me['precise_y'] is not None else me['y'],
             'home': describe(conn, viewer, own, True), 'ejected': ejected,
@@ -237,6 +246,17 @@ def snapshot(conn, user, client_id):
 def read(path, user, query):
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN')
+        if path == 'housing':
+            current_address = addresses.address(conn, user['id'])
+            neighborhood = query.get('neighborhood', current_address['neighborhood'] if current_address else 0)
+            try:
+                neighborhood = int(neighborhood)
+            except (TypeError, ValueError):
+                raise ValueError('街区编号无效。') from None
+            return addresses.list_for(conn, user['id'], neighborhood)
+        if path == 'pet':
+            home(conn, user['id'])
+            return {'pet': cottages.summary(conn, user['id'])['pet']}
         if path.startswith('cottage-access/'):
             target=home(conn,path.removeprefix('cottage-access/'))
             if not can_visit(conn,user['id'],target):raise PermissionError('主人调整了家门权限，请回到小镇。')
@@ -285,6 +305,17 @@ def write(path, body, user, request_id):
         return avatars.view(job)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path.startswith('housing-'):
+            return addresses.write(conn, path, viewer, body, request_id)
+        if path == 'avatar-style':
+            style = body.get('style')
+            if style not in AVATAR_STYLES:
+                raise ValueError('请选择角色造型。')
+            row = home(conn, viewer)
+            if style == 'profile' and not row['avatar_job_id']:
+                raise ValueError('请先选择一个已保存的娃娃角色。')
+            conn.execute('UPDATE world_homes SET avatar_style=? WHERE owner_id=?', (style, viewer))
+            return {'style': style}
         if path=='house-sync':return houses.sync(conn,user,body)
         if path.startswith('cottage-') and body.get('owner_id',viewer)!=viewer:raise PermissionError('账号已变化，请重新打开自己的小家。')
         if path=='cottage-save':return cottages.save(conn,user,body,request_id)
@@ -298,7 +329,8 @@ def write(path, body, user, request_id):
                 jid=job['id']
             else:jid=''
             home(conn,viewer)
-            conn.execute('UPDATE world_homes SET avatar_job_id=? WHERE owner_id=?',(jid,viewer))
+            conn.execute('UPDATE world_homes SET avatar_job_id=?,avatar_style=? WHERE owner_id=?',
+                         (jid,'profile' if jid else 'dress',viewer))
             return {'ok':True,'avatar_job_id':jid}
         if path == 'room-save':
             current_room=current(conn,viewer,body.get('client_id'))
@@ -316,16 +348,14 @@ def write(path, body, user, request_id):
             if not isinstance(client_id, str) or not re.fullmatch('[a-f0-9]{32}', client_id):
                 raise ValueError('进入凭证无效。')
             # Only an explicit Join creates a public doorplate, never a passive page visit.
-            if not conn.execute('SELECT 1 FROM world_homes WHERE owner_id=?', (viewer,)).fetchone():
-                conn.execute('INSERT INTO world_homes(owner_id,title) VALUES(?,?)', (viewer, '我的小衣之家'))
-            own = home(conn, viewer)
+            own_address = addresses.enroll(conn, viewer)
             remember_street(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?, ?,11,14,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
                 room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
-                         (viewer, client_id, 'home:' + viewer, (own['id'] - 1) // 12, time.time(), time.time()))
+                         (viewer, client_id, 'home:' + viewer, own_address['neighborhood'], time.time(), time.time()))
             if body.get('room') == 'city':
-                neighborhood = body.get('neighborhood', (own['id'] - 1) // 12)
+                neighborhood = body.get('neighborhood', own_address['neighborhood'])
                 relocate(conn, viewer, 'city', neighborhood)
                 previous = conn.execute('SELECT x,y FROM world_street_return WHERE user_id=? AND neighborhood=?',
                                         (viewer, neighborhood)).fetchone()

@@ -1,5 +1,6 @@
 const R = require("./world-room"),
   map = require("./world-map");
+const active = require("./active-doll");
 module.exports = {
   async applyMossTemplate() {
     try {
@@ -96,6 +97,21 @@ module.exports = {
     if (!this.canvas || this.artImages.has(url) || this.artPending.has(url))
       return;
     this.artPending.add(url);
+    if (url.startsWith("/assets/town-felt/")) {
+      const im = this.canvas.createImage();
+      im.onload = () => this.artImages.set(url, im);
+      im.onerror = () => this.artPending.delete(url);
+      im.src = url;
+      return;
+    }
+    const packaged = /^\/assets\/mosslight\/(furniture-cream|room-cream-oak)\.webp(?:\?|$)/.exec(url);
+    if (packaged) {
+      const im = this.canvas.createImage();
+      im.onload = () => this.artImages.set(url, im);
+      im.onerror = () => this.artPending.delete(url);
+      im.src = "/assets/town-felt/" + packaged[1] + ".webp";
+      return;
+    }
     this.api
       .artwork(url)
       .then((path) => {
@@ -139,11 +155,10 @@ module.exports = {
     if (!this.live) return this.join();
     if (this.netOffline) return this.fail(Error("保存家具需要联网。"));
     try {
-      if (this.scene.room !== "home:" + this.account.user.id)
-        this.apply(
-          await this.world("enter", { room: "home:" + this.account.user.id }),
-          true,
-        );
+      if (this.scene.room !== "home:" + this.account.user.id) {
+        await this.enter("home:" + this.account.user.id);
+        if (this.scene.room !== "home:" + this.account.user.id) return;
+      }
       this.motion.pause();
       this.draft = JSON.parse(
         JSON.stringify(this.scene.visiting?.room_layout || R.initial()),
@@ -168,7 +183,7 @@ module.exports = {
         ],
         wall: R.walls.indexOf(this.draft.wall),
         floor: R.floors.indexOf(this.draft.floor),
-      });
+      }, () => { if (this.visible) this.resizeCanvas(); });
     } catch (e) {
       this.fail(e);
     }
@@ -176,7 +191,7 @@ module.exports = {
   cancelDecor() {
     this.draft = null;
     this.drag = null;
-    this.setData({ editing: false, selected: "" });
+    this.setData({ editing: false, selected: "" }, () => { if (this.visible) this.resizeCanvas(); });
     map.configure(
       this.scene.room,
       this.scene.visiting?.room_layout || this.scene.home?.room_layout,
@@ -273,11 +288,14 @@ module.exports = {
       const a = await this.api.bootstrap(),
         j = await this.api.worldRead("avatars");
       this.avatarProfiles = a.profiles || [];
+      const current = active.selectedDoll(a);
       this.setData({
         sheet: "avatars",
         avatarJobs: j.jobs,
         avatarJob: null,
-        avatarProfile: 0,
+        avatarProfile: Math.max(0, this.avatarProfiles.findIndex(
+          (profile) => profile.id === current?.id,
+        )),
         avatarProfileNames: this.avatarProfiles.map((p) => p.name),
       });
     } catch (e) {

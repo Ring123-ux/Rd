@@ -27,12 +27,13 @@ page {
 .town-screen {
   height: 100vh;
   position: relative;
+  z-index: 0;
   overflow: hidden;
   font-size: 28rpx;
 }
 .town-camera {
   position: absolute;
-  top: 158rpx;
+  top: 89rpx;
   right: 24rpx;
   display: flex;
   align-items: center;
@@ -43,8 +44,8 @@ page {
   box-shadow: 0 6rpx 24rpx #51423818;
 }
 .town-screen .town-camera button {
-  min-height: 72rpx;
-  padding: 14rpx 15rpx;
+  min-height: 64rpx;
+  padding: 10rpx 13rpx;
   font-size: 25rpx;
   border: 0;
   background: transparent;
@@ -56,9 +57,20 @@ page {
 }
 .town-canvas {
   position: absolute;
-  inset: 0 0 150rpx;
+  z-index: 0;
+  top: 177rpx;
+  left: 0;
   width: 100%;
-  height: calc(100% - 150rpx);
+  height: calc(100% - 510rpx);
+}
+.town-canvas-editing {
+  height: calc(100% - 707rpx);
+}
+.town-canvas-covered {
+  left: -110%;
+}
+.town-badge,.town-neighbors,.town-intro,.town-dock,.town-interact {
+  z-index: 4;
 }
 .town-screen button {
   font-size: 26rpx;
@@ -80,11 +92,11 @@ page {
 }
 .town-badge {
   position: absolute;
-  top: 24rpx;
+  top: 8rpx;
   left: 24rpx;
   max-width: 530rpx;
   background: #fffdf9ed;
-  padding: 16rpx 24rpx;
+  padding: 5rpx 16rpx;
   border-radius: 28rpx;
   box-shadow: 0 8rpx 28rpx #51423820;
 }
@@ -100,7 +112,7 @@ page {
 .town-neighbors {
   position: absolute;
   right: 24rpx;
-  top: 24rpx;
+  top: 8rpx;
 }
 .town-intro {
   position: absolute;
@@ -185,7 +197,7 @@ page {
 }
 .town-error {
   position: absolute;
-  top: 130rpx;
+  top: 83rpx;
   left: 24rpx;
   right: 24rpx;
   padding: 14rpx 20rpx;
@@ -445,14 +457,14 @@ page {
 .town-joystick {
   position: absolute;
   left: 30rpx;
-  bottom: 192rpx;
-  width: 216rpx;
+  bottom: 159rpx;
+  width: 136rpx;
   z-index: 3;
 }
 .town-stick-base {
   position: relative;
-  width: 216rpx;
-  height: 216rpx;
+  width: 136rpx;
+  height: 136rpx;
   box-sizing: border-box;
   border: 2rpx solid #fffdf9d9;
   border-radius: 50%;
@@ -467,17 +479,17 @@ page {
   right: 0;
   top: -10rpx;
   text-align: center;
-  font-size: 200rpx;
-  line-height: 216rpx;
+  font-size: 126rpx;
+  line-height: 136rpx;
   color: #a6668324;
   pointer-events: none;
 }
 .town-stick-knob {
   position: absolute;
-  left: calc(50% - 48rpx);
-  top: calc(50% - 48rpx);
-  width: 96rpx;
-  height: 96rpx;
+  left: calc(50% - 31rpx);
+  top: calc(50% - 31rpx);
+  width: 62rpx;
+  height: 62rpx;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -487,7 +499,7 @@ page {
   background: linear-gradient(145deg, #f6e3e9, #cfa8b8);
   box-shadow: 0 10rpx 24rpx #8b61713b;
   color: #7e4c62;
-  font-size: 44rpx;
+  font-size: 32rpx;
   transition: transform 140ms ease-out;
 }
 .engaged .town-stick-knob {
@@ -532,4 +544,15 @@ page {
   margin-top: 0;
   flex-shrink: 0;
 }
-.town-dock{grid-template-columns:repeat(6,minmax(0,1fr));gap:4rpx}.town-dock button{min-width:0;padding:12rpx 6rpx;font-size:23rpx}.town-setting-tabs{flex-wrap:wrap}.town-setting-tabs button{min-width:40%;flex:1}
+.town-dock { gap:8rpx; padding:12rpx 20rpx 14rpx; border-top:1rpx solid #efe1d7; }
+.town-screen .town-dock button { flex:1; min-width:0; margin:0; padding:7rpx 2rpx; background:none; border:0; line-height:1.3; font-size:22rpx; white-space:nowrap; }
+.town-dock-icon { width:54rpx; height:54rpx; display:flex; align-items:center; justify-content:center; margin:0 auto 6rpx; border-radius:17rpx; background:#f5e3ea; }
+.town-dock-icon image { width:36rpx; height:36rpx; }
+.town-dock-map { background:#e5eddb; }
+.town-dock-clothes { background:#ebe6f3; }
+.town-dock-mail { background:#f5e9d4; }
+.town-dock-decor { background:#f7e3dc; }
+.town-screen .town-dock-home { color:#863d59; font-weight:700; }
+.town-dock-home .town-dock-icon { background:#efd2df; }
+.town-setting-tabs{flex-wrap:wrap}.town-setting-tabs button{min-width:40%;flex:1}
+.town-weather { position:absolute; z-index:3; right:120rpx; top:20rpx; padding:9rpx 13rpx; border-radius:28rpx; color:#655a41; background:#fffaf0ef; font-size:22rpx; box-shadow:0 6rpx 24rpx #51423817; }

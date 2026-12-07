@@ -12,8 +12,10 @@
     <link rel="stylesheet" href="world.css?v=20261203-sections" />
     <script defer src="world-room.js?v=20261130-mosslight2"></script>
     <script defer src="mosslight-art.js?v=20261130-mosslight2"></script>
-    <script defer src="world-art.js?v=20261130-mosslight2"></script>
-    <script defer src="world-town-data.js?v=20261130-free-motion"></script>
+    <script defer src="world-felt-buildings.js"></script>
+    <script defer src="world-felt-actors.js"></script>
+    <script defer src="world-art.js?v=20261207-felt"></script>
+    <script defer src="world-town-data.js?v=20261207-felt"></script>
     <script defer src="world-terrain.js?v=20261130-free-motion"></script>
     <script defer src="world-landscape.js?v=20261130-free-motion"></script>
     <script defer src="world-camera.js?v=20261130-free-motion"></script>
@@ -43,7 +45,7 @@
         id="town"
         tabindex="0"
         aria-label="小衣镇地图。滚轮或双指缩放，拖动画面浏览。轻点地面行走，方向键或 WASD 移动，E 互动。"
-      ></canvas><iframe id="cottage-frame" class="living-home" title="我原来的家 · 行走与装修" hidden></iframe>
+      ></canvas>
       <div class="scene-badge">
         <span class="scene-flower" aria-hidden="true">✦</span
         ><span
@@ -61,6 +63,7 @@
         <button id="camera-reset" type="button" title="恢复完整场景">
           总览
         </button>
+        <button id="camera-my-home" type="button">定位我家</button>
         <button
           id="camera-locate"
           type="button"

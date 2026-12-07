@@ -34,10 +34,19 @@
       data.fences,
     );
   const cells = new Uint8Array(data.width * data.height);
+  function insideBoundary(x, y) {
+    let result = false;
+    for (let i = 0, j = data.boundary.length - 1; i < data.boundary.length; j = i++) {
+      const [ax, ay] = data.boundary[i], [bx, by] = data.boundary[j];
+      if ((ay > y) !== (by > y) && x < (bx-ax)*(y-ay)/(by-ay)+ax) result = !result;
+    }
+    return result;
+  }
   for (let y = 1; y < data.height - 1; y++)
     for (let x = 1; x < data.width - 1; x++)
       cells[y * data.width + x] = Number(
-        (!water(x, y) || data.bridges.some((b) => inside(x, y, b.rect))) &&
+        insideBoundary(x + 0.5, y + 0.5) &&
+          (!water(x, y) || data.bridges.some((b) => inside(x, y, b.rect))) &&
           !solids.some((r) => inside(x, y, r)),
       );
   function walkable(x, y) {

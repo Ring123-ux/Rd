@@ -56,31 +56,37 @@
     function path(room, from, to) {
       from = from.map((v) => Math.floor(v + 0.5));
       if (!walkable(room, ...to)) return [];
-      const key = (p) => p.join(","),
-        queue = [from],
-        prev = new Map([[key(from), null]]);
-      for (let n = 0; n < queue.length; n++) {
-        const p = queue[n];
-        if (key(p) === key(to)) {
+      const city = room === "city", width = city ? Terrain.data.width : 24,
+        height = city ? Terrain.data.height : 18;
+      if (from[0]<0 || from[0]>=width || from[1]<0 || from[1]>=height) return [];
+      const start = from[1]*width+from[0], target = to[1]*width+to[0];
+      if (start === target) return [];
+      const queue = new Int32Array(width*height), prev = new Int32Array(width*height);
+      prev.fill(-1);
+      queue[0] = start;
+      prev[start] = start;
+      let count = 1;
+      const open = city ? Terrain.walkable : (x,y) => walkable(room,x,y);
+      for (let n = 0; n < count; n++) {
+        const key = queue[n];
+        if (key === target) {
           const result = [];
-          let at = p;
-          while (prev.get(key(at))) {
-            result.push(at);
-            at = prev.get(key(at));
+          for (let at=key;at!==start;at=prev[at]) {
+            result.push([at%width,Math.floor(at/width)]);
           }
           return result.reverse();
         }
+        const x = key % width, y = Math.floor(key / width);
         for (const [dx, dy] of [
           [0, 1],
           [1, 0],
           [0, -1],
           [-1, 0],
         ]) {
-          const next = [p[0] + dx, p[1] + dy],
-            k = key(next);
-          if (walkable(room, ...next) && !prev.has(k)) {
-            prev.set(k, p);
-            queue.push(next);
+          const a=x+dx,b=y+dy,k=b*width+a;
+          if (open(a,b) && prev[k] === -1) {
+            prev[k] = key;
+            queue[count++] = k;
           }
         }
       }
@@ -91,21 +97,26 @@
         return lots
           .concat(shops.map((p) => p.slice(0, 2)))
           .map(([x, y], i) => {
-            const home = (s.houses || []).find((h) => h.lot === i);
+            const isHome = i < lots.length,
+              home = isHome ? (s.houses || []).find((h) => h.lot === i) : null,
+              shop = isHome ? null : shops[i - lots.length],
+              vacant = Array.isArray(s.vacancies) && s.vacancies.includes(i);
             return {
               kind:
-                i < 12
+                isHome
                   ? "house"
-                  : ["inspiration", "mail", "tailor", "board"][i - 12],
+                  : ["inspiration", "mail", "tailor", "board"][i - lots.length],
               title:
-                i < 12
-                  ? home?.title || "待入住的小家"
+                isHome
+                  ? home?.title || (vacant ? "待入住的小家" : "住宅")
                   : ["灵感花房", "邮局 · 好友与消息", "裁缝小铺", "小镇告示牌"][
-                      i - 12
+                      i - lots.length
                     ],
               x: x + 2,
-              y: y + 4,
-              rect: [x, y, 6, 5],
+              y: y + (shop?.[3] || 4),
+              rect: [x, y, shop?.[2] || 6, (shop?.[3] || 4) + 1],
+              lot: isHome ? i : null,
+              vacant,
               home,
             };
           })
@@ -169,6 +180,14 @@
     function projection(s, width, height, view) {
       return Camera.projection(s, width, height, view);
     }
+    function atmosphere(date = new Date()) {
+      const hour = date.getHours();
+      return {
+        light: hour < 6 || hour > 20 ? "夜晚" : hour < 11 ? "晨光" : hour < 17 ? "午后" : "黄昏",
+        sky: ["晴好", "微云", "清风"][date.getDate() % 3],
+        season: ["冬日", "春日", "夏日", "秋日", "冬日"][Math.floor((date.getMonth() + 1) / 3)],
+      };
+    }
     function draw(ctx, s, width, height, opt = {}) {
       const g = projection(s, width, height, opt.camera),
         { u, v } = g,
@@ -182,7 +201,7 @@
         entities = [];
       if (!city) configure(s.room, room);
       ctx.imageSmoothingEnabled = true;
-      ctx.fillStyle = city ? "#dce8d7" : "#e5ebe0";
+      ctx.fillStyle = city ? "#f4eddb" : "#efe6d6";
       ctx.fillRect(0, 0, width, height);
       function poly(ps, color, stroke) {
         if (
@@ -260,7 +279,14 @@
             .join(""),
           w = ctx.measureText(t).width;
         ctx.fillStyle = "#fffdf4ed";
-        ctx.fillRect(x - w / 2 - 6, y - 12, w + 12, 17);
+        const left=x-w/2-6,top=y-12,right=left+w+12,bottom=top+17,r=6;
+        ctx.beginPath();
+        ctx.moveTo(left+r,top);
+        ctx.arcTo(right,top,right,bottom,r);
+        ctx.arcTo(right,bottom,left,bottom,r);
+        ctx.arcTo(left,bottom,left,top,r);
+        ctx.arcTo(left,top,right,top,r);
+        ctx.fill();
         ctx.fillStyle = "#60554d";
         ctx.fillText(t, x, y);
       }
@@ -450,9 +476,30 @@
             depth: x + y + 8,
             occlusion: [x - 0.8, y - 0.8, 7.6, 5.6, 8],
             paint() {
-              const h = (s.houses || []).find((h) => h.lot === i),
+              const isHome = i < lots.length, point = actionPoints[i],
+                h = point.home,
+                [sx, sy] = g.project(x + 3, y + 2),
+                margin = u * 13;
+              if (sx < -margin || sx > width + margin || sy < -margin || sy > height + margin) return;
+              const shopNumber = i - lots.length,
+                caption = isHome
+                  ? h?.mine ? "我的家" : h ? h.owner.display_name + "的小家" : point.vacant ? "待入住" : ""
+                  : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][shopNumber],
                 tone = h?.palette || ["honey", "sage", "rose", "sky"][i % 4];
-              const rendered = Art?.scenery(
+              const drawCaption = () => {
+                if (caption && (h?.mine || g.u > (isHome ? point.vacant ? 7.5 : 5.5 : 2.0))) {
+                  const [left, top] = g.project(x + 3, point.y + 0.8);
+                  label(caption, left, top + 14);
+                } else if (isHome && point.vacant) {
+                  const [left,top] = g.project(x+3,point.y+.65);
+                  disc(left,top,Math.max(2,u*.43),Math.max(1.5,u*.29),"#f9ebca");
+                }
+              };
+              const rendered = Art?.felt(
+                ctx, isHome ? "home-" + (["rose","sage","honey","sky"].indexOf(tone) + 4) % 4
+                  : ["greenhouse","post","tailor","office"][shopNumber],
+                g, x + 3, y + 3, opt.artImages, isHome ? 10.8 : shopNumber === 0 ? 13.8 : 10.8,
+              ) || Art?.scenery(
                 ctx,
                 "house-" + tone,
                 g,
@@ -461,18 +508,8 @@
                 opt.artImages,
               );
               if (rendered) {
-                hits.push({ ...rendered, point: actionPoints[i] });
-                const [l, m] = g.project(x + 3, y + 4.3);
-                if (g.u > 5.5)
-                  label(
-                    i < 12
-                      ? h
-                        ? h.owner.display_name + "的小家"
-                        : "待入住"
-                      : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
-                    l,
-                    m + 18,
-                  );
+                hits.push({ ...rendered, point });
+                drawCaption();
                 return;
               }
               const home = (s.houses || []).find((h) => h.lot === i),
@@ -497,41 +534,42 @@
                 ],
                 "#98785f",
               );
+              const facade = (left, right, bottom, top, fill, edge) => poly([
+                g.project(x + left, y + 4.03, bottom), g.project(x + right, y + 4.03, bottom),
+                g.project(x + right, y + 4.03, top), g.project(x + left, y + 4.03, top),
+              ], fill, edge);
+              facade(2.03, 3.17, 0.1, 2.61, "#a98770", "#765d50");
+              facade(2.48, 2.59, 0.58, 2.38, "#8f6f59");
+              facade(3.68, 5.25, 1.46, 2.85, "#f7e6c8", "#9c7962");
+              facade(3.85, 5.08, 1.62, 2.69, "#afc9b3");
+              facade(4.42, 4.54, 1.62, 2.69, "#f5e2c8");
+              facade(3.85, 5.08, 2.09, 2.21, "#f5e2c8");
+              if (i % 3 === 0) {
+                plane(x + 3.6, y + 4.04, 1.78, 0.27, 1.36, "#996b52");
+                for (let n = 0; n < 3; n++) plant(x + 3.91 + n * 0.43, y + 4.15, 1.57, true);
+              } else if (i % 3 === 1) {
+                plane(x + 1.48, y + 4.02, 2.03, 0.93, 2.86, p[0]);
+                for (const board of [1.61, 3.37])
+                  facade(board, board + 0.12, 0.08, 2.85, "#8f6f59");
+                plane(x + 1.51, y + 4.05, 1.99, 0.67, 0.13, "#bb9877");
+              } else {
+                facade(3.39, 3.7, 1.46, 2.85, "#a97c63");
+                facade(5.24, 5.55, 1.46, 2.85, "#a97c63");
+                const [atticX, atticY] = g.project(x + 2.98, y + 4.28, 4.47);
+                disc(atticX, atticY, u * 0.38, u * 0.43, "#fff0d4");
+                disc(atticX, atticY, u * 0.29, u * 0.32, "#9bb49e");
+              }
               plant(x + 5, y + 4, 0.9, true);
               hits.push({
                 ...box,
                 top: Math.min(e[1], f[1]),
                 point: actionPoints[i],
               });
-              const [l, m] = g.project(x + 3, y + 4.3);
-              if (g.u > 5.5)
-                label(
-                  i < 12
-                    ? home
-                      ? home.owner.display_name + "的小家"
-                      : "待入住"
-                    : ["灵感花房", "小镇邮局", "裁缝小铺", "告示牌"][i - 12],
-                  l,
-                  m + 18,
-                );
+              drawCaption();
             },
           }),
         );
       } else {
-        for (const [x, y, scale] of [
-          [-1, 2, 0.75],
-          [25, 2, 0.85],
-          [-1, 17, 0.6],
-          [25, 18, 0.65],
-        ])
-          Art?.scenery(ctx, "tree-spring", g, x, y, opt.artImages, scale);
-        for (const [x, y] of [
-          [1, 18],
-          [5, 18],
-          [17, 18],
-          [24, 13],
-        ])
-          Art?.scenery(ctx, "flowers", g, x, y, opt.artImages);
         const hasShell = Art?.shell(ctx, room, g, opt.artImages);
         if (!hasShell) {
           const wall = colors[room.wall] || colors.cream;
@@ -608,6 +646,12 @@
                 ? Math.sin((opt.time || 0) / 95) * size * 0.04
                 : 0;
             disc(a, b, u * 0.38, v * 0.28, "#5e64482a");
+            const drawn = pet.coat === "honey" && Art?.actor(ctx, "cat-" + (pet.direction === "left" ? "left" : "right"),
+              opt.artImages,a,b+bob,size*0.9);
+            if (drawn) {
+              hits.push({...drawn,pet});
+              return;
+            }
             disc(a, b - size * 0.22 + bob, size * 0.42, size * 0.24, coat[0]);
             const head = a + flip * size * 0.29,
               hy = b - size * 0.48 + bob;
@@ -665,7 +709,7 @@
                 (p.drawY ?? p.y) + 0.5,
               ),
               mine = p.user?.id === opt.myId,
-              size = u * (city ? 2.8 : 3.3),
+              size = u * 3.25,
               bob =
                 p.moving && opt.time
                   ? Math.sin(opt.time / 85) * size * 0.035
@@ -677,7 +721,7 @@
                 left: "left",
                 right: "right",
               }[p.direction || "down"],
-              img = opt.images?.get(p.avatar_images?.[view]);
+              img = (!p.avatar_style || p.avatar_style === "profile") && opt.images?.get(p.avatar_images?.[view]);
             if (img)
               ctx.drawImage(
                 img,
@@ -686,53 +730,40 @@
                 size * 0.8,
                 size,
               );
-            else {
-              const c = colors[p.outfit] || colors.rose;
-              for (const d of [-1, 1])
-                disc(
-                  a + d * size * 0.13,
-                  b - size * 0.05,
-                  size * 0.1,
-                  size * 0.06,
-                  "#897165",
-                );
-              disc(a, b - size * 0.31 + bob, size * 0.25, size * 0.25, c[0]);
-              disc(
-                a,
-                b - size * 0.68 + bob,
-                size * 0.3,
-                size * 0.29,
-                { brown: "#816555", black: "#4b4550", cream: "#dfcda4" }[
-                  p.hair
-                ] || "#816555",
-              );
-              if (p.direction !== "up") {
-                disc(
-                  a,
-                  b - size * 0.64 + bob,
-                  size * 0.24,
-                  size * 0.21,
-                  { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[
-                    p.skin
-                  ] || "#f5d6bd",
-                );
-                for (const d of [-1, 1])
-                  disc(
-                    a + d * size * 0.085,
-                    b - size * 0.66 + bob,
-                    size * 0.022,
-                    size * 0.034,
-                    "#5e4c46",
-                  );
+            else if (p.avatar_style === "custom" || !Art?.actor(ctx,(p.avatar_style === "overalls" ? "boy" : "girl") + "-" + view,
+              opt.artImages,a,b+bob,size,p.moving ? Math.sin((opt.time || 0)/75)*size*0.046 : 0)) {
+              const c = colors[p.outfit] || colors.rose,
+                hair = { brown: "#654638", black: "#453943", cream: "#b39461" }[p.hair] || "#654638",
+                skin = { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[p.skin] || "#f5d6bd",
+                turn = view === "left" ? -0.11 : view === "right" ? 0.11 : 0,
+                stride = p.moving ? Math.sin((opt.time || 0) / 84) * 0.07 : 0;
+              const part = (x, y, rx, ry, color, lift = bob) =>
+                disc(a + x * size, b - y * size + lift, rx * size, ry * size, color);
+              for (const d of [-1, 1]) {
+                part(d * (0.116 + stride), 0.081 + Math.max(0, d * stride), 0.08, 0.055, "#604138", 0);
+                part(d * 0.211, 0.327 + d * stride, 0.083, 0.103, "#fff0df");
+                part(d * 0.23, 0.258 + d * stride, 0.039, 0.037, skin);
               }
-              for (const d of [-1, 1])
-                disc(
-                  a + d * size * 0.24,
-                  b - size * 0.34 + bob,
-                  size * 0.07,
-                  size * 0.12,
-                  "#f1ccb1",
-                );
+              part(0, 0.294, 0.205, 0.17, c[1]);
+              part(0, 0.202, 0.219, 0.078, "#fff0df");
+              part(0, 0.228, 0.22, 0.064, c[0]);
+              part(0, 0.365, 0.093, 0.037, "#fff0df");
+              part(0, 0.632, 0.282, 0.256, hair);
+              part(-0.233, 0.575, 0.082, 0.139, hair);
+              part(0.233, 0.575, 0.082, 0.139, hair);
+              if (view !== "back") {
+                part(turn, 0.6, 0.21, 0.177, skin);
+                part(-0.095 + turn * 0.5, 0.756, 0.175, 0.082, hair);
+                part(0.111 + turn * 0.5, 0.737, 0.11, 0.062, hair);
+                for (const d of [-1, 1]) {
+                  part(turn + d * 0.073, 0.607, 0.021, 0.031, "#452f2b");
+                  part(turn + d * 0.132, 0.555, 0.032, 0.014, "#d2837c");
+                }
+              }
+              const ribbon = view === "left" ? 0.18 : -0.18;
+              part(ribbon - 0.049, 0.797, 0.064, 0.034, "#a4495e");
+              part(ribbon + 0.049, 0.807, 0.064, 0.034, "#c87484");
+              part(ribbon, 0.796, 0.035, 0.032, "#953b51");
             }
             hits.push({
               left: a - size * 0.4,
@@ -805,6 +836,7 @@
       };
     }
     return {
+      atmosphere,
       lots,
       shops,
       town: Terrain.data,

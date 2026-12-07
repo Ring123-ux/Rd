@@ -256,12 +256,8 @@
       async function decorate() {
         return U.ensure(async () => {
           if (U.getState().room !== "home:" + U.getAccount().user.id) {
-            U.useState(
-              await U.worldCall("enter", {
-                room: "home:" + U.getAccount().user.id,
-              }),
-              true,
-            );
+            await U.enter("home:" + U.getAccount().user.id);
+            if (U.getState().room !== "home:" + U.getAccount().user.id) return;
           }
           $("#world-dialog").close();
           draft = clone(U.getState().visiting?.room_layout || R.initial());

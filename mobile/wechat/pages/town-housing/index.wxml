@@ -1,0 +1,32 @@
+<view class="market housing">
+  <view class="market-card">
+    <view class="market-section">我的门牌</view>
+    <text class="market-muted">{{home || '正在读取…'}}</text>
+    <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+  </view>
+  <view wx:if="{{districts.length}}" class="market-card">
+    <view class="market-section">找一间空房</view>
+    <picker range="{{districts}}" value="{{district}}" bindchange="district" disabled="{{busy}}"><view class="market-picker">{{districts[district]}} ▾</view></picker>
+    <picker wx:if="{{empty.length}}" range="{{empty}}" value="{{lot}}" bindchange="lot" disabled="{{busy}}"><view class="market-picker">{{empty[lot]}} ▾</view></picker>
+    <text wx:else class="market-muted">这个街区暂无空房。</text>
+    <view class="market-row housing-actions"><button class="market-btn strong" bindtap="move" disabled="{{busy || loading || !empty.length}}">搬到所选空房</button><button class="market-btn" bindtap="move" data-random="yes" disabled="{{busy || loading || !empty.length}}">随机搬家</button></view>
+  </view>
+  <view wx:if="{{districts.length}}" class="market-card">
+    <view class="market-section">和好友做邻居</view>
+    <picker wx:if="{{friends.length}}" range="{{friends}}" value="{{friend}}" bindchange="friend" disabled="{{busy}}"><view class="market-picker">{{friends[friend]}} ▾</view></picker>
+    <text wx:else class="market-muted">添加好友后可以邀请入住或申请换房。</text>
+    <view class="market-row housing-actions"><button class="market-btn" bindtap="invite" disabled="{{busy || loading || !friends.length || !empty.length || district !== ownedDistrict}}">邀请好友入住</button><button class="market-btn" bindtap="swap" disabled="{{busy || loading || !friends.length}}">申请换房</button></view>
+  </view>
+  <view wx:if="{{districts.length}}" class="market-card">
+    <view class="market-section">入住与换房申请</view>
+    <text wx:if="{{!requests.length}}" class="market-muted">暂无申请</text>
+    <view wx:for="{{requests}}" wx:key="id" class="market-divider">
+      <view>{{item.incoming ? '来自 ' : '发给 '}}{{item.name}} · {{item.kind === 'invite' ? '入住邀请' : '换房申请'}}</view>
+      <text class="market-muted">{{item.target}} · {{item.label}}</text>
+      <view wx:if="{{item.status === 'pending'}}" class="market-row housing-actions">
+        <button wx:if="{{item.incoming}}" class="market-btn strong" bindtap="answer" data-id="{{item.id}}" data-decision="accept" disabled="{{busy || loading}}">接受</button>
+        <button class="market-btn" bindtap="answer" data-id="{{item.id}}" data-decision="{{item.incoming ? 'decline' : 'cancel'}}" disabled="{{busy || loading}}">{{item.incoming ? '拒绝' : '取消申请'}}</button>
+      </view>
+    </view>
+  </view>
+</view>

@@ -22,8 +22,18 @@ def water(x, y):
 
 SOLIDS = ([p+[6,4] for p in DATA['lots']]+DATA['shops']+[f['rect'] for f in DATA['facilities']]
           +[p['rect'] for p in DATA['props'] if p['solid']]+DATA['fences'])
+
+def inside_boundary(x, y):
+    result = False
+    boundary = DATA['boundary']
+    for (ax, ay), (bx, by) in zip(boundary, boundary[1:] + boundary[:1]):
+        if (ay > y) != (by > y) and x < (bx-ax)*(y-ay)/(by-ay)+ax:
+            result = not result
+    return result
+
 CELLS = frozenset((x,y) for y in range(1,HEIGHT-1) for x in range(1,WIDTH-1)
-                  if (not water(x,y) or any(inside(x,y,b['rect']) for b in DATA['bridges']))
+                  if inside_boundary(x+.5,y+.5)
+                  and (not water(x,y) or any(inside(x,y,b['rect']) for b in DATA['bridges']))
                   and not any(inside(x,y,r) for r in SOLIDS))
 
 def walkable(x, y):

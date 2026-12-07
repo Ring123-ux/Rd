@@ -4,13 +4,15 @@
     module.exports = factory(
       require("./world-room"),
       require("./mosslight-art"),
+      require("./world-felt-buildings"),
+      require("./world-felt-actors"),
     );
-  else root.DollTownArt = factory(root.DollRoom, root.MosslightArt);
-})(typeof window === "object" ? window : this, function (Room, A) {
+  else root.DollTownArt = factory(root.DollRoom, root.MosslightArt, root.DollFeltBuildings, root.DollFeltActors);
+})(typeof window === "object" ? window : this, function (Room, A, Buildings, Actors) {
   const meta = A || {},
     url = (v) => (typeof v === "string" ? v : v?.url);
   function required(s, custom) {
-    if (s.room === "city") return [url(meta.sceneryAtlas)].filter(Boolean);
+    if (s.room === "city") return [Buildings?.url, Actors?.url, url(meta.sceneryAtlas)].filter(Boolean);
     const l =
       custom ||
       s.visiting?.room_layout ||
@@ -18,7 +20,7 @@
       Room.initial();
     return [
       ...new Set([
-        url(meta.sceneryAtlas),
+        Actors?.url,
         url(meta.room_shells?.[l.wall + "-" + l.floor]),
         ...l.items.map((i) => url(meta.atlases?.[i.tone])),
       ]),
@@ -121,6 +123,32 @@
     );
     return blit(ctx, img, f, ...g.project(x, y), g.u * scale);
   }
+  function sprite(ctx, atlas, key, images, x, y, size, fitWidth, stride = 0) {
+    const frame = atlas?.frames[key], image = images?.get(atlas?.url);
+    if (!frame || !image) return null;
+    const [sx,sy,sw,sh] = frame;
+    const scale = size / (fitWidth ? sw : sh);
+    const width = sw * scale, height = sh * scale;
+    const left = x - width / 2, top = y - height;
+    if (stride) {
+      // Animate the cloth and feet independently from the body so the feet lift
+      // while the world position remains the stable ground anchor.
+      const legs = Math.max(1, Math.round(sh * 0.18));
+      const half = Math.floor(sw / 2);
+      ctx.drawImage(image,sx,sy,sw,sh-legs,left,top,width,(sh-legs)*scale);
+      ctx.drawImage(image,sx,sy+sh-legs,half,legs,left+stride,top+(sh-legs)*scale-Math.max(0,stride),half*scale,legs*scale);
+      ctx.drawImage(image,sx+half,sy+sh-legs,sw-half,legs,left+half*scale-stride,top+(sh-legs)*scale-Math.max(0,-stride),(sw-half)*scale,legs*scale);
+    } else ctx.drawImage(image,sx,sy,sw,sh,left,top,width,height);
+    return { left, top, right:left+width, bottom:y };
+  }
+  function felt(ctx,key,g,x,y,images,width) {
+    const [sx,sy] = g.project(x,y);
+    if (images?.has(Buildings?.url)) contactShadow(ctx,sx,sy+g.u*.9,g.u*width*.48,g.u*width*.18);
+    return sprite(ctx,Buildings,key,images,sx,sy+g.u*1.25,width*g.u,true);
+  }
+  function actor(ctx,key,images,x,y,height,stride=0) {
+    return sprite(ctx,Actors,key,images,x,y,height,false,stride);
+  }
   function contactShadow(ctx, x, y, rx, ry) {
     if (!ctx.createRadialGradient) return;
     ctx.save();
@@ -156,6 +184,8 @@
     furniture,
     shell,
     scenery,
+    felt,
+    actor,
     thumbnail,
     metadata: meta,
   };

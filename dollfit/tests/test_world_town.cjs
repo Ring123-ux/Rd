@@ -5,8 +5,8 @@ const { test } = require("node:test"),
 const T = require("../world-terrain"),
   map = require("../world-map"),
   Camera = require("../world-camera");
-test("large town remains five times the original area with connected bridges and park amenities", () => {
-  assert.equal(map.town.width * map.town.height, 44 * 36 * 5);
+test("the expanded town has connected bridges and park amenities", () => {
+  assert.ok(map.town.width * map.town.height > 110 * 72);
   for (const id of [
     "swing",
     "slide",
@@ -22,8 +22,8 @@ test("large town remains five times the original area with connected bridges and
     assert.ok(route.length || p.target.join() === map.town.spawn.join(), p.id);
     for (const at of route) assert.ok(T.walkable(...at));
   }
-  assert.equal(T.walkable(40, 48), false);
-  assert.ok(T.walkable(52, 50));
+  assert.equal(T.walkable(40, Math.floor(T.riverY(40))), false);
+  assert.ok(T.walkable(65, 50));
 });
 test("full overview fits all corners of the enlarged town and locating stays a one-time camera action", () => {
   for (const [w, h] of [
@@ -35,9 +35,9 @@ test("full overview fits all corners of the enlarged town and locating stays a o
       g = map.projection(s, w, h);
     for (const [x, y] of [
       [0, 0],
-      [110, 0],
-      [0, 72],
-      [110, 72],
+      [map.town.width, 0],
+      [0, map.town.height],
+      [map.town.width, map.town.height],
     ]) {
       const p = g.project(x, y);
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h);
@@ -115,8 +115,9 @@ test("viewing a district fits its entire grounds instead of zooming into only th
   }
 });
 test('foreground houses turn translucent around the local avatar without changing collisions',()=>{
- const self={user:{id:'me',display_name:'自己'},x:21,y:32};let faded=0;
+ const [left,top] = map.lots[0];
+ const self={user:{id:'me',display_name:'自己'},x:left+2,y:top-1};let faded=0;
  const ctx=new Proxy({measureText:t=>({width:t.length*6}),createRadialGradient:()=>({addColorStop(){}})}, {get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>{if(k==='globalAlpha'&&v<1)faded++;o[k]=v;return true;}});
- map.draw(ctx,{room:'city',x:21,y:32,players:[self],houses:[]},900,600,{myId:'me',artImages:new Map(),time:0});
- assert.ok(faded>0);assert.equal(map.walkable('city',21,32),true);
+ map.draw(ctx,{room:'city',x:self.x,y:self.y,players:[self],houses:[]},900,600,{myId:'me',artImages:new Map(),time:0});
+ assert.ok(faded>0);assert.equal(map.walkable('city',self.x,self.y),true);
 });

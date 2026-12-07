@@ -15,28 +15,13 @@ Page({
       ? options.owner
       : "";
     const edit = options.edit === "1";
-    const cottageUrl =
-      WEBSITE_URL +
-      "world.html" +
-      (owner ? "?home=" + owner + (edit ? "&edit=1" : "") : "");
-    const ticket = /^[A-Za-z0-9_-]{43}$/.test(options.ticket || "")
-      ? options.ticket
-      : "";
-    this.setData({
-      websiteUrl: cottage
-        ? cottageUrl + (ticket ? "#ticket=" + ticket : "")
-        : workbench
-          ? WEBSITE_URL + "workbench.html"
-          : WEBSITE_URL,
-      safeUrl: cottage
-        ? cottageUrl
-        : workbench
-          ? WEBSITE_URL + "workbench.html"
-          : WEBSITE_URL,
-      cottage,
-      workbench,
-      embedded: cottage || !workbench,
-    });
+    if (cottage) {
+      if (owner) wx.setStorageSync("dollfit-town-open-home",{owner,edit});
+      wx.switchTab({url:"/pages/world/index",fail:()=>wx.redirectTo({url:"/pages/world/index"})});
+      return;
+    }
+    const url = workbench ? WEBSITE_URL + "workbench.html" : WEBSITE_URL;
+    this.setData({ websiteUrl: url, safeUrl: url, cottage: false, workbench, embedded: !workbench });
   },
 
   showLoadError() {
