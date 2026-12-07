@@ -48,16 +48,16 @@
         Number.isInteger(y) &&
         x >= 1 &&
         y >= 1 &&
-        x < 23 &&
-        y < 17 &&
+        x < Room.width - 1 &&
+        y < Room.height - 1 &&
         !Room.blocked(layout(room), x, y)
       );
     }
     function path(room, from, to) {
       from = from.map((v) => Math.floor(v + 0.5));
       if (!walkable(room, ...to)) return [];
-      const city = room === "city", width = city ? Terrain.data.width : 24,
-        height = city ? Terrain.data.height : 18;
+      const city = room === "city", width = city ? Terrain.data.width : Room.width,
+        height = city ? Terrain.data.height : Room.height;
       if (from[0]<0 || from[0]>=width || from[1]<0 || from[1]>=height) return [];
       const start = from[1]*width+from[0], target = to[1]*width+to[0];
       if (start === target) return [];
@@ -160,9 +160,9 @@
           {
             kind: "exit",
             title: "出门逛逛",
-            x: 11,
-            y: 16,
-            rect: [10, 16, 3, 1],
+            x: Room.entry[0],
+            y: Room.height - 2,
+            rect: [Room.entry[0] - 1, Room.height - 2, 3, 1],
           },
         ]);
     }
@@ -570,47 +570,7 @@
           }),
         );
       } else {
-        const hasShell = Art?.shell(ctx, room, g, opt.artImages);
-        if (!hasShell) {
-          const wall = colors[room.wall] || colors.cream;
-          poly(
-            [
-              g.project(1, 1),
-              g.project(23, 1),
-              g.project(23, 1, 4.5),
-              g.project(1, 1, 4.5),
-            ],
-            wall[1],
-          );
-          poly(
-            [
-              g.project(1, 1),
-              g.project(1, 17),
-              g.project(1, 17, 4.5),
-              g.project(1, 1, 4.5),
-            ],
-            wall[0],
-          );
-          const f = {
-            oak: ["#e9cfab", "#e3c39b"],
-            walnut: ["#ab846b", "#b48c73"],
-            ivory: ["#f4ead7", "#ebdfc7"],
-          }[room.floor] || ["#e9cfab", "#e3c39b"];
-          for (let y = 1; y < 17; y++)
-            for (let x = 1; x < 23; x++)
-              plane(x, y, 1, 1, 0, f[(x + Math.floor(y / 2)) % 2], "#c5a78655");
-          plane(10, 16, 3, 1, 0.02, "#b99780");
-          poly(
-            [
-              g.project(1, 5, 1.5),
-              g.project(1, 8, 1.5),
-              g.project(1, 8, 3.8),
-              g.project(1, 5, 3.8),
-            ],
-            "#d3e5dc",
-            "#fff8e8",
-          );
-        }
+        Art.shell(ctx, room, g, opt.artImages);
         for (const i of room.items) {
           if (Room.catalog[i.type].height === 0) furnishing(i);
           else {

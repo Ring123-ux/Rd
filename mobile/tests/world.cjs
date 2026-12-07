@@ -72,7 +72,7 @@ function load(api = {}, wxOverrides = {}) {
                 ? map
                 : name.endsWith("/world-motion")
                   ? Motion
-                  : { forMode: () => api },
+                  : { isDevtools: () => false, forMode: () => api },
     },
   );
   const p = {
@@ -194,16 +194,18 @@ test("native offline walking does not pretend house settings were saved", () => 
   assert.ok(Math.abs(p.scene.x - 10) < 1e-8);
 });
 
-test("native test entry needs only a nickname and then opens the owned home", async () => {
+test("native test entry needs only a nickname and opens the street", async () => {
   let named = "";
   const p = load({
     enterTest: async (nickname) => {
       named = nickname;
-      return { user: { id: owner } };
+      return { user: { id: owner }, features: { town_map_version: map.town.version } };
     },
-    worldWrite: async (action) => {
+    worldWrite: async (action, body) => {
       assert.equal(action, "join");
-      return state();
+      assert.equal(body.room, "city");
+      const [x,y] = map.town.spawn;
+      return { ...state(), room: "city", x, y, visiting: null };
     },
   });
   p.account = { test_entry: true, user: null };
@@ -212,6 +214,7 @@ test("native test entry needs only a nickname and then opens the owned home", as
   assert.equal(named, "棉花糖");
   assert.equal(p.data.intro, false);
   assert.equal(p.data.signed, true);
+  assert.equal(p.scene.room, "city");
 });
 test("native empty nickname does not create an account or move to a password form", async () => {
   let requests = 0;
@@ -418,9 +421,10 @@ test("native town guide views and walks to a destination without calling a gener
   await p.visitPlace({
     currentTarget: { dataset: { id: "park", walk: true } },
   });
-  p.advance(160 * 140);
-  assert.equal(p.scene.x, 78);
-  assert.equal(p.scene.y, 36);
+  p.advance(32000);
+  const [x, y] = map.town.places.find(place => place.id === "park").target;
+  assert.equal(p.scene.x, x);
+  assert.equal(p.scene.y, y);
 });
 test('native city entry focuses self and later movement leaves the camera alone',async()=>{
  const p=load();p.live=false;await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);assert.ok(p.camera.get(p.scene).zoom>=6);

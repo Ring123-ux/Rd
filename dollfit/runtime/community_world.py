@@ -10,7 +10,6 @@ from .world_room_import import import_untouched
 from . import world_addresses as addresses
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
-HOME_WIDTH, HOME_HEIGHT = 24, 18
 LOTS = town.DATA['lots']
 SHOPS = town.DATA['shops']
 FURNITURE = [(3, 3, 4, 4), (16, 2, 5, 3), (10, 3, 3, 2), (3, 11, 4, 3), (18, 11, 2, 2)]
@@ -96,7 +95,7 @@ def walkable(room, x, y, layout=None):
         return False
     if room == 'city':
         return town.walkable(x,y)
-    return (1 <= x < HOME_WIDTH - 1 and 1 <= y < HOME_HEIGHT - 1
+    return (1 <= x < rooms.WIDTH - 1 and 1 <= y < rooms.HEIGHT - 1
             and not rooms.blocked(layout or rooms.default(), x, y))
 
 
@@ -171,7 +170,7 @@ def relocate(conn, viewer, room, neighborhood=0):
             raise PermissionError('这扇家门暂未对你开放，可先发送好友申请。')
         import_untouched(conn, target)
         neighborhood = addresses.address(conn, target['owner_id'])['neighborhood']
-        x, y = 11, 14
+        x, y = rooms.ENTRY
         remember_street(conn, viewer)
     conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?',
                  (room, neighborhood, x, y, time.time(), time.time(), viewer))
@@ -351,9 +350,9 @@ def write(path, body, user, request_id):
             own_address = addresses.enroll(conn, viewer)
             remember_street(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
-                VALUES(?,?,?, ?,11,14,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
-                room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
-                         (viewer, client_id, 'home:' + viewer, own_address['neighborhood'], time.time(), time.time()))
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
+                room=excluded.room,neighborhood=excluded.neighborhood,x=excluded.x,y=excluded.y,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
+                         (viewer, client_id, 'home:' + viewer, own_address['neighborhood'], *rooms.ENTRY, time.time(), time.time()))
             if body.get('room') == 'city':
                 neighborhood = body.get('neighborhood', own_address['neighborhood'])
                 relocate(conn, viewer, 'city', neighborhood)

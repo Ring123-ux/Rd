@@ -52,6 +52,7 @@ Page({
     scene: "欢迎来到小衣镇",
     presence: "示意游览 · 未联网",
     near: "",
+    inHome: false,
     sheet: "",
     houses: [],
     page: 1,
@@ -391,6 +392,7 @@ Page({
             " 位娃友"
           : "示意游览 · 未联网",
       near: near?.title || "",
+      inHome: s.room !== "city",
       houses: s.houses.map((h) => ({
         ...h,
         key: h.owner.id,
@@ -466,7 +468,7 @@ Page({
     if (enteringCity) this.camera.locate(next);
     if (next.room !== "city" && this.camera.get(next).zoom === 1) {
       const [width, height] = this.cameraSize();
-      if (width > 0 && height > 0) this.camera.zoomAt(next, width, height, 1.22);
+      if (width > 0 && height > 0) this.camera.zoomAt(next, width, height, 1.10);
     }
     this.applyLocal(Date.now());
     this.update();

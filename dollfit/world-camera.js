@@ -17,7 +17,7 @@
           top: -7,
           bottom: (Town.width + Town.height) / 2 + 4,
         }
-      : { left: -22, right: 30, top: -6, bottom: 23 };
+      : { left: -Town.room.height - 1, right: Town.room.width + 1, top: -6, bottom: (Town.room.width + Town.room.height) / 2 + 2 };
   }
   function initial(s) {
     const b = bounds(s);

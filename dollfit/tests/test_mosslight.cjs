@@ -26,6 +26,23 @@ test('furniture previews crop empty atlas margins and native shares identical ar
 });
 test('asset requests follow the room palette and use immutable content fingerprints',()=>{
  const s={room:'home:test',visiting:{room_layout:Room.initial()}},required=map.requiredAssets(s);
- assert.ok(required.length>=3);assert.ok(required.every(url=>/^\/assets\/mosslight\/[A-Za-z0-9_-]+\.webp\?v=[a-f0-9]{10}$/.test(url)));
- assert.equal(map.requiredAssets({room:'city'}).length,1);
+ const furnishings=required.filter(url=>url.startsWith('/assets/mosslight/'));
+ assert.ok(furnishings.length>=2);assert.ok(furnishings.every(url=>/^\/assets\/mosslight\/furniture-[A-Za-z0-9_-]+\.webp\?v=[a-f0-9]{10}$/.test(url)));
+ assert.ok(required.includes('/assets/town-felt/interior.webp'));
+ assert.ok(!map.requiredAssets({room:'city'}).includes('/assets/town-felt/interior.webp'));
+});
+test('walking, pathfinding and furniture agree at the expanded room edges',()=>{
+ const home='home:larger';
+ const x=Room.width-2,y=Room.height-2,layout=Room.initial();
+ const plant={id:'new-corner',type:'plant',x,y,rotation:0,tone:'sage'};
+ map.configure(home,layout);
+ assert.ok(x>=23&&y>=17);
+ assert.ok(map.walkable(home,x,y));
+ assert.deepEqual(map.path(home,Room.entry,[x,y]).at(-1),[x,y]);
+ assert.ok(Room.fits(layout,plant));
+ assert.ok(!Room.fits(layout,{...plant,x:Room.entry[0]}));
+ assert.ok(!Room.fits(layout,{...plant,y:Room.height-1}));
+ map.configure(home,{...layout,items:[...layout.items,plant]});
+ assert.ok(!map.walkable(home,x,y));
+ assert.equal(map.points({room:home,x:Room.entry[0],y:Room.entry[1]}).at(-1).y,y);
 });

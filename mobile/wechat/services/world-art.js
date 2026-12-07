@@ -6,9 +6,10 @@
       require("./mosslight-art"),
       require("./world-felt-buildings"),
       require("./world-felt-actors"),
+      require("./world-interior"),
     );
-  else root.DollTownArt = factory(root.DollRoom, root.MosslightArt, root.DollFeltBuildings, root.DollFeltActors);
-})(typeof window === "object" ? window : this, function (Room, A, Buildings, Actors) {
+  else root.DollTownArt = factory(root.DollRoom, root.MosslightArt, root.DollFeltBuildings, root.DollFeltActors, root.DollTownInterior);
+})(typeof window === "object" ? window : this, function (Room, A, Buildings, Actors, Interior) {
   const meta = A || {},
     url = (v) => (typeof v === "string" ? v : v?.url);
   function required(s, custom) {
@@ -21,7 +22,7 @@
     return [
       ...new Set([
         Actors?.url,
-        url(meta.room_shells?.[l.wall + "-" + l.floor]),
+        Interior.url,
         ...l.items.map((i) => url(meta.atlases?.[i.tone])),
       ]),
     ].filter(Boolean);
@@ -75,9 +76,6 @@
       )[0];
   }
   function furniture(ctx, i, l, g, images) {
-    const f = meta.frames?.[i.type]?.[i.rotation],
-      img = images?.get(url(meta.atlases?.[i.tone]));
-    if (!f || !img) return null;
     const [w, h] = Room.dimensions(i),
       wall = Room.catalog[i.type].mount === "wall",
       p = support(l, i),
@@ -92,6 +90,15 @@
       anchorY = Math.max(cy - ph * 0.12, Math.min(cy + ph * 0.12, anchorY));
     }
     const [x, y] = g.project(anchorX, anchorY);
+    if (i.type === "rug" && i.tone === "cream") {
+      const width = (w+h)*g.u*.94, height = width*.49;
+      const left = x-width/2, top = y-height/2;
+      if (Interior.sprite(ctx,images,"rug",left,top,width,height))
+        return { left, top, right:left+width, bottom:top+height };
+    }
+    const f = meta.frames?.[i.type]?.[i.rotation],
+      img = images?.get(url(meta.atlases?.[i.tone]));
+    if (!f || !img) return null;
     if (!wall && Room.catalog[i.type].height > 0)
       contactShadow(
         ctx,
@@ -100,14 +107,17 @@
         (w + h) * g.u * 0.32,
         (w + h) * g.u * 0.12,
       );
-    return blit(ctx, img, f, x, y, g.u, height);
-  }
-  function shell(ctx, l, g, images) {
-    const f = meta.room_shells?.[l.wall + "-" + l.floor],
-      img = images?.get(url(f));
-    if (!f || !img) return false;
-    blit(ctx, img, f, ...g.project(0, 0), g.u);
-    return true;
+    const bounds = blit(ctx, img, f, x, y, g.u, height);
+    if (i.type === "desk") {
+      const workX = i.x+w*.72, workY = i.y+h*.38;
+      const covered = l.items.some(item => Room.catalog[item.type].small &&
+        Math.abs(item.x+.5-workX)<.85 && Math.abs(item.y+.5-workY)<.7);
+      if (!covered) {
+        const [a,b] = g.project(workX,workY,Room.catalog.desk.surface*Math.sqrt(1.5));
+        Interior.sprite(ctx,images,"sewing",a-g.u*.82,b-g.u*1.56,g.u*1.65,g.u*1.56);
+      }
+    }
+    return bounds;
   }
   function scenery(ctx, key, g, x, y, images, scale = 1) {
     const f = meta.sceneryFrames?.[key],
@@ -182,7 +192,7 @@
     blit,
     support,
     furniture,
-    shell,
+    shell: Interior.shell,
     scenery,
     felt,
     actor,

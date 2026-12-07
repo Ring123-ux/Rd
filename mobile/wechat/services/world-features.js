@@ -107,9 +107,14 @@ module.exports = {
     const packaged = /^\/assets\/mosslight\/(furniture-cream|room-cream-oak)\.webp(?:\?|$)/.exec(url);
     if (packaged) {
       const im = this.canvas.createImage();
-      im.onload = () => this.artImages.set(url, im);
+      const path = "/assets/town-felt/" + packaged[1] + ".webp";
+      im.onload = () => {
+        this.artImages.set(url, im);
+        this.artPaths.set(url, path);
+        if (this.data.sheet === "furniture") this.refreshFurniture();
+      };
       im.onerror = () => this.artPending.delete(url);
-      im.src = "/assets/town-felt/" + packaged[1] + ".webp";
+      im.src = path;
       return;
     }
     this.api

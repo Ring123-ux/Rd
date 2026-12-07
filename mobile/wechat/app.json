@@ -22,7 +22,6 @@
     "pages/import/index",
     "pages/discover/index"
   ],
-  "lazyCodeLoading": "requiredComponents",
   "window": {
     "navigationBarTitleText": "娃衣小筑",
     "navigationBarBackgroundColor": "#fff7f4",

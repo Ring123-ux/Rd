@@ -1,8 +1,9 @@
 /* Original room catalogue and grid model shared by the web and WeChat clients. */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.DollRoom = factory();
-})(typeof window === "object" ? window : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./world-town-data").room);
+  else root.DollRoom = factory(root.DollTownData.room);
+})(typeof window === "object" ? window : this, function (room) {
+  const { width, height, entry } = room;
   const catalog = {
     bed: {
       name: "森林好梦床",
@@ -368,7 +369,7 @@
   }
   function fits(layout, item, occupied = []) {
     const [w, h] = dimensions(item);
-    if (item.x < 1 || item.y < 1 || item.x + w > 23 || item.y + h > 17)
+    if (item.x < 1 || item.y < 1 || item.x + w >= width || item.y + h >= height)
       return false;
     if (catalog[item.type].mount === "wall" && item.x !== 1 && item.y !== 1)
       return false;
@@ -382,7 +383,7 @@
     for (let x = item.x; x < item.x + w; x++)
       for (let y = item.y; y < item.y + h; y++) {
         if (
-          (x === 11 && y >= 14 && y <= 16) ||
+          (x === entry[0] && y >= entry[1]) ||
           occupied.some((p) => p[0] === x && p[1] === y) ||
           blocked(
             { ...layout, items: layout.items.filter((i) => i.id !== item.id) },
@@ -396,8 +397,8 @@
   }
   function place(layout, item, occupied = []) {
     const wall = catalog[item.type].mount === "wall";
-    for (let y = wall ? 1 : 2; y < 16; y++)
-      for (let x = wall ? 1 : 2; x < 22; x++) {
+    for (let y = wall ? 1 : 2; y < height - 2; y++)
+      for (let x = wall ? 1 : 2; x < width - 2; x++) {
         const p = {
           ...item,
           x,
@@ -409,6 +410,9 @@
     return null;
   }
   return {
+    width,
+    height,
+    entry,
     catalog,
     initial,
     dimensions,

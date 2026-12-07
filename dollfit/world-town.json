@@ -2,6 +2,11 @@
   "version": 2,
   "width": 136,
   "height": 100,
+  "room": {
+    "width": 28,
+    "height": 20,
+    "entry": [11, 14]
+  },
   "spawn": [
     21,
     32
