@@ -23,7 +23,7 @@
     <script defer src="world-motion.js?v=20261130-free-motion"></script>
     <script defer src="world-pets.js?v=20261201-living-home"></script>
     <script defer src="world-joystick.js?v=20261130-free-motion"></script>
-    <script defer src="world.js?v=20261201-living-home"></script>
+    <script defer src="world.js?v=20261206-mini-return"></script>
   </head>
   <body>
     <header class="world-header">
@@ -52,6 +52,7 @@
         >
       </div>
       <div class="presence-pill" id="presence" role="status">地图预览</div>
+      <div class="town-weather" id="town-weather" aria-label="小镇天气与季节" hidden></div>
       <div class="camera-controls" role="group" aria-label="地图视角">
         <button id="camera-places" type="button">地点</button>
         <button id="camera-out" type="button" aria-label="缩小地图">−</button>
@@ -120,12 +121,12 @@
       <div class="map-caption" id="map-caption">慢生活小镇 · 点击地面行走</div>
     </main>
     <footer class="world-dock" aria-label="小世界快捷操作">
-      <button id="go-home"><span aria-hidden="true">⌂</span>回小家</button
+      <button id="go-home"><span aria-hidden="true">⌂</span>回家</button
       ><button id="go-city"><span aria-hidden="true">♧</span>逛小镇</button
       ><button id="my-wardrobe">
-        <span aria-hidden="true">▥</span>我的衣柜</button
-      ><button id="my-design"><span aria-hidden="true">✎</span>设计新衣</button
-      ><button id="my-cottage" type="button" title="在当前家里装修">⌂ 装修我的家</button><button id="settings"><span aria-hidden="true">✿</span>小家装扮</button>
+        <span aria-hidden="true">▥</span>衣柜</button
+      ><button id="dock-mail"><span aria-hidden="true">✉</span>信箱</button
+      ><button id="settings"><span aria-hidden="true">✿</span>装扮</button>
     </footer>
     <dialog id="world-dialog" aria-labelledby="dialog-title">
       <div class="dialog-head">

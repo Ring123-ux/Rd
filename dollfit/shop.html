@@ -20,6 +20,7 @@
       </nav>
       <div class="catalog-account">
         <a id="account-link" class="site-subpage-account" href="community.html">登录</a>
+        <a class="site-subpage-account" href="shopping.html?view=cart">购物车</a>
         <a id="seller-link" class="site-subpage-account" href="catalog-seller.html" hidden>商品管理</a>
       </div>
     </div>
@@ -69,6 +70,12 @@
         </div>
         <div class="detail-copy">
           <p id="detail-seller"></p>
+          <div id="detail-shopping" class="catalog-toolbar" hidden>
+            <button id="detail-save" type="button">收藏商品</button>
+            <button id="detail-contact" type="button">联系商家</button>
+            <button id="detail-add-cart" type="button">加入购物车</button>
+          </div>
+          <p id="detail-shopping-status" role="status" hidden></p>
           <h1 id="detail-title"></h1>
           <p id="detail-price" class="catalog-price" aria-live="polite"></p>
           <label id="detail-spec-field">选择规格<select id="detail-spec"></select></label>

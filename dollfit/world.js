@@ -57,6 +57,7 @@
   let houseKey = "",
     houseReady = false,
     pendingHomeEntry = "";
+  let advancedHome = false, previousStreet = null, returningToStreet = false;
   let extras;
   const motion = DollTownMotion.create(state);
   const companions = DollTownPets.create();
@@ -201,6 +202,9 @@
     houseKey = "";
     houseReady = false;
     pendingHomeEntry = "";
+    advancedHome = false;
+    previousStreet = null;
+    returningToStreet = false;
     $("#chat-messages").replaceChildren();
     $("#dialog-body").replaceChildren();
     $("#intro").hidden = false;
@@ -396,6 +400,9 @@
     stick.hidden = !active || homeLive();
     cameraLabel();
     const own = state.room === "home:" + myId();
+    const sky = map.atmosphere();
+    $("#town-weather").textContent = [sky.light, sky.sky, sky.season].join("  ·  ");
+    $("#town-weather").hidden = !active || homeLive();
     $("#scene-name").textContent =
       state.room === "city"
         ? "小衣镇 · 第 " + (state.neighborhood + 1) + " 街区"
@@ -405,7 +412,7 @@
         ? "点击门牌拜访，也可以在街坊列表里找到朋友。"
         : state.visiting?.welcome ||
           (own
-            ? "这就是你的家。走近衣柜和书桌使用功能，沿楼梯走上楼。"
+            ? "走近衣柜和书桌可以互动。"
             : "欢迎做客 · 仅展示主人开放的内容");
     const others = state.players.filter((p) => p.user.id !== myId()).length;
     $("#presence").textContent = netOffline
@@ -471,7 +478,8 @@
     sceneEpoch++;
     let next;
     try {
-      next = await worldCall("join");
+      next = await worldCall("join", { room: "city" });
+      if (next.room !== "city") next = await worldCall("enter", { room: "city", neighborhood: next.neighborhood });
     } finally {
       transitioning = false;
     }
@@ -608,6 +616,7 @@
   }
   function homeLive() {
     return (
+      advancedHome &&
       mode === "live" &&
       active &&
       state.room !== "city" &&
@@ -639,7 +648,7 @@
       encodeURIComponent(owner) +
       "&client=" +
       encodeURIComponent(clientId) +
-      "&entry=walk";
+      "&entry=walk" + (fromMiniProgram ? "&from=mini" : "");
   }
   function houseCommand(command) {
     if (houseReady)
@@ -654,6 +663,8 @@
       const target = owner || myId();
       if ($("#world-dialog").open) $("#world-dialog").close();
       if (state.room !== "home:" + target) await enter("home:" + target);
+      if (entry === "walk" || target !== myId()) return;
+      advancedHome = true;
       syncHomeScene();
       houseCommand(
         entry === "pet"
@@ -761,6 +772,8 @@
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
+    if (room === "city" && state.room !== "city" && previousStreet) neighborhood = previousStreet.neighborhood;
+    if (transitioning || (state.room === room && state.neighborhood === neighborhood && !returningToStreet)) return;
     if (homeLive() && room !== state.room && !(await flushHome()))
       throw Error("小家的修改尚未保存，请先完成同步或导出草稿，再出门。");
     stopJoystick();
@@ -784,19 +797,45 @@
       }
       return;
     }
-    if (netOffline)
+    if (netOffline && room !== "city")
       throw Error("当前离线，可以在当前场景走动；进出小家需要联网。");
+    if (state.room === "city" && room !== "city") previousStreet = { ...state };
+    const returning = room === "city" && (state.room !== "city" || returningToStreet);
     transitioning = true;
     sceneEpoch++;
+    if (returning) {
+      advancedHome = false;
+      returningToStreet = true;
+      const street = previousStreet || { ...previewState(), neighborhood, houses: state.houses, home: state.home };
+      const player = state.players.find(p => p.user?.id === myId());
+      const players = player ? [{ ...player, x: street.x, y: street.y }] : [];
+      useState({ ...street, neighborhood, players, visiting: null }, true);
+      camera.locate(state);
+      cameraLabel();
+      connection("正在恢复街区连接…");
+    }
     try {
       const next = await worldCall("enter", { room, neighborhood });
+      if (returning) returningToStreet = false;
       useState(next, true);
       if (room === "city") {
         camera.locate(state);
         cameraLabel();
       }
       lastSent = "";
+      netOffline = false;
+      retryAt = 0;
+      retryDelay = 3000;
       connection("");
+    } catch (error) {
+      if (!returning || error.status === 401 || (error.status && error.status < 500)) {
+        returningToStreet = false;
+        throw error;
+      }
+      netOffline = true;
+      retryAt = Date.now() + retryDelay;
+      retryDelay = Math.min(15000, retryDelay * 2);
+      connection("街区暂时离线，可以继续行走，正在等待重连。");
     } finally {
       transitioning = false;
     }
@@ -1358,15 +1397,9 @@
         box = open("账户与小家", "账户昵称用于门牌与聊天，不会更改小镇名称"),
         form = node("form", undefined, "settings-form");
       controls(box, [
-        ["装修我的家 · 家具与楼层", () => cottage(account.user.id)],
+        ["高级装修 · 家具与楼层", () => cottage(account.user.id)],
         ["我的猫咪", () => cottage(account.user.id, "pet")],
-        [
-          "布置家具",
-          () =>
-            account.features?.walkable_homes
-              ? cottage(myId())
-              : extras.decorate(),
-        ],
+        ["布置家具", () => extras.decorate()],
         ["我的娃娃角色", () => extras.avatars()],
       ]);
       $("#world-dialog").classList.add("house-settings");
@@ -1588,15 +1621,9 @@
           true,
         ],
         ["小家装扮", settings],
-        ["装修我的家 · 家具与楼层", () => cottage(account.user.id)],
+        ["高级装修 · 家具与楼层", () => cottage(account.user.id)],
         ["我的猫咪", () => cottage(account.user.id, "pet")],
-        [
-          "布置家具",
-          () =>
-            account.features?.walkable_homes
-              ? cottage(myId())
-              : extras.decorate(),
-        ],
+        ["布置家具", () => extras.decorate()],
         ["我的娃娃角色", () => extras.avatars()],
         [
           "退出登录",
@@ -1615,8 +1642,40 @@
       if (mode === "preview" && active) return enter("home:preview");
       return ensure(() => enter("home:" + account.user.id));
     });
+  const fromMiniProgram = new URLSearchParams(location.search).get("from") === "mini";
+  const miniBridge = fromMiniProgram ? new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://res.wx.qq.com/open/js/jweixin-1.6.0.js";
+    const fallback = setTimeout(() => resolve(null), 2000);
+    script.onload = () => {
+      clearTimeout(fallback);
+      resolve(window.wx?.miniProgram || null);
+    };
+    script.onerror = () => {
+      clearTimeout(fallback);
+      resolve(null);
+    };
+    document.head.append(script);
+  }) : Promise.resolve(null);
+  if (fromMiniProgram) {
+    $(".world-home-link").onclick = async event => {
+      event.preventDefault();
+      const bridge = await miniBridge;
+      if (bridge?.switchTab) bridge.switchTab({ url: "/pages/home/index", fail: () => connection("请使用小程序底栏返回首页。") });
+      else connection("请使用小程序底栏返回首页。");
+    };
+  }
   $("#go-city").onclick = () =>
     run($("#go-city"), async () => {
+      const bridge = await miniBridge;
+      if (bridge) {
+        const returned = await new Promise((resolve) => {
+          const timeout = setTimeout(() => resolve(false), 1500);
+          const done = (result) => { clearTimeout(timeout); resolve(result); };
+          bridge.navigateBack({ delta: 1, success: () => done(true), fail: () => done(false) });
+        });
+        if (returned) return;
+      }
       if (!active) {
         $("#intro").hidden = true;
         active = true;
@@ -1624,9 +1683,8 @@
       await enter("city");
     });
   $("#my-wardrobe").onclick = () => run($("#my-wardrobe"), () => tools());
-  $("#my-design").onclick = () => run($("#my-design"), () => tools());
+  $("#dock-mail").onclick = () => run($("#dock-mail"), mail);
   $("#settings").onclick = () => run($("#settings"), settings);
-  $("#my-cottage").onclick = () => run($("#my-cottage"), () => cottage());
   $("#storage-dismiss").onclick = () => {
     storageAcknowledged.add(account.user?.id);
     $("#storage-warning").hidden = true;
@@ -2001,6 +2059,11 @@
   }
   frameId = requestAnimationFrame(frame);
   async function tick(force = false) {
+    if (returningToStreet && !transitioning && !document.hidden && Date.now() >= retryAt) {
+      try { await enter("city"); }
+      catch (error) { connection(error.message); }
+      return;
+    }
     if (
       document.hidden ||
       !active ||
@@ -2154,7 +2217,7 @@
     if (account.user && /^[a-f0-9]{32}$/.test(owner || "")) {
       await join();
       if (state.room !== "home:" + owner) await enter("home:" + owner);
-      if (query.get("edit") === "1") houseCommand("edit");
+      if (query.get("edit") === "1") await cottage(owner);
     }
   })().catch((e) => connection(e.message + " 示意地图仍可游览。"));
 })();

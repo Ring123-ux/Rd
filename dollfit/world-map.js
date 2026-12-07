@@ -169,6 +169,14 @@
     function projection(s, width, height, view) {
       return Camera.projection(s, width, height, view);
     }
+    function atmosphere(date = new Date()) {
+      const hour = date.getHours();
+      return {
+        light: hour < 6 || hour > 20 ? "夜晚" : hour < 11 ? "晨光" : hour < 17 ? "午后" : "黄昏",
+        sky: ["晴好", "微云", "清风"][date.getDate() % 3],
+        season: ["冬日", "春日", "夏日", "秋日", "冬日"][Math.floor((date.getMonth() + 1) / 3)],
+      };
+    }
     function draw(ctx, s, width, height, opt = {}) {
       const g = projection(s, width, height, opt.camera),
         { u, v } = g,
@@ -497,6 +505,31 @@
                 ],
                 "#98785f",
               );
+              const facade = (left, right, bottom, top, fill, edge) => poly([
+                g.project(x + left, y + 4.03, bottom), g.project(x + right, y + 4.03, bottom),
+                g.project(x + right, y + 4.03, top), g.project(x + left, y + 4.03, top),
+              ], fill, edge);
+              facade(2.03, 3.17, 0.1, 2.61, "#a98770", "#765d50");
+              facade(2.48, 2.59, 0.58, 2.38, "#8f6f59");
+              facade(3.68, 5.25, 1.46, 2.85, "#f7e6c8", "#9c7962");
+              facade(3.85, 5.08, 1.62, 2.69, "#afc9b3");
+              facade(4.42, 4.54, 1.62, 2.69, "#f5e2c8");
+              facade(3.85, 5.08, 2.09, 2.21, "#f5e2c8");
+              if (i % 3 === 0) {
+                plane(x + 3.6, y + 4.04, 1.78, 0.27, 1.36, "#996b52");
+                for (let n = 0; n < 3; n++) plant(x + 3.91 + n * 0.43, y + 4.15, 1.57, true);
+              } else if (i % 3 === 1) {
+                plane(x + 1.48, y + 4.02, 2.03, 0.93, 2.86, p[0]);
+                for (const board of [1.61, 3.37])
+                  facade(board, board + 0.12, 0.08, 2.85, "#8f6f59");
+                plane(x + 1.51, y + 4.05, 1.99, 0.67, 0.13, "#bb9877");
+              } else {
+                facade(3.39, 3.7, 1.46, 2.85, "#a97c63");
+                facade(5.24, 5.55, 1.46, 2.85, "#a97c63");
+                const [atticX, atticY] = g.project(x + 2.98, y + 4.28, 4.47);
+                disc(atticX, atticY, u * 0.38, u * 0.43, "#fff0d4");
+                disc(atticX, atticY, u * 0.29, u * 0.32, "#9bb49e");
+              }
               plant(x + 5, y + 4, 0.9, true);
               hits.push({
                 ...box,
@@ -665,7 +698,7 @@
                 (p.drawY ?? p.y) + 0.5,
               ),
               mine = p.user?.id === opt.myId,
-              size = u * (city ? 2.8 : 3.3),
+              size = u * 3.25,
               bob =
                 p.moving && opt.time
                   ? Math.sin(opt.time / 85) * size * 0.035
@@ -687,52 +720,38 @@
                 size,
               );
             else {
-              const c = colors[p.outfit] || colors.rose;
-              for (const d of [-1, 1])
-                disc(
-                  a + d * size * 0.13,
-                  b - size * 0.05,
-                  size * 0.1,
-                  size * 0.06,
-                  "#897165",
-                );
-              disc(a, b - size * 0.31 + bob, size * 0.25, size * 0.25, c[0]);
-              disc(
-                a,
-                b - size * 0.68 + bob,
-                size * 0.3,
-                size * 0.29,
-                { brown: "#816555", black: "#4b4550", cream: "#dfcda4" }[
-                  p.hair
-                ] || "#816555",
-              );
-              if (p.direction !== "up") {
-                disc(
-                  a,
-                  b - size * 0.64 + bob,
-                  size * 0.24,
-                  size * 0.21,
-                  { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[
-                    p.skin
-                  ] || "#f5d6bd",
-                );
-                for (const d of [-1, 1])
-                  disc(
-                    a + d * size * 0.085,
-                    b - size * 0.66 + bob,
-                    size * 0.022,
-                    size * 0.034,
-                    "#5e4c46",
-                  );
+              const c = colors[p.outfit] || colors.rose,
+                hair = { brown: "#654638", black: "#453943", cream: "#b39461" }[p.hair] || "#654638",
+                skin = { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[p.skin] || "#f5d6bd",
+                turn = view === "left" ? -0.11 : view === "right" ? 0.11 : 0,
+                stride = p.moving ? Math.sin((opt.time || 0) / 84) * 0.07 : 0;
+              const part = (x, y, rx, ry, color, lift = bob) =>
+                disc(a + x * size, b - y * size + lift, rx * size, ry * size, color);
+              for (const d of [-1, 1]) {
+                part(d * (0.116 + stride), 0.081 + Math.max(0, d * stride), 0.08, 0.055, "#604138", 0);
+                part(d * 0.211, 0.327 + d * stride, 0.083, 0.103, "#fff0df");
+                part(d * 0.23, 0.258 + d * stride, 0.039, 0.037, skin);
               }
-              for (const d of [-1, 1])
-                disc(
-                  a + d * size * 0.24,
-                  b - size * 0.34 + bob,
-                  size * 0.07,
-                  size * 0.12,
-                  "#f1ccb1",
-                );
+              part(0, 0.294, 0.205, 0.17, c[1]);
+              part(0, 0.202, 0.219, 0.078, "#fff0df");
+              part(0, 0.228, 0.22, 0.064, c[0]);
+              part(0, 0.365, 0.093, 0.037, "#fff0df");
+              part(0, 0.632, 0.282, 0.256, hair);
+              part(-0.233, 0.575, 0.082, 0.139, hair);
+              part(0.233, 0.575, 0.082, 0.139, hair);
+              if (view !== "back") {
+                part(turn, 0.6, 0.21, 0.177, skin);
+                part(-0.095 + turn * 0.5, 0.756, 0.175, 0.082, hair);
+                part(0.111 + turn * 0.5, 0.737, 0.11, 0.062, hair);
+                for (const d of [-1, 1]) {
+                  part(turn + d * 0.073, 0.607, 0.021, 0.031, "#452f2b");
+                  part(turn + d * 0.132, 0.555, 0.032, 0.014, "#d2837c");
+                }
+              }
+              const ribbon = view === "left" ? 0.18 : -0.18;
+              part(ribbon - 0.049, 0.797, 0.064, 0.034, "#a4495e");
+              part(ribbon + 0.049, 0.807, 0.064, 0.034, "#c87484");
+              part(ribbon, 0.796, 0.035, 0.032, "#953b51");
             }
             hits.push({
               left: a - size * 0.4,
@@ -805,6 +824,7 @@
       };
     }
     return {
+      atmosphere,
       lots,
       shops,
       town: Terrain.data,

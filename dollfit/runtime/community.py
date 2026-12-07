@@ -236,10 +236,10 @@ def post_comments(conn, post_id, poster, viewer, before=LAST_ID):
     }
 
 
-def feed(conn, user, before, author=None, filters=None):
+def feed(conn, user, before, author=None, filters=None, post_id=None):
     from . import community_studio as studio
     filters = filters or {}
-    params = {'viewer': user['id'], 'before': before, 'author': author, 'limit': PAGE + 1}
+    params = {'viewer': user['id'], 'before': before, 'author': author, 'limit': PAGE + 1, 'post': post_id}
     params.update({key: filters.get(key, '') for key in ('brand', 'model', 'style', 'source', 'doll')})
     params['saved'] = filters.get('saved') == '1'
     params['following'] = filters.get('following') == '1'
@@ -256,7 +256,7 @@ def feed(conn, user, before, author=None, filters=None):
         FROM community_posts p JOIN users u ON u.id=p.author_id
         LEFT JOIN studio_looks k ON k.post_id=p.id
         LEFT JOIN community_member_profiles m ON m.user_id=u.id
-        WHERE p.id < :before AND (:author IS NULL OR p.author_id=:author)
+        WHERE p.id < :before AND (:author IS NULL OR p.author_id=:author) AND (:post IS NULL OR p.id=:post)
             AND p.author_id NOT IN (SELECT user_id FROM hidden)
             AND (:brand='' OR instr(lower(COALESCE(json_extract(k.data,'$.brand'),'')),lower(:brand))>0)
             AND (:model='' OR instr(lower(COALESCE(json_extract(k.data,'$.model'),'')),lower(:model))>0)
@@ -285,6 +285,13 @@ def feed(conn, user, before, author=None, filters=None):
             'photos': [f"/api/social/photo/{post_id}/{item['position']}" for item in photos],
         })
     return {'posts': posts, 'next': posts[-1]['id'] if len(rows) > PAGE else None}
+
+
+def visible_post(conn, user, post_id):
+    posts = feed(conn, user, LAST_ID, post_id=number(post_id))['posts']
+    if not posts:
+        raise FileNotFoundError()
+    return posts[0]
 
 
 def message_data(row, viewer):
@@ -430,6 +437,8 @@ def read(path, user, query):
         if path == 'groups':
             return groups.list_groups(conn, user['id'])
         kind, _, item = path.partition('/')
+        if kind == 'post':
+            return {'post': visible_post(conn, user, item)}
         if kind == 'group':
             return groups.describe(conn, user['id'], item)
         if kind == 'group-messages':

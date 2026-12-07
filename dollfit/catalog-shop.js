@@ -158,6 +158,8 @@
       $('#detail-spec-field').hidden = !first;
       const showVariant = () => {
         const variant = item.variants.find(value => value.id === select.value);
+        $('#detail-contact').disabled = !variant;
+        $('#detail-add-cart').disabled = !variant?.stock;
         $('#detail-price').textContent = variant ? money(variant.price_fen) : '尚未添加规格';
         const stock = $('#detail-stock');
         stock.hidden = !variant;
@@ -176,11 +178,63 @@
       };
       select.addEventListener('change', showVariant);
       showVariant();
+      if (!preview) setupShopping(item, select);
       $('#detail-card').hidden = false;
       message(status, '');
     } catch (error) {
       message(status, error.message, true);
     }
+  }
+
+  async function setupShopping(item, select) {
+    const { newKey } = CatalogUI;
+    const box = $('#detail-shopping'), status = $('#detail-shopping-status'), save = $('#detail-save');
+    box.hidden = false;
+    let account, saved = false, attempt;
+    const ensure = async () => {
+      account ||= await request('bootstrap');
+      if (!account.user) {
+        location.href = 'community.html';
+        return false;
+      }
+      return true;
+    };
+    const write = (path, data, key = newKey()) => request(path, { data, key, token: account.token });
+    const action = (control, callback) => {
+      control.onclick = async () => {
+        control.disabled = true;
+        try { if (await ensure()) await callback(); }
+        catch (error) { message(status, error.message, true); }
+        finally {
+          const variant = item.variants.find(value => value.id === select.value);
+          control.disabled = control.id === 'detail-add-cart' ? !variant?.stock : control.id === 'detail-contact' && !variant;
+        }
+      };
+    };
+    action($('#detail-contact'), async () => {
+      const { id } = await write('catalog/shopping-open', { product: item.id });
+      location.href = 'shopping.html?' + new URLSearchParams({ view: 'chat', id, product: item.id, variant: select.value });
+    });
+    action($('#detail-add-cart'), async () => {
+      const variant = select.value;
+      if (attempt?.variant !== variant) attempt = { variant, key: newKey() };
+      await write('catalog/cart-add', { product: item.id, variant }, attempt.key);
+      attempt = null;
+      message(status, '已加入购物车');
+    });
+    action(save, async () => {
+      const result = await write('social/library/save', { kind: 'product', id: item.id, saved: !saved });
+      saved = result.saved;
+      save.textContent = saved ? '已收藏' : '收藏商品';
+    });
+    try {
+      account = await request('bootstrap');
+      if (account.user) {
+        write('social/library/visit', { kind: 'product', id: item.id }).catch(() => {});
+        saved = (await request('social/library?' + new URLSearchParams({ kind: 'product', id: item.id }))).saved;
+        save.textContent = saved ? '已收藏' : '收藏商品';
+      }
+    } catch {}
   }
 
   async function init() {
@@ -190,7 +244,8 @@
     try {
       const [account, permissions] = await Promise.all([request('bootstrap'), request('catalog/access')]);
       $('#seller-link').hidden = !(permissions.seller || permissions.admin);
-      $('#account-link').textContent = account.user ? '我的账号' : '登录';
+      $('#account-link').textContent = account.user ? '我的主页' : '登录';
+      if (account.user) $('#account-link').href = 'community.html#profile';
       if (account.profiles?.length) {
         profile.add(new Option('手动筛选', ''));
         for (const doll of account.profiles) profile.add(new Option(doll.name, doll.id));

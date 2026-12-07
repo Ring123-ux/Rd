@@ -139,7 +139,6 @@ async function selectDoll(id) {
   profileRequest = request;
   selectedId = choice.id;
   rememberSelection(user.id, selectedId);
-  accountLink.href = workbenchURL('studio', selectedId);
   dollSelect.value = selectedId;
   dollName.textContent = choice.name;
   dollPhoto.src = dollPlaceholder;
@@ -166,8 +165,13 @@ async function selectDoll(id) {
 
 function renderDolls() {
   const signedIn = Boolean(user);
-  accountLink.dataset.workbench = signedIn ? 'studio' : 'account';
-  accountLink.href = workbenchURL(accountLink.dataset.workbench);
+  if (signedIn) {
+    delete accountLink.dataset.workbench;
+    accountLink.href = 'community.html#profile';
+  } else {
+    accountLink.dataset.workbench = 'account';
+    accountLink.href = workbenchURL('account');
+  }
   accountLink.querySelector('span').textContent = user?.display_name || user?.name || '登录 / 注册';
   dollPicker.hidden = profiles.length < 2;
   dollSelect.replaceChildren();

@@ -6,6 +6,30 @@
   --side: 316px;
   color: #674b57;
 }
+
+@media (max-width: 760px) {
+  .mini-house.house-walking .weather-bar {
+    position: fixed;
+    top: calc(62px + env(safe-area-inset-top, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: auto;
+    left: auto;
+    z-index: 6;
+    max-width: calc(100% - 108px);
+    width: max-content;
+    padding: 3px 5px;
+    background: #fffdf3ed;
+    border-radius: 32px;
+  }
+  .mini-house.house-walking .weather-bar button {
+    min-height: 34px;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+  .mini-house.house-walking .weather-bar b { font-size: 11px; }
+  .mini-house.catalog-open .weather-bar,
+  .mini-house.photo-active .weather-bar { visibility: hidden; }
+}
 [hidden] {
   display: none !important;
 }

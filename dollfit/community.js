@@ -2,6 +2,7 @@
 const $ = selector => document.querySelector(selector);
 let state, tab = 'feed', feedCursor, thread = null, groupId = '', history = [], moreHistory = false;
 let polling = false, publishAttempt, sendAttempt, groupAttempt;
+let contactRows = [], conversationRows = [], library = '', libraryKind = 'product', libraryOffset = null, libraryRevision = 0;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -80,22 +81,74 @@ async function bootstrap() {
 }
 
 async function loadTab(next = tab) {
+  if (!['feed', 'messages', 'friends', 'profile'].includes(next)) next = 'feed';
   tab = next;
+  $('.intro').hidden = tab === 'profile';
+  if (location.hash !== '#' + tab) historyReplace(tab);
   for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== tab;
   for (const control of document.querySelectorAll('[data-tab]')) control.setAttribute('aria-pressed', String(control.dataset.tab === tab));
   if (tab === 'feed') await loadFeed();
   if (tab === 'messages') await conversations();
   if (tab === 'groups') await groups();
-  if (tab === 'friends') await contacts();
+  if (tab === 'friends') {
+    if (new URLSearchParams(location.search).get('contacts') === 'new') $('#new-friends').open = true;
+    await Promise.all([contacts(), groups()]);
+  }
   if (tab === 'profile') {
     const result = await read('member/' + state.user.id);
     $('#nickname').value = result.user.nickname || '';
     $('#signature').value = result.user.signature;
     $('#region').value = result.user.region;
-    $('#my-avatar').hidden = !result.user.avatar;
-    if (result.user.avatar) $('#my-avatar').src = result.user.avatar;
+    $('#my-avatar').src = result.user.avatar || 'assets/companion.svg';
+    $('#profile-name').textContent = result.user.display_name;
+    $('#profile-signature').textContent = result.user.signature || '';
+    $('#my-cover').hidden = !result.user.cover;
+    if (result.user.cover) $('#my-cover').src = result.user.cover;
+    const permissions = await request('catalog/access').catch(() => null);
+    $('#web-seller').hidden = !(permissions?.seller || permissions?.admin);
     renderPosts($('#my-posts'), result.posts);
+    if (!result.posts.length) $('#my-posts').append(element('p', '发一条动态，记录你的娃娃。', 'card'));
+    await showLibrary(library);
   }
+}
+
+function historyReplace(tab) {
+  window.history.replaceState(null, '', location.pathname + location.search + '#' + tab);
+}
+
+async function showLibrary(collection, append = false) {
+  library = collection;
+  const revision = ++libraryRevision;
+  $('#my-posts').hidden = Boolean(library);
+  $('#web-library').hidden = !library;
+  $('#clear-web-history').hidden = library !== 'history';
+  document.querySelectorAll('[data-library]').forEach(control => control.setAttribute('aria-pressed', String(control.dataset.library === library)));
+  if (!library) return;
+  if (!append) libraryOffset = null;
+  const params = new URLSearchParams({ collection, kind: libraryKind });
+  if (libraryOffset) params.set('offset', libraryOffset);
+  const result = await read('library?' + params);
+  if (revision !== libraryRevision) return;
+  const box = $('#library-list');
+  if (!append) box.replaceChildren();
+  for (const row of result.rows) {
+    const line = element('div', undefined, 'card profile-library-row');
+    if (row.cover) line.append(image(row.cover, ''));
+    if (row.unavailable) line.append(element('span', row.title));
+    else {
+      const visit = element('a', row.title);
+      visit.href = libraryKind === 'post' ? 'community.html?post=' + row.id + '#feed' : 'shop.html?product=' + row.id;
+      line.append(visit);
+    }
+    if (collection === 'saved') line.append(button('取消收藏', async () => {
+      await write('library/save', { kind: libraryKind, id: row.id, saved: false });
+      await showLibrary(collection);
+    }));
+    box.append(line);
+  }
+  if (!box.children.length) box.append(element('p', collection === 'saved' ? '本类还没有收藏。' : '本类暂无浏览记录。', 'card'));
+  libraryOffset = result.next;
+  $('#more-library').hidden = !libraryOffset;
 }
 
 function renderPosts(container, posts, append = false) {
@@ -117,6 +170,24 @@ function renderPosts(container, posts, append = false) {
     if (!post.mine) actions.append(button('加好友', async () => {
       await write('friend', { peer_id: post.author.id, action: 'request' }); notice('好友申请已发送。');
     }));
+    if (state.features?.personal_library) {
+      const open = async () => {
+        const result = await read('post/' + post.id);
+        await write('library/visit', { kind: 'post', id: post.id });
+        renderPosts($('#post-detail-body'), [result.post]);
+        if (!$('#post-detail').open) $('#post-detail').showModal();
+      };
+      if (container.id !== 'post-detail-body') actions.append(button('查看动态', open));
+      const save = button('收藏动态', async () => {
+        const current = await read('library?' + new URLSearchParams({ kind: 'post', id: post.id }));
+        const result = await write('library/save', { kind: 'post', id: post.id, saved: !current.saved });
+        save.textContent = result.saved ? '已收藏' : '收藏动态';
+      });
+      read('library?' + new URLSearchParams({ kind: 'post', id: post.id })).then(result => {
+        if (result.saved) save.textContent = '已收藏';
+      }).catch(() => {});
+      actions.append(save);
+    }
     if (post.can_delete) actions.append(button('删除', async () => {
       if (confirm('删除这条动态及其评论和图片？')) { await write('delete', { post_id: post.id }); await loadTab(); }
     }));
@@ -165,32 +236,70 @@ async function loadFeed(append = false) {
 }
 
 async function conversations() {
-  const result = await read('conversations');
+  const [direct, groups, shopping] = await Promise.all([
+    read('conversations'), read('groups').catch(() => ({ groups: [] })), request('catalog/shopping-inbox').catch(() => null),
+  ]);
+  conversationRows = direct.conversations.map(row => ({
+    ...row, name: row.display_name, id: row.peer_id, snippet: row.text, created: row.created_at,
+  })).concat(groups.groups.map(row => ({ ...row, name: row.title, group: true, snippet: '群聊', created: row.created_at })))
+    .sort((a, b) => b.created - a.created);
+  $('#web-shopping-link').textContent = '购物消息' + (shopping?.unread ? ' · ' + shopping.unread + ' 条未读' : '');
+  const unread = conversationRows.reduce((total, row) => total + (row.unread || 0), shopping?.unread || 0);
+  $('#community-unread').hidden = !unread;
+  $('#community-unread').textContent = unread > 99 ? '99+' : unread;
+  drawConversations();
+}
+
+function drawConversations() {
   const box = $('#conversations'); box.replaceChildren();
-  if (!result.conversations.length) box.append(element('p', '还没有私聊，可从动态或好友主页发起。', 'muted'));
-  for (const row of result.conversations) {
-    const node = button(row.display_name + (row.unread ? ' · ' + row.unread + ' 条未读' : '') + '　' + row.text,
-      () => openChat({ id: row.peer_id, title: row.display_name }));
+  const query = $('#conversation-search').value.trim().toLowerCase();
+  const rows = conversationRows.filter(row => (row.name + ' ' + row.snippet).toLowerCase().includes(query));
+  if (!rows.length) box.append(element('p', query ? '没有匹配的会话。' : '还没有会话，可从动态或娃友通讯录发起。', 'muted'));
+  for (const row of rows) {
+    const node = button(row.name + (row.unread ? ' · ' + row.unread + ' 条未读' : '') + '　' + row.snippet,
+      () => openChat({ id: row.id, title: row.name, group: row.group }));
     if (row.avatar) node.prepend(image(row.avatar, '头像', 'avatar'));
     box.append(node);
   }
 }
 
 async function contacts() {
-  const result = await read('contacts'), box = $('#contact-list'); box.replaceChildren();
-  for (const [type, title] of [['requests', '好友申请'], ['friends', '我的好友'], ['blocked', '黑名单']]) {
-    box.append(element('h2', title));
-    for (const person of result[type]) {
-      const row = element('div', person.display_name, 'card row');
-      if (type === 'requests') row.append(button('同意', async () => { await write('friend', { peer_id: person.id, action: 'accept' }); await contacts(); }));
-      if (type === 'friends') {
-        row.append(button('私聊', () => openChat({ id: person.id, title: person.display_name })));
-        row.append(button('拉黑', async () => { await write('block', { peer_id: person.id, blocked: true }); await contacts(); }));
-      }
-      if (type === 'blocked') row.append(button('解除拉黑', async () => { await write('block', { peer_id: person.id, blocked: false }); await contacts(); }));
+  const result = await read('contacts');
+  contactRows = result.friends;
+  $('#friend-count').textContent = result.requests.length ? ' · ' + result.requests.length : '';
+  const requests = $('#friend-requests'), blocked = $('#blocked-list');
+  requests.replaceChildren(); blocked.replaceChildren();
+  for (const [people, box, action, label] of [
+    [result.requests, requests, 'accept', '同意'], [result.blocked, blocked, 'unblock', '解除拉黑'],
+  ]) {
+    for (const person of people) {
+      const row = element('div', person.display_name, 'row');
+      row.append(button(label, async () => {
+        if (action === 'accept') await write('friend', { peer_id: person.id, action });
+        else await write('block', { peer_id: person.id, blocked: false });
+        await contacts();
+      }));
       box.append(row);
     }
   }
+  drawFriends();
+}
+
+function drawFriends() {
+  const box = $('#contact-list');
+  box.replaceChildren();
+  for (const group of sortDollContacts(contactRows, $('#friend-filter').value)) {
+    const block = element('section', undefined, 'card');
+    block.append(element('h2', group.title));
+    for (const person of group.people) {
+      const row = element('div', person.label, 'row');
+      row.append(button('发消息', () => openChat({ id: person.id, title: person.label })));
+      row.append(button('拉黑', async () => { await write('block', { peer_id: person.id, blocked: true }); await contacts(); }));
+      block.append(row);
+    }
+    box.append(block);
+  }
+  if (!box.children.length) box.append(element('p', '暂无符合条件的娃友。', 'card'));
 }
 
 async function groups() {
@@ -289,14 +398,15 @@ $('#publish-form').onsubmit = event => {
     const signature = JSON.stringify([text, photos]);
     if (publishAttempt?.signature !== signature) publishAttempt = { signature, key: key() };
     await write('post', { text, photos }, publishAttempt.key);
-    publishAttempt = null; $('#publish-form').reset(); await loadFeed();
+    publishAttempt = null; $('#publish-form').reset(); $('#publisher').close(); await loadFeed();
   });
 };
 $('#member-form').onsubmit = event => {
   event.preventDefault(); act($('#member-form button'), async () => {
     const profile = { nickname: $('#nickname').value, signature: $('#signature').value, region: $('#region').value };
     if ($('#avatar-file').files[0]) profile.avatar = await fileData($('#avatar-file').files[0]);
-    await write('member-settings', profile); $('#avatar-file').value = ''; await loadTab(); notice('资料已保存。');
+    if ($('#cover-file').files[0]) profile.cover = await fileData($('#cover-file').files[0]);
+    await write('member-settings', profile); $('#member-form').reset(); $('#profile-editor').close(); await loadTab(); notice('资料已保存。');
   });
 };
 $('#search-form').onsubmit = event => {
@@ -331,7 +441,7 @@ $('#group-form').onsubmit = event => {
     const signature = JSON.stringify([title, members]);
     if (groupAttempt?.signature !== signature) groupAttempt = { signature, key: key() };
     const result = await write(groupId ? 'group-invite' : 'group-create', { group_id: groupId, title, member_ids: members }, groupAttempt.key);
-    $('#group-dialog').close(); if (tab === 'groups') await groups(); notice('小群已更新。');
+  $('#group-dialog').close(); if (tab === 'friends') await groups(); notice('小群已更新。');
     if (!groupId) await openChat({ id: result.id, title: result.title, group: true });
   });
 };
@@ -347,4 +457,50 @@ setInterval(() => {
   if (document.hidden || !state?.user) return;
   if (thread) pollChat().catch(error => notice(error.message, true));
 }, 3000);
-bootstrap().then(() => { if (state.user) return loadTab(); }).catch(error => notice(error.message, true));
+$('#open-publisher').onclick = () => $('#publisher').showModal();
+$('#open-messages').onclick = () => act(null, () => loadTab('messages'));
+$('#open-profile-menu').onclick = () => $('#profile-menu').showModal();
+$('#edit-profile').onclick = () => {
+  $('#cover-preview').hidden = !$('#my-cover').getAttribute('src');
+  if (!$('#cover-preview').hidden) $('#cover-preview').src = $('#my-cover').src;
+  $('#profile-editor').showModal();
+};
+$('#cover-file').onchange = () => act(null, async () => {
+  if (!$('#cover-file').files[0]) return;
+  $('#cover-preview').src = await fileData($('#cover-file').files[0]);
+  $('#cover-preview').hidden = false;
+});
+$('#conversation-search').oninput = drawConversations;
+$('#friend-filter').oninput = drawFriends;
+document.querySelectorAll('[data-library]').forEach(button => button.onclick = () => act(button, () => showLibrary(button.dataset.library)));
+document.querySelectorAll('[data-library-kind]').forEach(button => button.onclick = () => act(button, async () => {
+  libraryKind = button.dataset.libraryKind;
+  document.querySelectorAll('[data-library-kind]').forEach(control => control.setAttribute('aria-pressed', String(control === button)));
+  await showLibrary(library);
+}));
+$('#more-library').onclick = () => act(null, () => showLibrary(library, true));
+$('#clear-web-history').onclick = () => act(null, async () => {
+  if (!confirm('清空当前类别的浏览记录？')) return;
+  await write('library/clear', { kind: libraryKind });
+  await showLibrary(library);
+});
+let scrollTimer;
+window.addEventListener('scroll', () => {
+  if (tab !== 'feed') return;
+  $('.community-float').classList.add('is-scrolling');
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => $('.community-float').classList.remove('is-scrolling'), 250);
+}, { passive: true });
+window.addEventListener('hashchange', () => { if (state?.user) act(null, () => loadTab(location.hash.slice(1))); });
+bootstrap().then(async () => {
+  if (!state.user) return;
+  const post = new URLSearchParams(location.search).get('post');
+  await loadTab(location.hash.slice(1) || 'feed');
+  if (tab === 'feed') conversations().catch(() => {});
+  if (post && /^\d+$/.test(post)) {
+    const result = await read('post/' + post);
+    await write('library/visit', { kind: 'post', id: post });
+    renderPosts($('#post-detail-body'), [result.post]);
+    $('#post-detail').showModal();
+  }
+}).catch(error => notice(error.message, true));

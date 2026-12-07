@@ -6,6 +6,7 @@ import math
 import time
 
 from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages, world_house as houses
+from .world_room_import import import_untouched
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 HOME_WIDTH, HOME_HEIGHT = 24, 18
@@ -38,12 +39,20 @@ def init():
                 direction TEXT NOT NULL DEFAULT 'down', seen REAL NOT NULL, moved REAL NOT NULL
             );
             CREATE INDEX IF NOT EXISTS world_presence_room ON world_presence(room,neighborhood,seen);
+            CREATE TABLE IF NOT EXISTS world_street_return(
+                user_id TEXT PRIMARY KEY REFERENCES users(id),
+                neighborhood INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS world_reports(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 reporter TEXT NOT NULL REFERENCES users(id), peer TEXT NOT NULL REFERENCES users(id),
                 reason TEXT NOT NULL, created INTEGER NOT NULL,
                 resolved INTEGER NOT NULL DEFAULT 0, request_id TEXT NOT NULL,
                 UNIQUE(reporter,request_id)
+            );
+            CREATE TABLE IF NOT EXISTS world_room_imports(
+                owner_id TEXT PRIMARY KEY REFERENCES users(id), cottage_revision INTEGER NOT NULL,
+                levels INTEGER NOT NULL, skipped_ids TEXT NOT NULL
             );
         ''')
         cottages.init(conn)
@@ -146,7 +155,9 @@ def relocate(conn, viewer, room, neighborhood=0):
         maximum = conn.execute('SELECT COALESCE(MAX(id),1) FROM world_homes').fetchone()[0]
         if neighborhood > (maximum - 1) // 12:
             raise ValueError('这个街区尚未开放。')
-        x, y = 21, 32
+        previous = conn.execute('SELECT x,y FROM world_street_return WHERE user_id=? AND neighborhood=?',
+                                (viewer, neighborhood)).fetchone()
+        x, y = (previous['x'], previous['y']) if previous and walkable('city', previous['x'], previous['y']) else (21, 32)
     else:
         match = re.fullmatch('home:([a-f0-9]{32})', room)
         if not match:
@@ -154,10 +165,19 @@ def relocate(conn, viewer, room, neighborhood=0):
         target = home(conn, match[1])
         if not can_visit(conn, viewer, target):
             raise PermissionError('这扇家门暂未对你开放，可先发送好友申请。')
+        import_untouched(conn, target)
         neighborhood = (target['id'] - 1) // 12
         x, y = 11, 14
+        remember_street(conn, viewer)
     conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?',
                  (room, neighborhood, x, y, time.time(), time.time(), viewer))
+
+
+def remember_street(conn, viewer):
+    street = conn.execute("SELECT neighborhood,x,y FROM world_presence WHERE user_id=? AND room='city'", (viewer,)).fetchone()
+    if street:
+        conn.execute('INSERT OR REPLACE INTO world_street_return(user_id,neighborhood,x,y) VALUES(?,?,?,?)',
+                     (viewer, street['neighborhood'], street['x'], street['y']))
 
 
 def snapshot(conn, user, client_id):
@@ -299,10 +319,19 @@ def write(path, body, user, request_id):
             if not conn.execute('SELECT 1 FROM world_homes WHERE owner_id=?', (viewer,)).fetchone():
                 conn.execute('INSERT INTO world_homes(owner_id,title) VALUES(?,?)', (viewer, '我的小衣之家'))
             own = home(conn, viewer)
+            remember_street(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?, ?,11,14,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
                 room=excluded.room,neighborhood=excluded.neighborhood,x=11,y=14,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
                          (viewer, client_id, 'home:' + viewer, (own['id'] - 1) // 12, time.time(), time.time()))
+            if body.get('room') == 'city':
+                neighborhood = body.get('neighborhood', (own['id'] - 1) // 12)
+                relocate(conn, viewer, 'city', neighborhood)
+                previous = conn.execute('SELECT x,y FROM world_street_return WHERE user_id=? AND neighborhood=?',
+                                        (viewer, neighborhood)).fetchone()
+                if previous and walkable('city', previous['x'], previous['y']):
+                    conn.execute('UPDATE world_presence SET x=?,y=? WHERE user_id=?',
+                                 (previous['x'], previous['y'], viewer))
             return snapshot(conn, user, client_id)
         if path == 'settings':
             own = home(conn, viewer)

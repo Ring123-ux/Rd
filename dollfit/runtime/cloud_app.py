@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from PIL import Image, ImageOps
 
-from . import auth, catalog, community, community_world, tripo_api as tripo, wardrobe_jobs as wardrobe
+from . import auth, catalog, community, community_world, personal_library, shopping, tripo_api as tripo, wardrobe_jobs as wardrobe
 from . import tripo_inputs
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
@@ -278,6 +278,8 @@ def startup():
     auth.init()
     community.init()
     catalog.init()
+    personal_library.init()
+    shopping.init()
     community_world.init()
     community_world.avatars.recover()
     for path in wardrobe.JOBS.glob('*/job.json'):
@@ -371,7 +373,7 @@ def bootstrap(request: Request):
         'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
         'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
-                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True}})
+                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True, 'personal_library': True}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
     return response
@@ -383,6 +385,8 @@ def get_catalog(path: str, request: Request):
     try:
         if path == 'access':
             return catalog.access(user)
+        if path in ('cart', 'shopping-inbox') or path.startswith('shopping-thread/'):
+            return shopping.read(path, user, request.query_params) if user else fail('请先登录。', 401)
         if path == 'products':
             if request.query_params.get('profile') and not user:
                 return fail('请登录后使用我的娃娃筛选。', 401)
@@ -411,6 +415,8 @@ def get_social(path: str, request: Request):
     if not user:
         return fail('请先登录。', 401)
     try:
+        if path == 'library':
+            return personal_library.read(user, request.query_params)
         result = (community_world.read(path.removeprefix('world/'), user, request.query_params)
                   if path.startswith('world/') else community.read(path, user, request.query_params))
     except FileNotFoundError:
@@ -735,8 +741,12 @@ async def api_post(path: str, request: Request):
             return response
         request_id = request.headers.get('Idempotency-Key', '')
         if path.startswith('catalog/'):
-            return await run_in_threadpool(catalog.write, path.removeprefix('catalog/'), user, body, request_id)
+            action = path.removeprefix('catalog/')
+            service = shopping if action.startswith(('cart-', 'shopping-')) else catalog
+            return await run_in_threadpool(service.write, action, user, body, request_id)
         if path.startswith('social/'):
+            if path.startswith('social/library/'):
+                return await run_in_threadpool(personal_library.write, path.removeprefix('social/library/'), user, body)
             if path.startswith('social/world/'):
                 return await run_in_threadpool(community_world.write, path.removeprefix('social/world/'), body, user, request_id)
             return await run_in_threadpool(community.write, path.removeprefix('social/'), body, user, request_id)
