@@ -183,6 +183,33 @@ test("native WXML conditions are bound expressions, so hidden sheets cannot cove
   assert.ok(matches.every((m) => m[1].startsWith("{{") && m[1].endsWith("}}")));
 });
 
+test("native town rebinds the visible canvas after switching tabs", async () => {
+  const p = load({ bootstrap: async () => ({ user: { id: owner } }) }, {
+    getWindowInfo: () => ({ pixelRatio: 2 }),
+    getStorageSync: () => null,
+  });
+  const pending = [];
+  p.createSelectorQuery = () => ({
+    select() { return this; },
+    fields() { return this; },
+    exec(done) { pending.push(done); },
+  });
+  p.paint = () => {};
+  p.animate = () => {};
+  p.onReady();
+  p.onHide();
+  const row = { width: 390, height: 510, node: { getContext: () => ({ scale() {} }) } };
+  pending.shift()([row]);
+  assert.equal(p.canvas, undefined);
+  p.onShow();
+  pending.shift()([row]);
+  assert.equal(p.canvas, row.node);
+  assert.equal(p.data.ready, true);
+  assert.equal(row.node.width, 780);
+  assert.equal(p.scene.room, "home:" + owner);
+  await settle();
+});
+
 test("native offline walking does not pretend house settings were saved", () => {
   const p = load();
   p.netOffline = true;

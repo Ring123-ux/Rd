@@ -109,6 +109,7 @@ Page({
     this.command = Promise.resolve();
   },
   onReady() {
+    this.pageReady = true;
     this.resizeCanvas();
   },
   onResize() {
@@ -117,17 +118,27 @@ Page({
     this.cancelTouch();
     this.resizeCanvas();
   },
-  resizeCanvas() {
+  resizeCanvas(attempt = 0) {
+    if (!this.visible) return;
+    clearTimeout(this.canvasRetry);
+    const epoch = this.epoch;
     const query = this.createSelectorQuery ? this.createSelectorQuery() : wx.createSelectorQuery();
     query
       .select("#town")
       .fields({ node: true, size: true })
       .exec((rows) => {
+        if (!this.visible || epoch !== this.epoch) return;
         const r = rows?.[0];
-        if (!r || !r.node) {
+        if (!r?.node || !r.width || !r.height) {
+          if (attempt < 3) {
+            this.canvasRetry = setTimeout(() => this.resizeCanvas(attempt + 1), 120);
+            return;
+          }
           this.setData({ error: "当前微信版本不支持像素画布，请更新微信。" });
           return;
         }
+        if (this.canvas && this.frame) this.canvas.cancelAnimationFrame(this.frame);
+        this.frame = 0;
         this.canvas = r.node;
         this.ctx = r.node.getContext("2d");
         this.width = r.width;
@@ -150,7 +161,7 @@ Page({
     const epoch = ++this.epoch;
     if (this.returnFromHouse) this.showReturnStreet();
     this.refresh(epoch).then(() => this.openPendingHome());
-    if (this.canvas) this.animate();
+    if (this.pageReady) this.resizeCanvas();
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 420);
   },
@@ -192,6 +203,7 @@ Page({
     this.stopJoystick();
     this.cancelTouch();
     clearTimeout(this.avatarTimer);
+    clearTimeout(this.canvasRetry);
     if (this.data.editing) this.cancelDecor();
     this.visible = false;
     this.epoch++;
