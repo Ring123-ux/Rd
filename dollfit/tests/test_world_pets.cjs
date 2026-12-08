@@ -34,8 +34,8 @@ test("town follow switch and scene changes never leave another accounts companio
   const c = Pets.create(),
     p = {
       user: { id: "me" },
-      x: 21,
-      y: 32,
+      x: map.town.spawn[0],
+      y: map.town.spawn[1],
       pet: { enabled: true, follow: false, name: "奶糖" },
     };
   assert.equal(

@@ -435,8 +435,9 @@ test("native backgrounding cancels the joystick and returns its thumb to the cen
 });
 test("native town guide views and walks to a destination without calling a generation API", async () => {
   const p = load();
-  p.scene = { ...p.scene, room: "city", x: 21, y: 32, visiting: null };
-  p.scene.players[0] = { ...p.scene.players[0], x: 21, y: 32 };
+  const [startX,startY]=map.town.spawn;
+  p.scene = { ...p.scene, room: "city", x: startX, y: startY, visiting: null };
+  p.scene.players[0] = { ...p.scene.players[0], x: startX, y: startY };
   p.motion.reset(p.scene);
   p.openPlaces();
   assert.equal(p.data.townPlaces.length, 4);
@@ -448,14 +449,14 @@ test("native town guide views and walks to a destination without calling a gener
   await p.visitPlace({
     currentTarget: { dataset: { id: "park", walk: true } },
   });
-  p.advance(32000);
+  p.advance(72000);
   const [x, y] = map.town.places.find(place => place.id === "park").target;
   assert.equal(p.scene.x, x);
   assert.equal(p.scene.y, y);
 });
-test('native city entry focuses self and later movement leaves the camera alone',async()=>{
- const p=load();p.live=false;await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);assert.ok(p.camera.get(p.scene).zoom>=6);
+test('native city entry uses the painted map spawn and keeps the camera independent',async()=>{
+ const p=load();p.live=false;await p.enter('city');assert.deepEqual([p.scene.x,p.scene.y],map.town.spawn);assert.equal(p.camera.get(p.scene).zoom,1);
  p.camera.pan(p.scene,390,650,50,20);const view={...p.camera.get(p.scene)};
  p.startMove({currentTarget:{dataset:{direction:'left'}}});p.advance(160);p.stopMove();assert.deepEqual(p.camera.get(p.scene),view);
- await p.enter('home:preview');await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);
+ await p.enter('home:preview');await p.enter('city');assert.deepEqual([p.scene.x,p.scene.y],map.town.spawn);assert.deepEqual(p.camera.get(p.scene),view);
 });

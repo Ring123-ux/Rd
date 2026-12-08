@@ -8,6 +8,7 @@ import time
 from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages, world_house as houses
 from .world_room_import import import_untouched
 from . import world_addresses as addresses
+from . import world_guestbook as guestbook
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 LOTS = town.DATA['lots']
@@ -57,6 +58,7 @@ def init():
             );
         ''')
         cottages.init(conn)
+        guestbook.init(conn)
         houses.init(conn)
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
         if 'motion_sequence' not in columns:
@@ -65,11 +67,17 @@ def init():
             if name not in columns:
                 conn.execute(f'ALTER TABLE world_presence ADD COLUMN {name} REAL')
         columns={r['name'] for r in conn.execute('PRAGMA table_info(world_homes)')}
-        for name,definition in [('layout',"TEXT NOT NULL DEFAULT ''"),('layout_revision','INTEGER NOT NULL DEFAULT 0'),('avatar_job_id',"TEXT NOT NULL DEFAULT ''"),('avatar_style',"TEXT NOT NULL DEFAULT 'dress'")]:
+        for name,definition in [('layout',"TEXT NOT NULL DEFAULT ''"),('layout_revision','INTEGER NOT NULL DEFAULT 0'),('avatar_job_id',"TEXT NOT NULL DEFAULT ''"),('avatar_style',"TEXT NOT NULL DEFAULT 'dress'"),('allow_guestbook','INTEGER NOT NULL DEFAULT 0')]:
             if name not in columns:conn.execute(f'ALTER TABLE world_homes ADD COLUMN {name} {definition}')
         if 'avatar_style' not in columns:
             conn.execute("UPDATE world_homes SET avatar_style='profile' WHERE avatar_job_id<>''")
         addresses.init(conn)
+        conn.execute('CREATE TABLE IF NOT EXISTS world_scene_version (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL)')
+        scene = conn.execute('SELECT version FROM world_scene_version WHERE id=1').fetchone()
+        if not scene or scene['version'] != town.DATA['version']:
+            conn.execute('DELETE FROM world_street_return')
+            conn.execute("UPDATE world_presence SET x=?, y=?, precise_x=NULL, precise_y=NULL WHERE room='city'", town.DATA['spawn'])
+            conn.execute('INSERT OR REPLACE INTO world_scene_version VALUES(1,?)', (town.DATA['version'],))
 
 
 def integer(value, low, high):
@@ -121,7 +129,8 @@ def describe(conn, viewer, row, details=False):
                   mine=viewer == row['owner_id'], can_visit=bool(can_visit(conn, viewer, row)),
                   **addresses.address(conn, row['owner_id']))
     if details and result['can_visit']:
-        result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']),room_layout=rooms.load(row),layout_revision=row['layout_revision'])
+        result.update(welcome=row['welcome'], show_wardrobe=bool(row['show_wardrobe']),
+                      allow_guestbook=bool(row['allow_guestbook']),room_layout=rooms.load(row),layout_revision=row['layout_revision'])
     result['avatar_job_id']=row['avatar_job_id']
     result['cottage']=cottages.summary(conn,row['owner_id'])
     return result
@@ -245,6 +254,15 @@ def snapshot(conn, user, client_id):
 def read(path, user, query):
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN')
+        if path == 'guestbook':
+            return guestbook.inbox(conn,user['id'],social.number(query.get('before'),default=social.LAST_ID))
+        if path == 'guestbook-unread':
+            return {'unread':guestbook.unread(conn,user['id'])}
+        if path.startswith('visit/'):
+            target = home(conn,path.removeprefix('visit/'))
+            if not can_visit(conn,user['id'],target):
+                raise PermissionError('这扇家门暂未对你开放。')
+            return {'owner_id':target['owner_id'], **addresses.address(conn,target['owner_id'])}
         if path == 'housing':
             current_address = addresses.address(conn, user['id'])
             neighborhood = query.get('neighborhood', current_address['neighborhood'] if current_address else 0)
@@ -304,6 +322,17 @@ def write(path, body, user, request_id):
         return avatars.view(job)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path == 'guestbook-write':
+            here = current(conn,viewer,body.get('client_id'))
+            owner = body.get('owner_id')
+            if not isinstance(owner,str) or owner == viewer or here['room'] != 'home:'+owner:
+                raise PermissionError('请先拜访这位娃友的小家。')
+            target = home(conn,owner)
+            if not can_visit(conn,viewer,target) or not target['allow_guestbook']:
+                raise PermissionError('这间小家暂未开放留言。')
+            return guestbook.leave(conn,viewer,owner,text(body,'text',300,False),request_id)
+        if path == 'guestbook-read':
+            return guestbook.mark_read(conn,viewer,social.number(body.get('id')))
         if path.startswith('housing-'):
             return addresses.write(conn, path, viewer, body, request_id)
         if path == 'avatar-style':
@@ -370,6 +399,10 @@ def write(path, body, user, request_id):
             for key, choices in (('palette', PALETTES), ('outfit', PALETTES), ('hair', HAIR), ('skin', SKIN)):
                 if body.get(key, own[key]) not in choices:
                     raise ValueError('外观选项无效。')
+            allow_guestbook = body.get('allow_guestbook',bool(own['allow_guestbook']))
+            if type(allow_guestbook) is not bool:
+                raise ValueError('留言簿权限无效。')
+            conn.execute('UPDATE world_homes SET allow_guestbook=? WHERE owner_id=?',(allow_guestbook,viewer))
             conn.execute('''UPDATE world_homes SET title=?,welcome=?,access=?,show_wardrobe=?,palette=?,outfit=?,hair=?,skin=?
                 WHERE owner_id=?''', (text(body, 'title', 24, False), text(body, 'welcome', 160), access,
                                      body['show_wardrobe'], *[body.get(k, own[k]) for k in ('palette', 'outfit', 'hair', 'skin')], viewer))

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>娃友社区 · 娃衣小筑</title>
-  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261203-sections">
+  <link rel="stylesheet" href="font-fix.css"><link rel="stylesheet" href="community.css?v=20261208-social">
   <link rel="stylesheet" href="section-navigation.css?v=20261204-catalog">
   <link rel="stylesheet" href="community-parity.css">
-  <script defer src="contact-sort.js"></script><script defer src="community.js?v=20261207-parity"></script>
+  <script defer src="contact-sort.js"></script><script defer src="community.js?v=20261208-social"></script>
 </head>
 <body class="community-page">
   <header class="site-subpage-header">
@@ -43,10 +43,11 @@
     <div id="signed-in" hidden>
       <nav class="tabs" aria-label="社区导航"><button data-tab="feed" aria-pressed="true">动态</button><button data-tab="messages">消息</button><button data-tab="friends">娃友通讯录</button><button data-tab="profile">我的主页</button></nav>
       <section id="feed" class="panel">
+        <button id="open-body-matches" type="button">同娃体找娃友</button>
         <div id="posts"></div><button id="more-posts" hidden>更多动态</button>
         <div class="community-float"><button id="open-publisher" type="button" aria-label="发动态">＋</button><button id="open-messages" type="button">消息 <span id="community-unread" hidden></span></button></div>
       </section>
-      <section id="messages" class="panel" hidden><a id="web-shopping-link" class="card shopping-entry" href="shopping.html">购物消息</a><label class="card">搜索会话<input id="conversation-search" type="search"></label><div id="conversations" class="list"></div></section>
+      <section id="messages" class="panel" hidden><a id="web-shopping-link" class="card shopping-entry" href="shopping.html">购物消息</a><div class="row"><button id="open-activity">互动通知</button><button id="open-visits">拜访留言</button></div><label class="card">搜索会话<input id="conversation-search" type="search"></label><div id="conversations" class="list"></div></section>
       <section id="friends" class="panel" hidden>
         <details id="new-friends" class="card"><summary>新的朋友 <span id="friend-count"></span></summary>
           <form id="search-form"><label>添加好友<input id="search-name" required maxlength="32" placeholder="对方的完整用户名"></label><button>查找</button></form>
@@ -80,6 +81,10 @@
         </form>
   </dialog>
   <dialog id="post-detail"><div class="dialog-heading"><h2>娃友动态</h2><button data-close="post-detail" aria-label="关闭">×</button></div><div id="post-detail-body"></div></dialog>
+  <dialog id="member-dialog"><div class="dialog-heading"><h2 id="member-title">娃友主页</h2><button data-close="member-dialog" aria-label="关闭">×</button></div><p data-notice hidden></p><div id="member-public"></div><div id="member-posts"></div></dialog>
+  <dialog id="friend-dialog"><div class="dialog-heading"><h2>添加娃友</h2><button data-close="friend-dialog" aria-label="关闭">×</button></div><p data-notice hidden></p><form id="friend-form"><label>打个招呼<textarea id="friend-greeting" maxlength="160" placeholder="例如：我也有这款娃，很喜欢你的穿搭"></textarea></label><label id="friend-attach"><input type="checkbox" id="friend-include" checked>附上来源动态</label><button class="primary" type="submit">发送好友申请</button></form></dialog>
+  <dialog id="social-notices"><div class="dialog-heading"><h2 id="social-notice-title"></h2><button data-close="social-notices" aria-label="关闭">×</button></div><p data-notice hidden></p><div id="social-notice-list" class="list"></div></dialog>
+  <dialog id="body-matches"><div class="dialog-heading"><h2>同娃体找娃友</h2><button data-close="body-matches" aria-label="关闭">×</button></div><p data-notice hidden></p><form id="body-match-form"><label>使用的娃娃<select id="body-profile" name="profile"></select></label><div id="body-manual"><label>品牌<input name="brand" maxlength="60"></label><label>娃体型号<input name="model" maxlength="80"></label><label>体型版本<input name="body_version" maxlength="60"></label></div><button class="primary" type="submit">查找</button></form><p id="body-match-basis"></p><div id="body-matches-list" class="list"></div><div id="body-match-posts"></div><button id="body-match-more" hidden>更多公开穿搭</button></dialog>
   <dialog id="chat-dialog">
     <div class="dialog-heading"><h2 id="chat-title"></h2><button data-close="chat-dialog" aria-label="关闭聊天">×</button></div>
     <p data-notice role="status" hidden></p>

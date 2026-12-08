@@ -20,7 +20,11 @@
     "pages/groups/index",
     "pages/group/index",
     "pages/import/index",
-    "pages/discover/index"
+    "pages/discover/index",
+    "pages/post/index",
+    "pages/shopping/index",
+    "pages/doll-peers/index",
+    "pages/social-notices/index"
   ],
   "window": {
     "navigationBarTitleText": "娃衣小筑",

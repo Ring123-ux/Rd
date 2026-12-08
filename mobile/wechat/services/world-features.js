@@ -23,8 +23,6 @@ module.exports = {
       furniturePage: 0,
     });
     this.refreshFurniture();
-    const t = require("./world-art").thumbnail("bed");
-    if (t) this.loadArtwork(t.src);
   },
   furnitureCategory(e) {
     this.setData({
@@ -59,6 +57,7 @@ module.exports = {
       furniturePages: Math.max(1, Math.ceil(items.length / 6)),
       furnitureCards: items.slice(page * 6, page * 6 + 6).map(([type, s]) => {
         const t = require("./world-art").thumbnail(type);
+        if (t) this.loadArtwork(t.src);
         return {
           type,
           name: s.name,
@@ -97,9 +96,13 @@ module.exports = {
     if (!this.canvas || this.artImages.has(url) || this.artPending.has(url))
       return;
     this.artPending.add(url);
-    if (url.startsWith("/assets/town-felt/")) {
+    if (url.startsWith("/assets/town-felt/") || url.startsWith("/assets/town-illustration/")) {
       const im = this.canvas.createImage();
-      im.onload = () => this.artImages.set(url, im);
+      im.onload = () => {
+        this.artImages.set(url, im);
+        this.artPaths.set(url, url);
+        if (this.data.sheet === "furniture") this.refreshFurniture();
+      };
       im.onerror = () => this.artPending.delete(url);
       im.src = url;
       return;

@@ -53,6 +53,8 @@ Page({
     presence: "示意游览 · 未联网",
     near: "",
     inHome: false,
+    canLeaveNote: false,
+    note: "",
     sheet: "",
     houses: [],
     page: 1,
@@ -379,7 +381,7 @@ Page({
     }
   },
   startPreview() {
-    this.camera.locate(this.scene);
+    this.camera.reset(this.scene);
     this.cameraLabel();
     this.setData({ intro: false, error: "" });
     this.update();
@@ -405,6 +407,7 @@ Page({
           : "示意游览 · 未联网",
       near: near?.title || "",
       inHome: s.room !== "city",
+      canLeaveNote: this.live && s.room !== "city" && s.visiting?.owner.id !== me && !!s.visiting?.allow_guestbook,
       houses: s.houses.map((h) => ({
         ...h,
         key: h.owner.id,
@@ -431,11 +434,6 @@ Page({
       };
     }
     next = Motion.snapshot(next);
-    const enteringCity =
-      next.room === "city" &&
-      (hard ||
-        this.scene.room !== next.room ||
-        this.scene.neighborhood !== next.neighborhood);
     if (this.scene.room !== next.room && this.data.editing) this.cancelDecor();
     const revised =
       this.scene.visiting?.layout_revision !== next.visiting?.layout_revision;
@@ -477,7 +475,6 @@ Page({
       if (!ids.has(id)) this.visuals.delete(id);
     this.scene = { ...next };
     if (next.room === "city" && !this.returnFromHouse) this.streetView = this.scene;
-    if (enteringCity) this.camera.locate(next);
     if (next.room !== "city" && this.camera.get(next).zoom === 1) {
       const [width, height] = this.cameraSize();
       if (width > 0 && height > 0) this.camera.zoomAt(next, width, height, 1.10);
@@ -736,7 +733,7 @@ Page({
             x < p.rect[0] + p.rect[2] &&
             y < p.rect[1] + p.rect[3],
         );
-    this.route(point ? [point.x, point.y] : [x, y], point);
+    this.route(point ? [point.x, point.y] : this.scene.room === "city" ? map.closestStreet(x,y) : [x, y], point);
   },
   route(target, point) {
     this.stopJoystick();
@@ -956,12 +953,13 @@ Page({
     const epoch = this.epoch;
     try {
       if (!this.live) {
+        const [x,y]=room === "city" ? map.town.spawn : [11,14];
         const next = {
           ...this.scene,
           room,
           neighborhood: 0,
-          x: room === "city" ? 21 : 11,
-          y: room === "city" ? 32 : 14,
+          x,
+          y,
           visiting: room === "city" ? null : this.scene.home,
         };
         next.players = [{ ...next.players[0], x: next.x, y: next.y }];
@@ -1097,7 +1095,26 @@ Page({
       return;
     }
     if (!this.account?.user) return this.profiles();
-    wx.navigateTo({ url: "/pages/inbox/index" });
+    wx.navigateTo({ url: "/pages/inbox/index?local=" + Number(this.local) });
+  },
+  openGuestNote() {
+    this.noteAttempt = null;
+    this.setData({sheet:"guestbook",note:""});
+  },
+  typeGuestNote(event) { this.setData({note:event.detail.value}); },
+  async sendGuestNote() {
+    const text = this.data.note.trim(), owner = this.scene.visiting?.owner.id;
+    if (!owner || !text || this.data.busy) return;
+    if (this.noteAttempt?.text !== text || this.noteAttempt.owner !== owner)
+      this.noteAttempt = {text,owner,key:social.keyFor("visit")};
+    this.setData({busy:true});
+    try {
+      await this.api.worldWrite("guestbook-write",{owner_id:owner,text,client_id:this.clientId},this.noteAttempt.key);
+      this.noteAttempt = null;
+      this.setData({sheet:"",note:""});
+      wx.showToast({title:"留言已送达",icon:"success"});
+    } catch(error){ this.fail(error); }
+    finally { this.setData({busy:false}); }
   },
   showNeighbors() {
     this.path = [];
@@ -1257,7 +1274,8 @@ Page({
         title: this.scene.home.title,
         welcome: v.welcome,
         access: ["friends", "public", "private"][d.access],
-        show_wardrobe: v.wardrobe.includes("open"),
+        show_wardrobe: (v.wardrobe || []).includes("open"),
+        allow_guestbook: (v.guestbook || []).includes("open"),
         palette: colors[d.palette],
         outfit: colors[d.outfit],
         hair: ["brown", "black", "cream"][d.hair],

@@ -235,6 +235,7 @@
     }
   }
   function previewState() {
+    const [x,y]=map.town.spawn;
     const user = { id: "preview", display_name: "旅行者" },
       home = {
         owner: user,
@@ -255,15 +256,15 @@
       room: "city",
       neighborhood: 0,
       neighborhoods: 1,
-      x: 21,
-      y: 32,
+      x,
+      y,
       home,
       houses: [home],
       players: [
         {
           user,
-          x: 21,
-          y: 32,
+          x,
+          y,
           outfit: "rose",
           hair: "brown",
           skin: "peach",
@@ -308,7 +309,6 @@
     const ids = new Set(next.players.map((p) => p.user.id));
     for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
     state = { ...next };
-    if (changed && next.room === "city") camera.locate(next);
     for (const p of next.players)
       for (const url of Object.values(p.avatar_images || {})) {
         if (spriteImages.has(url) || spritePending.has(url)) continue;
@@ -379,6 +379,7 @@
     stick.hidden = !active;
     cameraLabel();
     const own = state.room === "home:" + myId();
+    $("#leave-guest-note").hidden = !(mode === "live" && state.room !== "city" && !own && state.visiting?.allow_guestbook);
     const sky = map.atmosphere();
     $("#town-weather").textContent = [sky.light, sky.sky, sky.season].join("  ·  ");
     $("#town-weather").hidden = !active;
@@ -618,12 +619,13 @@
     pendingPoint = null;
     destination = null;
     if (mode === "preview") {
+      const [x,y]=room === "city" ? map.town.spawn : DollRoom.entry;
       const next = {
         ...state,
         room,
         neighborhood: 0,
-        x: room === "city" ? 21 : 11,
-        y: room === "city" ? 32 : 14,
+        x,
+        y,
         visiting: room === "city" ? null : state.home,
       };
       next.players = [{ ...state.players[0], x: next.x, y: next.y }];
@@ -1143,6 +1145,7 @@
       controls(box, [
         ["消息", () => mail("messages")],
         ["好友与申请", () => mail("friends")],
+        ["拜访留言", () => { location.href = "community.html?notice=visits#messages"; }],
       ]);
       const rows =
         kind === "messages"
@@ -1417,6 +1420,10 @@
       check.name = "show_wardrobe";
       check.checked = h.show_wardrobe;
       l.prepend(check);
+      const guestLabel = node("label","允许来访娃友留言","check"), allowGuest = node("input");
+      allowGuest.type = "checkbox";
+      allowGuest.checked = h.allow_guestbook;
+      guestLabel.prepend(allowGuest);
       form.append(
         l,
         node(
@@ -1437,6 +1444,7 @@
         homeGrid,
         form.querySelector('[name="welcome"]').parentElement,
         l,
+        guestLabel,
         form.querySelector(".muted"),
       );
       const tabs = node("div", undefined, "settings-tabs");
@@ -1470,6 +1478,7 @@
           delete data.nickname;
           data.title = h.title;
           data.show_wardrobe = check.checked;
+          data.allow_guestbook = allowGuest.checked;
           await write("world/settings", data);
           useState(await worldCall("heartbeat"));
           $("#world-dialog").close();
@@ -1479,6 +1488,30 @@
       box.append(form);
     });
   }
+  $("#leave-guest-note").onclick = () => run(null, () => {
+    const owner = state.visiting?.owner.id;
+    if (!owner) return;
+    const box = open("给房主留言",state.visiting.title);
+    const form = node("form"), field = node("textarea"), send = node("button","发送留言","primary");
+    field.maxLength=300;
+    field.required=true;
+    field.setAttribute("aria-label","给房主留言");
+    field.placeholder="写一句来访问候";
+    form.append(field,send);
+    box.append(form);
+    let attempt;
+    form.onsubmit = event => {
+      event.preventDefault();
+      run(send,async () => {
+        const text = field.value.trim();
+        if (!text) return;
+        if (attempt?.text !== text) attempt = { text, id: key() };
+        await write("world/guestbook-write",{owner_id:owner,text,client_id:clientId},attempt.id);
+        $("#world-dialog").close();
+        toast("留言已送到房主的信箱。");
+      });
+    };
+  });
   function help() {
     const box = open("小镇生活指南", "慢慢走，也要好好保护自己的小世界");
     const tips = [
@@ -1703,7 +1736,7 @@
             x < p.rect[0] + p.rect[2] &&
             y < p.rect[1] + p.rect[3],
         );
-    route(point ? [point.x, point.y] : [x, y], point);
+    route(point ? [point.x, point.y] : state.room === "city" ? map.closestStreet(x,y) : [x, y], point);
     canvas.focus({ preventScroll: true });
   }
   function cameraSize() {

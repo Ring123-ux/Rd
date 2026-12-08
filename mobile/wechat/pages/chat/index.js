@@ -15,6 +15,7 @@ Page({
   },
 
   openBrief(event) {social.navigate('/pages/discover/index?section=requests&id='+event.currentTarget.dataset.id+'&local='+Number(this.local));},
+  openPost(event) { social.navigate(social.postUrl(event.currentTarget.dataset.id, '', this.local)); },
   onShow() {
     this.active = true;
     this.me = null;
@@ -35,15 +36,16 @@ Page({
     this.loading = true;
     if (earlier) this.setData({ loading: true });
     try {
-      const messages = this.data.messages;
+      let messages = this.data.messages;
       const after = !earlier && messages.length ? messages[messages.length - 1].id : 0;
       const before = earlier && messages.length ? messages[0].id : 0;
       if (!this.me) {
         const state = await this.api.bootstrap();
         this.me = (await this.api.member(state.user.id)).user;
       }
+      const cards = messages.filter(message => message.card?.type === 'post' && !message.card.unavailable).slice(-100).map(message => message.id);
       const result = this.groupId ? await this.api.groupMessages(this.groupId, after, before)
-        : await this.api.messages(this.peer, after, before);
+        : await this.api.messages(this.peer, after, before, cards);
       if (!this.active) return;
       const peerName = this.groupId ? result.group.title : result.peer.display_name || result.peer.name;
       wx.setNavigationBarTitle({ title: peerName });
@@ -53,6 +55,10 @@ Page({
           photoSrc: this.mediaCache.get(message.photo) || '', time: social.formatTime(message.created_at) };
       });
       const updates = { error: '', unavailable: false, peerName };
+      if (Object.values(result.cards || {}).some(card => card.unavailable)) {
+        messages = messages.map(message => result.cards[message.id] ? { ...message, card: result.cards[message.id] } : message);
+        updates.messages = messages;
+      }
       if (!after) updates.older = result.more;
       if (incoming.length) {
         updates.messages = earlier ? incoming.concat(messages) : messages.concat(incoming);

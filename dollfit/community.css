@@ -139,3 +139,22 @@ dialog::backdrop { background: #58415066; backdrop-filter: blur(4px); }
   .community-page .intro { margin-bottom: 10px; }
   .community-page .tabs button { font-size: 13px; }
 }
+
+.member-dialog-cover {
+  display: block;
+  width: 100%;
+  height: clamp(96px, 26vw, 195px);
+  object-fit: cover;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+#member-public {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+#member-public .member-dialog-cover { flex: 0 0 100%; }
+.author button { display: inline-flex; gap: 8px; align-items: center; }
+#body-manual[hidden] { display: none; }

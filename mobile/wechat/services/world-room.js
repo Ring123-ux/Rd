@@ -3,7 +3,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("./world-town-data").room);
   else root.DollRoom = factory(root.DollTownData.room);
 })(typeof window === "object" ? window : this, function (room) {
-  const { width, height, entry } = room;
+  const { width, height, entry, reference } = room;
   const catalog = {
     bed: {
       name: "森林好梦床",
@@ -339,17 +339,19 @@
   ];
   function initial() {
     return {
-      items: defaults.map(([type, x, y], i) => ({
-        id: "default-" + i,
-        type,
-        x,
-        y,
-        rotation: 0,
-        tone: ["bed", "sofa"].includes(type) ? "sage" : "cream",
-      })),
-      wall: "cream",
-      floor: "oak",
+      items: reference.items.map(item=>({...item})),
+      wall:"cream",
+      floor:"oak",
     };
+  }
+  function withReference(l) {
+    if (l?.wall === "cream" && l.floor === "oak" && l.items.length === defaults.length &&
+      l.items.every((item, index) => {
+        const [type,x,y] = defaults[index];
+        return item.id === "default-"+index && item.type === type && item.x === x && item.y === y &&
+          item.rotation === 0 && item.tone === (["bed","sofa"].includes(type) ? "sage" : "cream");
+      })) return initial();
+    return l;
   }
   function dimensions(item) {
     const s = catalog[item.type];
@@ -413,8 +415,10 @@
     width,
     height,
     entry,
+    door: reference.door,
     catalog,
     initial,
+    withReference,
     dimensions,
     blocked,
     fits,

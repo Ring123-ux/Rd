@@ -3,6 +3,7 @@ const $ = selector => document.querySelector(selector);
 let state, tab = 'feed', feedCursor, thread = null, groupId = '', history = [], moreHistory = false;
 let polling = false, publishAttempt, sendAttempt, groupAttempt;
 let contactRows = [], conversationRows = [], library = '', libraryKind = 'product', libraryOffset = null, libraryRevision = 0;
+let friendTarget;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -56,6 +57,131 @@ function image(src, alt, className) {
   node.src = src;
   node.alt = alt;
   return node;
+}
+
+function requestFriend(person, postId) {
+  friendTarget = { person, postId };
+  $('#friend-form').reset();
+  $('#friend-attach').hidden = !postId;
+  $('#friend-dialog [data-notice]').hidden = true;
+  $('#friend-dialog').showModal();
+}
+
+async function showPost(id) {
+  const { post } = await read('post/' + id);
+  if (state.features?.personal_library) await write('library/visit', { kind: 'post', id });
+  renderPosts($('#post-detail-body'), [post]);
+  if (!$('#post-detail').open) $('#post-detail').showModal();
+}
+
+function appendPostCard(box, card) {
+  if (card?.type !== 'post') return;
+  box.append(card.unavailable
+    ? element('p', '内容已不可用', 'muted')
+    : button(card.label, () => showPost(card.id)));
+}
+
+async function showMember(person, source) {
+  const { user, relationship, posts, next } = await read('member/' + person.id);
+  if (relationship === 'self') return loadTab('profile');
+  $('#member-title').textContent = user.display_name;
+  const box = $('#member-public');
+  box.replaceChildren();
+  if (user.cover) box.append(image(user.cover, '', 'member-dialog-cover'));
+  if (user.avatar) box.append(image(user.avatar, '头像', 'avatar large'));
+  if (user.signature) box.append(element('p', user.signature));
+  if (relationship !== 'blocked') {
+    const dolls = element('a', '公开娃娃名片与穿搭');
+    dolls.href = 'atelier.html?section=dolls&owner=' + person.id;
+    box.append(dolls);
+  }
+  if (relationship === 'none') box.append(button('申请好友', () => requestFriend(user, source)));
+  if (relationship === 'outgoing') box.append(element('p', '好友申请已发送', 'muted'));
+  if (relationship === 'incoming') box.append(button('同意并聊天', async () => {
+    await write('friend', { peer_id: user.id, action: 'accept' });
+    await openChat({ id: user.id, title: user.display_name });
+  }));
+  if (relationship === 'friend') box.append(button('发消息', () => openChat({ id: user.id, title: user.display_name })));
+  if (relationship !== 'blocked') box.append(button('拜访小家', () => visitMember(user.id)));
+  const list = $('#member-posts');
+  renderPosts(list, posts);
+  let cursor = next;
+  const more = button('更多动态', async () => {
+    const result = await read('member/' + person.id + '?before=' + cursor);
+    renderPosts(list, result.posts, true);
+    cursor = result.next;
+    more.hidden = !cursor;
+  });
+  more.hidden = !cursor;
+  box.append(more);
+  if (!$('#member-dialog').open) $('#member-dialog').showModal();
+}
+
+async function visitMember(id) {
+  await read('world/visit/' + id);
+  location.href = 'world.html?home=' + encodeURIComponent(id);
+}
+
+let bodyQuery, bodyMore;
+function openBodyMatches() {
+  const profiles = state.profiles || [];
+  const select = $('#body-profile');
+  select.replaceChildren(new Option('手动选择娃体', ''));
+  for (const profile of profiles) select.add(new Option(profile.name, profile.id));
+  const preferred = localStorage.getItem('dollfit-active-profile');
+  select.value = profiles.find(row => row.id === preferred)?.id || profiles[0]?.id || '';
+  $('#body-manual').hidden = Boolean(select.value);
+  $('#body-matches').showModal();
+  if (select.value) return findBodyPeers();
+}
+
+async function findBodyPeers(append = false) {
+  if (!append) {
+    const form = new FormData($('#body-match-form'));
+    bodyQuery = new URLSearchParams();
+    for (const name of (form.get('profile') ? ['profile'] : ['brand','model','body_version'])) {
+      if (form.get(name)) bodyQuery.set(name,form.get(name));
+    }
+  }
+  const query = new URLSearchParams(bodyQuery);
+  if (append && bodyMore) query.set('before',bodyMore);
+  const data = await read('studio/body-matches?' + query);
+  const basis = [data.basis.brand,data.basis.model,data.basis.body_version].filter(Boolean).join(' · ');
+  $('#body-match-basis').textContent = data.mode === 'incomplete' ? '娃体资料不足，请切换到手动选择并填写型号。' :
+    (basis + (data.basis.body_version ? '' : ' · 未指定体型版本，详情请核对') + (data.dolls.length ? '' : ' · 暂无公开匹配'));
+  if (!append) {
+    const list = $('#body-matches-list');
+    list.replaceChildren();
+    for (const card of data.dolls) {
+      const row = element('article',undefined,'card');
+      if (card.cover) row.append(image(card.cover,'已公开的娃娃照片','avatar large'));
+      row.append(element('strong',card.name),element('p',[card.brand,card.model,card.body_version].filter(Boolean).join(' · ')),
+        button(card.owner.display_name + ' 的主页',()=>showMember(card.owner)));
+      list.append(row);
+    }
+  }
+  renderPosts($('#body-match-posts'),data.posts,append);
+  bodyMore = data.next;
+  $('#body-match-more').hidden = !bodyMore;
+}
+
+async function showNotices(kind, before) {
+  const visits = kind === 'visits', path = visits ? 'world/guestbook' : 'activity';
+  const data = await read(path + (before ? '?before=' + before : ''));
+  const box = $('#social-notice-list'), rows = visits ? data.notes : data.items;
+  $('#social-notice-title').textContent = visits ? '拜访留言' : '互动通知';
+  box.replaceChildren();
+  for (const item of rows) {
+    const row = element('article',undefined,'card');
+    row.append(element('strong',item.visitor || item.author),element('p',item.text));
+    if (visits) row.append(button('娃友主页',()=>showMember({id:item.visitor_id})));
+    else row.append(button('打开被评论的动态',()=>showPost(item.post_id)));
+    box.append(row);
+  }
+  if (!rows.length) box.append(element('p','暂时没有新内容。','muted'));
+  if (data.next) box.append(button('更早记录',()=>showNotices(kind,data.next)));
+  if (!$('#social-notices').open) $('#social-notices').showModal();
+  if (!before && rows.length && data.unread) await write(visits ? 'world/guestbook-read' : 'activity-read',{id:rows[0].id});
 }
 
 async function fileData(file) {
@@ -156,8 +282,9 @@ function renderPosts(container, posts, append = false) {
   for (const post of posts) {
     const card = element('article', undefined, 'card');
     const author = element('div', undefined, 'author');
-    if (post.author.avatar) author.append(image(post.author.avatar, '头像', 'avatar'));
-    author.append(element('strong', post.author.display_name), element('span', new Date(post.created_at * 1000).toLocaleString(), 'muted'));
+    const identity = button(post.author.display_name, () => showMember(post.author, post.id));
+    if (post.author.avatar) identity.prepend(image(post.author.avatar, '头像', 'avatar'));
+    author.append(identity, element('span', new Date(post.created_at * 1000).toLocaleString(), 'muted'));
     card.append(author, element('div', post.text, 'post-text'));
     const photos = element('div', undefined, 'photos');
     for (const src of post.photos) photos.append(image(src, '娃友分享的照片'));
@@ -167,17 +294,9 @@ function renderPosts(container, posts, append = false) {
       await write('like', { post_id: post.id, liked: !post.liked }); await loadTab();
     }));
     if (!post.mine) actions.append(button('私聊', () => openChat({ id: post.author.id, title: post.author.display_name })));
-    if (!post.mine) actions.append(button('加好友', async () => {
-      await write('friend', { peer_id: post.author.id, action: 'request' }); notice('好友申请已发送。');
-    }));
+    if (!post.mine) actions.append(button('加好友', () => requestFriend(post.author, post.id)));
+    if (container.id !== 'post-detail-body') actions.append(button('查看动态', () => showPost(post.id)));
     if (state.features?.personal_library) {
-      const open = async () => {
-        const result = await read('post/' + post.id);
-        await write('library/visit', { kind: 'post', id: post.id });
-        renderPosts($('#post-detail-body'), [result.post]);
-        if (!$('#post-detail').open) $('#post-detail').showModal();
-      };
-      if (container.id !== 'post-detail-body') actions.append(button('查看动态', open));
       const save = button('收藏动态', async () => {
         const current = await read('library?' + new URLSearchParams({ kind: 'post', id: post.id }));
         const result = await write('library/save', { kind: 'post', id: post.id, saved: !current.saved });
@@ -236,15 +355,18 @@ async function loadFeed(append = false) {
 }
 
 async function conversations() {
-  const [direct, groups, shopping] = await Promise.all([
+  const [direct, groups, shopping, activity, visits] = await Promise.all([
     read('conversations'), read('groups').catch(() => ({ groups: [] })), request('catalog/shopping-inbox').catch(() => null),
+    read('activity').catch(()=>null),read('world/guestbook-unread').catch(()=>null),
   ]);
   conversationRows = direct.conversations.map(row => ({
     ...row, name: row.display_name, id: row.peer_id, snippet: row.text, created: row.created_at,
   })).concat(groups.groups.map(row => ({ ...row, name: row.title, group: true, snippet: '群聊', created: row.created_at })))
     .sort((a, b) => b.created - a.created);
   $('#web-shopping-link').textContent = '购物消息' + (shopping?.unread ? ' · ' + shopping.unread + ' 条未读' : '');
-  const unread = conversationRows.reduce((total, row) => total + (row.unread || 0), shopping?.unread || 0);
+  $('#open-activity').textContent = '互动通知' + (activity?.unread ? ' · ' + activity.unread : '');
+  $('#open-visits').textContent = '拜访留言' + (visits?.unread ? ' · ' + visits.unread : '');
+  const unread = conversationRows.reduce((total, row) => total + (row.unread || 0), (shopping?.unread || 0)+(activity?.unread || 0)+(visits?.unread || 0));
   $('#community-unread').hidden = !unread;
   $('#community-unread').textContent = unread > 99 ? '99+' : unread;
   drawConversations();
@@ -275,10 +397,15 @@ async function contacts() {
     for (const person of people) {
       const row = element('div', person.display_name, 'row');
       row.append(button(label, async () => {
-        if (action === 'accept') await write('friend', { peer_id: person.id, action });
+        if (action === 'accept') {
+          await write('friend', { peer_id: person.id, action });
+          await openChat({ id: person.id, title: person.display_name });
+        }
         else await write('block', { peer_id: person.id, blocked: false });
         await contacts();
       }));
+      if (person.greeting) row.append(element('p', person.greeting));
+      appendPostCard(row, person.card);
       box.append(row);
     }
   }
@@ -294,6 +421,7 @@ function drawFriends() {
     for (const person of group.people) {
       const row = element('div', person.label, 'row');
       row.append(button('发消息', () => openChat({ id: person.id, title: person.label })));
+      row.append(button('拜访小家', () => visitMember(person.id)));
       row.append(button('拉黑', async () => { await write('block', { peer_id: person.id, blocked: true }); await contacts(); }));
       block.append(row);
     }
@@ -323,6 +451,7 @@ function renderMessages() {
     line.append(element('span', message.sender?.display_name || (message.mine ? '我' : thread.title), 'muted'));
     if (message.text) line.append(element('div', message.text, 'bubble'));
     if(message.card?.type==='tailoring'){const link=element('a','打开定制需求与进度','bubble');link.href='atelier.html?section=requests&id='+message.card.id;line.append(link);}
+    appendPostCard(line, message.card);
     if (message.photo) line.append(image(message.photo, '聊天图片', 'chat-image'));
     box.append(line);
   }
@@ -335,11 +464,23 @@ async function pollChat(earlier = false) {
   const selected = thread;
   try {
     const cursor = earlier ? history[0]?.id : history.at(-1)?.id;
-    const path = (selected.group ? 'group-messages/' : 'messages/') + selected.id + (cursor ? (earlier ? '?before=' : '?after=') + cursor : '');
+    const query = new URLSearchParams();
+    if (cursor) query.set(earlier ? 'before' : 'after', cursor);
+    const ids = selected.group ? [] : history.filter(message => message.card?.type === 'post' && !message.card.unavailable).slice(-100).map(message => message.id);
+    if (ids.length) query.set('cards', ids.join(','));
+    const path = (selected.group ? 'group-messages/' : 'messages/') + selected.id + '?' + query;
     const result = await read(path);
     if (thread !== selected) return;
     if (earlier || !cursor) moreHistory = result.more;
-    if (result.messages.length) {
+    let cardsChanged = false;
+    for (const message of history) {
+      const fresh = result.cards?.[message.id];
+      if (fresh?.unavailable && !message.card.unavailable) {
+        message.card = fresh;
+        cardsChanged = true;
+      }
+    }
+    if (result.messages.length || cardsChanged) {
       history = earlier ? result.messages.concat(history) : history.concat(result.messages);
       renderMessages();
       if (!earlier) $('#chat-history').scrollTop = $('#chat-history').scrollHeight;
@@ -413,8 +554,20 @@ $('#search-form').onsubmit = event => {
   event.preventDefault(); act($('#search-form button'), async () => {
     const result = await read('people?name=' + encodeURIComponent($('#search-name').value.trim()));
     const box = $('#search-result'); box.replaceChildren(element('p', result.user.display_name));
-    box.append(button('申请好友', async () => { await write('friend', { peer_id: result.user.id, action: 'request' }); notice('好友申请已发送。'); }));
+    box.append(button('申请好友', () => requestFriend(result.user)));
     box.append(button('私聊', () => openChat({ id: result.user.id, title: result.user.display_name })));
+  });
+};
+$('#friend-form').onsubmit = event => {
+  event.preventDefault();
+  const target = friendTarget;
+  if (!target) return;
+  act(event.submitter, async () => {
+    const details = { peer_id: target.person.id, action: 'request', greeting: $('#friend-greeting').value };
+    if (target.postId && $('#friend-include').checked) details.post_id = target.postId;
+    await write('friend', details);
+    $('#friend-dialog').close();
+    notice('好友申请已发送。');
   });
 };
 $('#chat-form').onsubmit = event => {
@@ -471,6 +624,12 @@ $('#cover-file').onchange = () => act(null, async () => {
   $('#cover-preview').hidden = false;
 });
 $('#conversation-search').oninput = drawConversations;
+$('#open-body-matches').onclick = () => act(null,openBodyMatches);
+$('#body-profile').onchange = () => { $('#body-manual').hidden = Boolean($('#body-profile').value); };
+$('#body-match-form').onsubmit = event => { event.preventDefault(); act(event.submitter,()=>findBodyPeers()); };
+$('#body-match-more').onclick = () => act(null,()=>findBodyPeers(true));
+$('#open-activity').onclick = () => act(null,()=>showNotices('activity'));
+$('#open-visits').onclick = () => act(null,()=>showNotices('visits'));
 $('#friend-filter').oninput = drawFriends;
 document.querySelectorAll('[data-library]').forEach(button => button.onclick = () => act(button, () => showLibrary(button.dataset.library)));
 document.querySelectorAll('[data-library-kind]').forEach(button => button.onclick = () => act(button, async () => {
@@ -497,10 +656,8 @@ bootstrap().then(async () => {
   const post = new URLSearchParams(location.search).get('post');
   await loadTab(location.hash.slice(1) || 'feed');
   if (tab === 'feed') conversations().catch(() => {});
+  if (new URLSearchParams(location.search).get('notice') === 'visits') await showNotices('visits');
   if (post && /^\d+$/.test(post)) {
-    const result = await read('post/' + post);
-    await write('library/visit', { kind: 'post', id: post });
-    renderPosts($('#post-detail-body'), [result.post]);
-    $('#post-detail').showModal();
+    await showPost(post);
   }
 }).catch(error => notice(error.message, true));

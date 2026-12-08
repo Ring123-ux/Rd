@@ -1,0 +1,21 @@
+<view class="content">
+  <view class="card">
+    <picker range="{{options}}" value="{{selected}}" bindchange="choose"><view>{{options[selected] || '选择娃娃'}} ▾</view></picker>
+    <view wx:if="{{!selected}}">
+      <input data-field="brand" bindinput="input" value="{{brand}}" placeholder="品牌" maxlength="60"/>
+      <input data-field="model" bindinput="input" value="{{model}}" placeholder="娃体型号" maxlength="80"/>
+      <input data-field="body_version" bindinput="input" value="{{body_version}}" placeholder="体型版本" maxlength="60"/>
+    </view>
+    <button class="primary" bindtap="apply" loading="{{busy}}">查找</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{basis}}" class="card muted">{{basis}}</view>
+  <view wx:for="{{cards}}" wx:key="id" class="card">
+    <text class="section-title">{{item.name}}</text><view class="muted">{{item.body}}</view>
+    <button class="secondary" bindtap="openDoll" data-id="{{item.id}}">公开名片与穿搭</button>
+    <button class="link-button" bindtap="openMember" data-id="{{item.owner.id}}">{{item.owner.display_name}}的主页 ›</button>
+  </view>
+  <view wx:if="{{posts.length}}" class="section-title">公开穿搭</view>
+  <button wx:for="{{posts}}" wx:key="id" class="card" bindtap="openPost" data-id="{{item.id}}" data-author="{{item.author.id}}">{{item.author.label}} · {{item.text || '娃衣穿搭'}} ›</button>
+  <button wx:if="{{more}}" class="secondary" bindtap="more">更多穿搭</button>
+</view>

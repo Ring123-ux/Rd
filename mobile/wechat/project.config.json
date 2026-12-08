@@ -28,7 +28,20 @@
   },
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "value": "assets/town-felt/buildings.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/furniture-cream.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/room-cream-oak.webp",
+        "type": "file"
+      }
+    ],
     "include": []
   },
   "editorSetting": {}

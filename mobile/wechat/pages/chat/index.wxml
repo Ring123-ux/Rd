@@ -13,6 +13,8 @@
         <view class="message-body">
           <text class="sender-name" wx:if="{{groupId && !item.mine}}">{{item.sender.label}}</text>
           <button wx:if="{{item.card.type === 'tailoring'}}" class="link-button" data-id="{{item.card.id}}" bindtap="openBrief">打开定制需求与进度 ›</button>
+          <text wx:if="{{item.card.type === 'post' && item.card.unavailable}}" class="muted">内容已不可用</text>
+          <button wx:elif="{{item.card.type === 'post' && item.card.id}}" class="link-button" data-id="{{item.card.id}}" bindtap="openPost">查看来源动态 ›</button>
           <text wx:if="{{item.text}}" selectable class="bubble">{{item.text}}</text>
           <image wx:if="{{item.photoSrc}}" class="message-photo" src="{{item.photoSrc}}" mode="widthFix" bindtap="previewPhoto" data-src="{{item.photoSrc}}"/>
           <button wx:elif="{{item.photo}}" class="link-button" bindtap="loadImages">加载图片</button>

@@ -27,6 +27,22 @@ function forMode(local) {
     studioRead: (path) => read('studio/' + path),
     studioWrite: (path, body, key) => write('studio/' + path, body, key),
     filteredFeed: (params) => read('feed?' + params),
+    async post(id, author) {
+      try {
+        return (await read('post/' + encodeURIComponent(id))).post;
+      } catch (error) {
+        if (error.status !== 404 || !author) throw error;
+        const previous = await read('member/' + encodeURIComponent(author) + '?before=' + (Number(id) + 1));
+        const post = previous.posts.find(row => row.id === Number(id));
+        if (!post) throw error;
+        return post;
+      }
+    },
+    library: (collection, kind, offset = 0) => read('library?collection=' + collection + '&kind=' + kind + '&offset=' + offset),
+    saved: (kind, id) => read('library?kind=' + kind + '&id=' + encodeURIComponent(id)),
+    saveItem: (kind, id, saved) => write('library/save', { kind, id, saved }),
+    visitItem: (kind, id) => write('library/visit', { kind, id }),
+    clearHistory: kind => write('library/clear', { kind }),
     publishLook: (body, key) => write('post', body, key),
     feed: (before) => read('feed' + (before ? '?before=' + before : '')),
     publish: (text, photos, key) => write('post', { text, photos }, key),
@@ -56,14 +72,17 @@ function forMode(local) {
     readGroup: (id, message) => write('group-read', { group_id: id, message_id: message }),
     conversations: () => read('conversations'),
     contacts: () => read('contacts'),
+    activity: (before) => read('activity' + (before ? '?before=' + before : '')),
+    readActivity: (id) => write('activity-read', { id }),
     findUser: (name) => read('people?name=' + encodeURIComponent(name)),
     member: (peer, before) => read('member/' + encodeURIComponent(peer) + (before ? '?before=' + before : '')),
     saveMember: (profile) => write('member-settings', profile),
-    friend: (peer, action) => write('friend', { peer_id: peer, action }),
+    friend: (peer, action, context) => write('friend', { ...context, peer_id: peer, action }),
     block: (peer, blocked) => write('block', { peer_id: peer, blocked }),
-    messages(peer, after, before) {
-      const range = after ? '?after=' + after : before ? '?before=' + before : '';
-      return read('messages/' + encodeURIComponent(peer) + range);
+    messages(peer, after, before, cards = []) {
+      const query = [after ? 'after=' + after : before ? 'before=' + before : '',
+        cards.length ? 'cards=' + cards.join(',') : ''].filter(Boolean).join('&');
+      return read('messages/' + encodeURIComponent(peer) + (query ? '?' + query : ''));
     },
     send: (peer, text, key, photo) => write('send', { peer_id: peer, text, photo }, key),
     markRead: (peer, id) => write('read', { peer_id: peer, message_id: id }),
@@ -88,8 +107,14 @@ function groupChatUrl(id, local) {
   return '/pages/chat/index?group=' + encodeURIComponent(id) + '&local=' + Number(local);
 }
 
-function memberUrl(peer, local) {
-  return '/pages/member/index?peer=' + encodeURIComponent(peer) + '&local=' + Number(local);
+function memberUrl(peer, local, post, request = false) {
+  return '/pages/member/index?peer=' + encodeURIComponent(peer) + '&local=' + Number(local) +
+    (post ? '&post=' + encodeURIComponent(post) : '') + (request ? '&request=1' : '');
+}
+
+function postUrl(id, author, local = false) {
+  return '/pages/post/index?id=' + encodeURIComponent(id) +
+    '&author=' + encodeURIComponent(author || '') + '&local=' + Number(local);
 }
 
 function navigate(url) {
@@ -102,6 +127,12 @@ function navigate(url) {
       wx.showToast({ title, icon: 'none', duration: 2800 });
     },
   });
+}
+
+async function visitHome(api, peer) {
+  const visit = await api.worldRead('visit/' + encodeURIComponent(peer));
+  wx.setStorageSync('dollfit-town-open-home', { owner:visit.owner_id });
+  wx.switchTab({ url:'/pages/world/index' });
 }
 
 function addEmoji(value, emoji, limit) {
@@ -180,5 +211,5 @@ async function removeComment(page, api, post, comment) {
     [path + '.comment_count']: result.comment_count });
 }
 
-module.exports = { groupChatUrl, forMode, isDevtools, keyFor, formatTime, chatUrl, memberUrl, navigate, addEmoji,
+module.exports = { groupChatUrl, forMode, isDevtools, keyFor, formatTime, chatUrl, memberUrl, postUrl, navigate, visitHome, addEmoji,
   displayUser, displayPosts, loadPostPhotos, previewImage, loadEarlierComments, confirmCommentDelete, removeComment };

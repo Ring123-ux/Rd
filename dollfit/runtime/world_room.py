@@ -5,6 +5,7 @@ from .world_town import DATA
 
 WIDTH, HEIGHT = DATA['room']['width'], DATA['room']['height']
 ENTRY = tuple(DATA['room']['entry'])
+REFERENCE = DATA['room']['reference']
 
 CATALOG = {'bed': {'name': '森林好梦床', 'w': 4, 'h': 4, 'height': 3, 'solid': True, 'category': 'bedroom'},
  'wardrobe': {'name': '百叶衣橱',
@@ -156,12 +157,16 @@ WALLS = ('cream','sage','rose','sky')
 FLOORS = ('oak', 'walnut', 'ivory', 'honey', 'tile', 'terracotta')
 
 
-def default():
+def legacy_default():
     entries=[('bed',3,3),('wardrobe',16,2),('bookcase',10,3),('desk',3,11),('mailbox',18,11),
              ('rug',9,7),('sofa',5,7),('table',13,9),('plant',21,3),('plant',21,13),('flowers',2,9),('lamp',8,3),
              ('kitchen',16,7),('fridge',21,7),('armchair',8,11),('nightstand',8,5),('pothos',8,5),('tablelamp',9,5),('books',4,11),('mug',14,9),('catbed',18,14),('catfood',20,14)]
     return {'items':[{'id':f'default-{i}','type':t,'x':x,'y':y,'rotation':0,'tone':'sage' if t in ('sofa','bed') else 'cream'}
                      for i,(t,x,y) in enumerate(entries)],'wall':'cream','floor':'oak'}
+
+
+def default():
+    return {'items': [dict(item) for item in REFERENCE['items']], 'wall': 'cream', 'floor': 'oak'}
 
 
 def dimensions(item):
@@ -213,4 +218,5 @@ def validate(value,occupied=()):
 
 
 def load(row):
-    return json.loads(row['layout']) if row['layout'] else default()
+    layout = json.loads(row['layout']) if row['layout'] else None
+    return default() if layout is None or layout == legacy_default() else layout

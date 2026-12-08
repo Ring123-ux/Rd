@@ -9,15 +9,23 @@
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const key = (s) =>
     s.room + (s.room === "city" ? ":" + (s.neighborhood || 0) : "");
+  const roomArt = Town.room.reference;
+  function worldPoint(s, x, y) {
+    if (s.room === "city" || !roomArt) return [x-y,(x+y)*.5];
+    const { axisX, axisY, unit } = roomArt;
+    return [((x-1)*axisX[0]+(y-1)*axisY[0])/unit,
+            ((x-1)*axisX[1]+(y-1)*axisY[1])/unit];
+  }
   function bounds(s) {
     return s.room === "city"
       ? {
-          left: -Town.height - 3,
-          right: Town.width + 3,
-          top: -7,
-          bottom: (Town.width + Town.height) / 2 + 4,
+          left: -Town.illustration.origin[0] / Town.illustration.unit,
+          right: (Town.illustration.size[0] - Town.illustration.origin[0]) / Town.illustration.unit,
+          top: -Town.illustration.origin[1] / Town.illustration.unit,
+          bottom: (Town.illustration.size[1] - Town.illustration.origin[1]) / Town.illustration.unit,
         }
-      : { left: -Town.room.height - 1, right: Town.room.width + 1, top: -6, bottom: (Town.room.width + Town.room.height) / 2 + 2 };
+      : { left:-roomArt.origin[0]/roomArt.unit, right:(roomArt.size[0]-roomArt.origin[0])/roomArt.unit,
+          top:-roomArt.origin[1]/roomArt.unit, bottom:(roomArt.size[1]-roomArt.origin[1])/roomArt.unit };
   }
   function initial(s) {
     const b = bounds(s);
@@ -42,12 +50,20 @@
       v,
       ox,
       oy,
+      reference:s.room === "city" ? null : roomArt,
       project(x, y, z = 0) {
-        return [ox + (x - y) * u, oy + (x + y) * v - z * u];
+        const [a,b] = worldPoint(s,x,y);
+        return [ox+a*u, oy+(b-z)*u];
       },
       at(px, py) {
         const a = (px - ox) / u,
           b = (py - oy) / v;
+        if (s.room !== "city") {
+          const { axisX:[ax,ay], axisY:[bx,by], unit } = roomArt;
+          const determinant = ax*by-ay*bx, sx = a*unit, sy = b*unit/2;
+          return [Math.floor(1+(sx*by-sy*bx)/determinant+1e-9),
+                  Math.floor(1+(ax*sy-ay*sx)/determinant+1e-9)];
+        }
         return [Math.floor((a + b) / 2 + 1e-9), Math.floor((b - a) / 2 + 1e-9)];
       },
     };
@@ -99,8 +115,8 @@
           (height - pad * 2) / ((r[2] + r[3]) / 2 + 8),
         );
         view.zoom = clamp(unit / base.u, MIN_ZOOM, MAX_ZOOM);
-        view.cx = r[0] - r[1] + (r[2] - r[3]) / 2;
-        view.cy = (r[0] + r[1]) / 2 + (r[2] + r[3]) / 4 - 2;
+        [view.cx,view.cy] = worldPoint(s,r[0]+r[2]/2,r[1]+r[3]/2);
+        view.cy -= 2;
         constrain(s, view);
       },
       reset(s) {
@@ -108,9 +124,8 @@
       },
       locate(s) {
         const view = get(s);
-        view.cx = s.x - s.y;
-        view.cy = (s.x + s.y) / 2;
-        view.zoom = Math.max(view.zoom, s.room === "city" ? 6 : 1.6);
+        [view.cx,view.cy] = worldPoint(s,s.x,s.y);
+        view.zoom = Math.max(view.zoom, s.room === "city" ? 2.4 : 1.6);
         constrain(s, view);
       },
       clear() {

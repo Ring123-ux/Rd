@@ -103,8 +103,8 @@ def test_old_addresses_are_migrated_once_and_all_doors_connect_to_main_paths(cli
         conn.execute('DELETE FROM world_addresses WHERE owner_id=?',(alice['id'],))
         conn.execute('DELETE FROM world_homes WHERE owner_id=?',(alice['id'],))
     spawn = town.DATA['spawn']
-    assert town.DATA['version'] == 2 and len(town.DATA['lots']) == 18
+    assert town.DATA['version'] == 3 and len(town.DATA['lots']) == 19
     for px,py in town.DATA['lots']:
-        assert world.route_distance('city',spawn,(px+2,py+4)) is not None
+        assert world.route_distance('city',spawn,(px,py)) is not None
     for point in town.DATA['places']:
         assert world.route_distance('city',spawn,point['target']) is not None, point
