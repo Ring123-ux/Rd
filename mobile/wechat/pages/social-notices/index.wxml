@@ -1,0 +1,10 @@
+<view class="content">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{!items.length && !busy && !error}}" class="card muted">暂时没有新内容。</view>
+  <view wx:for="{{items}}" wx:key="id" class="card">
+    <text class="section-title">{{item.name}}</text><view class="muted">{{item.time}}</view>
+    <view>{{item.text}}</view>
+    <button class="link-button" data-post="{{item.post_id}}" data-visitor="{{item.visitor_id}}" bindtap="open">{{item.post_id ? '打开被评论的动态' : '查看娃友主页'}} ›</button>
+  </view>
+  <button wx:if="{{more}}" class="secondary" bindtap="more">更早记录</button>
+</view>

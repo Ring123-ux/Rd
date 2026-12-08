@@ -1,0 +1,1 @@
+(function(root,data){if(typeof module==="object"&&module.exports)module.exports=data;else root.DollFeltInterior=data;})(typeof window==="object"?window:this,{"url":"/assets/town-felt/interior.webp","frames":{"window":[90,12,240,196],"stitch":[553,5,150,203],"rug":[69,243,281,159],"sewing":[523,214,210,201]}});

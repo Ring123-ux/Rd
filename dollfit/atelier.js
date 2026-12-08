@@ -302,7 +302,7 @@ function updateAccount() {
   $("#studio-content").hidden = false;
   $("#login-needed").hidden = !!account.user;
   $("#header-account").textContent = account.user
-    ? "你好，" + (account.user.name || "娃友")
+    ? "你好，" + (account.user.display_name || account.user.name || "娃友")
     : "登录 / 注册";
   $("#hero-action-hint").textContent = account.user
     ? "为它记录一套新穿搭。"
@@ -1394,7 +1394,7 @@ $("#login-entry").onclick = () =>
   openAuth("使用原网站账号登录，或凭邀请码注册");
 $("#header-account").onclick = () =>
   account.user
-    ? toast("当前已登录：" + account.user.name + "。可在社区页退出登录。")
+    ? toast("当前已登录：" + (account.user.display_name || account.user.name) + "。可在社区页退出登录。")
     : openAuth("使用原网站账号登录，或凭邀请码注册");
 $("#studio-retry").onclick = () => {
   if (retryTask) work($("#studio-retry"), retryTask);

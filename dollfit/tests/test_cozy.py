@@ -59,6 +59,21 @@ def test_layout_rugs_can_overlap_but_solid_furniture_and_doors_cannot():
     with pytest.raises(ValueError):room.validate(value)
     with pytest.raises(ValueError):room.validate({'items':[],'floor':'not-a-floor','wall':'cream'})
 
+def test_existing_home_can_save_furniture_on_the_expanded_floor(client):
+    account(client)
+    token, state = join(client)
+    old = state['visiting']['room_layout']
+    plant = dict(id='new-corner', type='plant', x=room.WIDTH-2, y=room.HEIGHT-2,
+                 rotation=0, tone='sage')
+    assert plant['x'] >= 23 and plant['y'] >= 17
+    updated = {**old, 'items': [*old['items'], plant]}
+    response = command(client, token, 'room-save', layout=updated, revision=0)
+    assert response.status_code == 200, response.text
+    assert response.json()['room_layout'] == updated
+    occupied_door = {**plant, 'x': room.ENTRY[0]}
+    assert command(client, token, 'room-save', revision=1,
+                   layout={**old, 'items': [*old['items'], occupied_door]}).status_code == 400
+
 def sheet():
     image=Image.new('RGB',(1024,1536),'white');d=ImageDraw.Draw(image)
     for x,y in [(0,0),(512,0),(0,768),(512,768)]:

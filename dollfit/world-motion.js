@@ -21,6 +21,21 @@
     }
     return { ...precise(s), players: (s.players || []).map(precise) };
   }
+  function peerPosition(peer, now, immediate = false) {
+    const ratio = immediate ? 1 : Math.max(0,Math.min(1,(now-peer.at)/peer.duration));
+    return {
+      x: peer.fromX + (peer.x-peer.fromX)*ratio,
+      y: peer.fromY + (peer.y-peer.fromY)*ratio,
+      moving: ratio<1 && Math.hypot(peer.x-peer.fromX,peer.y-peer.fromY)>.02,
+    };
+  }
+  function peerSample(previous, next, now) {
+    const origin = previous ? peerPosition(previous,now) : next;
+    const seconds = Math.hypot(origin.x-next.x,origin.y-next.y) / SPEED;
+    const duration = previous ? Math.min(900,Math.max(320,now-previous.at,seconds*1000)) : 320;
+    if (seconds > 1.7) return {fromX:next.x,fromY:next.y,x:next.x,y:next.y,at:now,duration};
+    return {fromX:origin.x,fromY:origin.y,x:next.x,y:next.y,at:now,duration};
+  }
   function create(s) {
     let room,
       x,
@@ -260,5 +275,5 @@
       ack,
     };
   }
-  return { create, snapshot, STEP_MS };
+  return { create, snapshot, STEP_MS, peerPosition, peerSample };
 });

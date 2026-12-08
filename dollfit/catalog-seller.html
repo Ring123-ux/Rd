@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fff8f1">
+  <title>商品管理 · 娃衣小筑</title>
+  <link rel="stylesheet" href="section-navigation.css?v=20261204-catalog">
+  <link rel="stylesheet" href="catalog.css?v=20261204-catalog">
+  <script defer src="catalog-ui.js?v=20261204-catalog"></script>
+  <script defer src="catalog-seller.js?v=20261204-catalog"></script>
+</head>
+<body class="catalog-page">
+  <header class="site-subpage-header">
+    <div class="site-subpage-bar">
+      <a class="site-subpage-brand" href="index.html" aria-label="娃衣小筑首页"><img src="assets/companion.svg" alt="">娃衣小筑</a>
+      <nav class="site-subpage-nav" aria-label="主导航">
+        <a href="index.html">首页</a><a href="shop.html">逛娃衣</a><a href="atelier.html?section=makers">手作工作室</a>
+      </nav>
+      <a class="site-subpage-account" href="community.html">账号</a>
+    </div>
+  </header>
+  <main class="catalog-shell seller-shell">
+    <h1>商品管理</h1>
+    <p id="seller-status" class="catalog-status" role="status" hidden></p>
+    <section class="catalog-card access-card" id="seller-access" hidden>
+      <h2>商家权限</h2>
+      <form id="merchant-form">
+        <label>网站用户名<input name="username" maxlength="32" required placeholder="输入账号用户名"></label>
+        <label>操作<select name="active"><option value="true">开通商家权限</option><option value="false">停用并下架商品</option></select></label>
+        <button class="catalog-button primary" type="submit">保存权限</button>
+      </form>
+    </section>
+    <section id="seller-denied" class="catalog-card access-card" hidden>
+      <h2 id="denied-title"></h2><p id="denied-copy"></p>
+      <a id="seller-login" class="catalog-button primary" href="community.html" hidden>登录网站账号</a>
+    </section>
+    <div id="seller-workspace" class="seller-layout" hidden>
+      <aside class="catalog-card seller-sidebar">
+        <div class="seller-card-head"><h2>我的商品</h2><button id="new-product" type="button" class="catalog-button primary">新建草稿</button></div>
+        <p id="seller-empty" hidden>还没有商品。可以先创建草稿。</p>
+        <div id="seller-products" class="seller-products"></div>
+      </aside>
+      <form id="product-form" class="catalog-card seller-editor">
+        <div class="seller-card-head"><h2 id="seller-product-title">新建草稿</h2><span id="seller-product-state" class="pill">草稿</span></div>
+        <label>商品名称<input name="title" maxlength="100" placeholder="例如：蔷薇奶油裙"></label>
+        <label>商品介绍<textarea name="description" rows="3" maxlength="2500" placeholder="款式、面料及套装内容"></textarea></label>
+        <label>尺码说明<textarea name="size_guide" rows="2" maxlength="1000" placeholder="实测尺寸、松量或穿脱说明"></textarea></label>
+        <section class="seller-editor-part">
+          <div class="seller-card-head"><h3>商品照片</h3><label class="catalog-button choose-photo">上传照片<input id="product-images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label></div>
+          <p class="catalog-note">最多 4 张，每张 4 MB 以内。第一张用作封面。</p>
+          <div id="seller-photos" class="seller-photos"></div>
+        </section>
+        <section class="seller-editor-part">
+          <div class="seller-card-head"><h3>规格和库存</h3><button id="add-variant" class="catalog-button" type="button">＋ 添加规格</button></div>
+          <div id="seller-variants"></div>
+        </section>
+        <div class="seller-actions">
+          <button id="save-product" class="catalog-button primary" type="submit">保存草稿</button>
+          <a id="preview-product" class="catalog-button" target="_blank" rel="noopener" hidden>预览商品</a>
+          <button id="list-product" class="catalog-button" type="button" hidden>上架</button>
+          <button id="unlist-product" class="catalog-button" type="button" hidden>下架</button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <template id="variant-template">
+    <section class="variant-editor">
+      <div class="variant-fields">
+        <label>规格名称<input data-field="label" required maxlength="60" placeholder="例如：粉色 · 20 cm"></label>
+        <label>价格（元）<input data-field="price" required type="number" min=".01" max="999999.99" step=".01"></label>
+        <label>库存<input data-field="stock" required type="number" min="0" max="999999" step="1"></label>
+        <button class="catalog-button remove-variant" type="button">移除规格</button>
+      </div>
+      <div class="seller-card-head fit-head"><h4>适配娃体</h4><button class="catalog-button add-fit" type="button">＋ 添加娃体</button></div>
+      <div class="variant-fits"></div>
+    </section>
+  </template>
+  <template id="fit-template">
+    <div class="fit-fields">
+      <label>娃体类型<input data-fit="family" maxlength="80" placeholder="棉花娃娃 / BJD"></label>
+      <label>品牌<input data-fit="brand" maxlength="80"></label>
+      <label>具体型号<input data-fit="model" maxlength="80"></label>
+      <label>体型版本<input data-fit="version" maxlength="80"></label>
+      <button class="catalog-button remove-fit" type="button">移除娃体</button>
+    </div>
+  </template>
+</body>
+</html>

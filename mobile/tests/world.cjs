@@ -72,7 +72,7 @@ function load(api = {}, wxOverrides = {}) {
                 ? map
                 : name.endsWith("/world-motion")
                   ? Motion
-                  : { forMode: () => api },
+                  : { isDevtools: () => false, forMode: () => api },
     },
   );
   const p = {
@@ -183,6 +183,33 @@ test("native WXML conditions are bound expressions, so hidden sheets cannot cove
   assert.ok(matches.every((m) => m[1].startsWith("{{") && m[1].endsWith("}}")));
 });
 
+test("native town rebinds the visible canvas after switching tabs", async () => {
+  const p = load({ bootstrap: async () => ({ user: { id: owner } }) }, {
+    getWindowInfo: () => ({ pixelRatio: 2 }),
+    getStorageSync: () => null,
+  });
+  const pending = [];
+  p.createSelectorQuery = () => ({
+    select() { return this; },
+    fields() { return this; },
+    exec(done) { pending.push(done); },
+  });
+  p.paint = () => {};
+  p.animate = () => {};
+  p.onReady();
+  p.onHide();
+  const row = { width: 390, height: 510, node: { getContext: () => ({ scale() {} }) } };
+  pending.shift()([row]);
+  assert.equal(p.canvas, undefined);
+  p.onShow();
+  pending.shift()([row]);
+  assert.equal(p.canvas, row.node);
+  assert.equal(p.data.ready, true);
+  assert.equal(row.node.width, 780);
+  assert.equal(p.scene.room, "home:" + owner);
+  await settle();
+});
+
 test("native offline walking does not pretend house settings were saved", () => {
   const p = load();
   p.netOffline = true;
@@ -194,16 +221,18 @@ test("native offline walking does not pretend house settings were saved", () => 
   assert.ok(Math.abs(p.scene.x - 10) < 1e-8);
 });
 
-test("native test entry needs only a nickname and then opens the owned home", async () => {
+test("native test entry needs only a nickname and opens the street", async () => {
   let named = "";
   const p = load({
     enterTest: async (nickname) => {
       named = nickname;
-      return { user: { id: owner } };
+      return { user: { id: owner }, features: { town_map_version: map.town.version } };
     },
-    worldWrite: async (action) => {
+    worldWrite: async (action, body) => {
       assert.equal(action, "join");
-      return state();
+      assert.equal(body.room, "city");
+      const [x,y] = map.town.spawn;
+      return { ...state(), room: "city", x, y, visiting: null };
     },
   });
   p.account = { test_entry: true, user: null };
@@ -212,6 +241,7 @@ test("native test entry needs only a nickname and then opens the owned home", as
   assert.equal(named, "棉花糖");
   assert.equal(p.data.intro, false);
   assert.equal(p.data.signed, true);
+  assert.equal(p.scene.room, "city");
 });
 test("native empty nickname does not create an account or move to a password form", async () => {
   let requests = 0;
@@ -405,8 +435,9 @@ test("native backgrounding cancels the joystick and returns its thumb to the cen
 });
 test("native town guide views and walks to a destination without calling a generation API", async () => {
   const p = load();
-  p.scene = { ...p.scene, room: "city", x: 21, y: 32, visiting: null };
-  p.scene.players[0] = { ...p.scene.players[0], x: 21, y: 32 };
+  const [startX,startY]=map.town.spawn;
+  p.scene = { ...p.scene, room: "city", x: startX, y: startY, visiting: null };
+  p.scene.players[0] = { ...p.scene.players[0], x: startX, y: startY };
   p.motion.reset(p.scene);
   p.openPlaces();
   assert.equal(p.data.townPlaces.length, 4);
@@ -418,13 +449,14 @@ test("native town guide views and walks to a destination without calling a gener
   await p.visitPlace({
     currentTarget: { dataset: { id: "park", walk: true } },
   });
-  p.advance(160 * 140);
-  assert.equal(p.scene.x, 78);
-  assert.equal(p.scene.y, 36);
+  p.advance(72000);
+  const [x, y] = map.town.places.find(place => place.id === "park").target;
+  assert.equal(p.scene.x, x);
+  assert.equal(p.scene.y, y);
 });
-test('native city entry focuses self and later movement leaves the camera alone',async()=>{
- const p=load();p.live=false;await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);assert.ok(p.camera.get(p.scene).zoom>=6);
+test('native city entry uses the painted map spawn and keeps the camera independent',async()=>{
+ const p=load();p.live=false;await p.enter('city');assert.deepEqual([p.scene.x,p.scene.y],map.town.spawn);assert.equal(p.camera.get(p.scene).zoom,1);
  p.camera.pan(p.scene,390,650,50,20);const view={...p.camera.get(p.scene)};
  p.startMove({currentTarget:{dataset:{direction:'left'}}});p.advance(160);p.stopMove();assert.deepEqual(p.camera.get(p.scene),view);
- await p.enter('home:preview');await p.enter('city');assert.equal(p.camera.get(p.scene).cx,-11);
+ await p.enter('home:preview');await p.enter('city');assert.deepEqual([p.scene.x,p.scene.y],map.town.spawn);assert.deepEqual(p.camera.get(p.scene),view);
 });

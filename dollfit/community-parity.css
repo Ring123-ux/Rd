@@ -1,0 +1,23 @@
+.community-page #feed{padding-bottom:90px}
+.community-float{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;width:min(100% - 30px,880px);transform:translateX(-50%);display:flex;justify-content:center;align-items:center;z-index:4;pointer-events:none;transition:opacity .16s,transform .16s,visibility .16s}
+.community-float.is-scrolling{visibility:hidden;opacity:0;transform:translate(-50%,7px)}
+.community-float button{pointer-events:auto;min-height:45px;border-radius:17px;box-shadow:0 5px 22px #502d3a28}
+.community-float.is-scrolling button{pointer-events:none}
+.community-float #open-publisher{min-width:74px;background:#a33e60;color:#fff;font-size:25px}
+.community-float #open-messages{position:absolute;right:0;background:#fff5f6;color:#792f4a}
+#community-unread{background:#a43657;color:#fff;border-radius:20px;padding:2px 6px}
+.profile-hero{min-height:250px;display:flex;flex-direction:column;justify-content:space-between;border-radius:24px;overflow:hidden;position:relative;background:linear-gradient(135deg,#f1c5d2,#fff3e2)}
+.profile-cover,.profile-shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.profile-shade{background:linear-gradient(180deg,#fff3f14a,#fff3f10d 25%,#fff6f3e8)}
+.profile-controls,.profile-identity{position:relative;display:flex;gap:15px;align-items:center;padding:18px 23px}
+.profile-controls{justify-content:space-between}
+.profile-identity h1{margin:0;overflow-wrap:anywhere}
+.profile-identity p{margin:6px 0 0}
+.profile-identity .avatar{border:3px solid #fff8f3;background:#fff0f1;flex-shrink:0}
+.profile-menu{margin:0;width:min(360px,85vw);height:100%;max-height:100%;border-radius:0 20px 20px 0}
+.profile-menu a,.shopping-entry{display:block;padding:12px;color:#733951}
+.profile-menu a[hidden]{display:none}
+#cover-preview{display:block;width:100%;aspect-ratio:3 / 1;object-fit:cover;border-radius:13px;margin:10px 0}
+#cover-preview[hidden]{display:none}
+.profile-library-row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.profile-library-row img{width:56px;height:56px;object-fit:cover;border-radius:10px}

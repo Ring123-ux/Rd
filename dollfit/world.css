@@ -112,6 +112,21 @@ textarea:focus-visible {
   font-weight: 400;
   color: var(--muted);
 }
+.world-header .world-home-link {
+  flex: 0 0 auto;
+  min-height: 42px;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid #e9c1bc;
+  border-radius: 999px;
+  color: #812f46;
+  background: #fff9f6;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.world-header .world-home-link:hover { background: #f8dfdb; }
+.world-home-arrow { font-size: 18px; line-height: 1; }
 .world-header nav {
   display: flex;
   gap: 8px;
@@ -738,6 +753,11 @@ dialog::backdrop {
     height: 68px;
     padding: 0 14px;
     gap: 8px;
+  }
+  .world-header .world-home-link {
+    min-height: 38px;
+    padding: 5px 9px;
+    font-size: 13px;
   }
   .brand {
     font-size: 17px;
@@ -1402,3 +1422,8 @@ dialog::backdrop {
 .cottage-dialog{width:min(1500px,calc(100vw - 20px));height:calc(100dvh - 20px);max-width:none;max-height:none;padding:0;overflow:hidden;border:1px solid #e6d9cd;border-radius:26px;background:#fffdf9}.cottage-dialog[open]{display:flex;flex-direction:column}.cottage-dialog-head{height:42px;min-height:42px;display:flex;justify-content:space-between;align-items:center;padding:0 15px;border-bottom:1px solid #eadfd4}.cottage-dialog-head h2{font-size:14px;margin:0}.cottage-dialog-head button{width:29px;height:29px;padding:0;font-size:21px;border-radius:50%}#cottage-frame{border:0;width:100%;height:100%;flex:1;min-height:0;background:#f4efe4}@media(max-width:760px){.world-dock{gap:3px;padding-inline:5px}.world-dock button{padding-inline:6px;min-width:0;font-size:10px}.cottage-dialog{width:100vw;height:100dvh;border-radius:0;border:0;margin:0}.cottage-dialog-head{height:32px;min-height:32px}.cottage-dialog-head h2{font-size:11px}}
 /* The living home occupies the original game surface, sharing its door and account. */
 #game.home-live>.living-home{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;z-index:3;background:#e8e7da}#game.home-live>#town,#game.home-live>.camera-controls,#game.home-live>.scene-badge,#game.home-live>.presence-pill,#game.home-live>#interact,#game.home-live>.dpad,#game.home-live>#joystick,#game.home-live>#map-caption{display:none!important}.living-home[hidden]{display:none!important}#game.home-live>.storage-warning{z-index:5;pointer-events:auto;font-size:11px;max-width:430px}#game.home-live>.room-editor{display:none!important}
+.town-weather{position:absolute;z-index:3;right:18px;top:124px;padding:8px 13px;border-radius:24px;background:#fffaf0ec;color:#625641;font-size:13px;box-shadow:0 4px 18px #3e39251a}
+@media(max-width:760px){.town-weather{right:12px;top:132px;font-size:11px;padding:6px 10px}}
+.housing-field{display:grid;gap:.35rem;margin:.65rem 0}
+.housing-field select,.housing-field input:not([type=checkbox]){padding:.55rem .7rem;border:1px solid #ddcec2;border-radius:12px;background:#fffaf3;color:#5a453f;font:inherit}
+@media(max-width:760px){.camera-controls button{font-size:11px;padding-inline:5px}}

@@ -8,7 +8,7 @@ from runtime import world_room as room
 def test_new_furniture_and_finishes_save_without_changing_old_footprints(client):
     account(client);token,state=join(client);value=state['visiting']['room_layout']
     value['floor']='tile'
-    value['items'].append(dict(id='my-piano',type='piano',x=15,y=12,rotation=0,tone='honey'))
+    value['items'].append(dict(id='my-piano',type='piano',x=17,y=12,rotation=0,tone='honey'))
     response=command(client,token,'room-save',layout=value,revision=0)
     assert response.status_code==200,response.text
     assert response.json()['room_layout']['items'][-1]['type']=='piano'

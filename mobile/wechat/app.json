@@ -2,6 +2,7 @@
   "pages": [
     "pages/home/index",
     "pages/world/index",
+    "pages/town-housing/index",
     "pages/community/index",
     "pages/member/index",
     "pages/contacts/index",
@@ -19,9 +20,12 @@
     "pages/groups/index",
     "pages/group/index",
     "pages/import/index",
-    "pages/discover/index"
+    "pages/discover/index",
+    "pages/post/index",
+    "pages/shopping/index",
+    "pages/doll-peers/index",
+    "pages/social-notices/index"
   ],
-  "lazyCodeLoading": "requiredComponents",
   "window": {
     "navigationBarTitleText": "娃衣小筑",
     "navigationBarBackgroundColor": "#fff7f4",

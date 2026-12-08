@@ -27,16 +27,16 @@ test("offline routing rounds fractional starts and takes clear diagonal shortcut
   near(m.position().x, 18);
   near(m.position().y, 5);
   assert.ok(m.idle());
-  assert.equal(m.route([18, 3], 4080), false);
+  assert.equal(m.route([21, 2], 4080), false);
 });
 test("rerouting mid-stride preserves the exact position without finishing a cell", () => {
   const m = Motion.create({ room: "home:x", x: 11, y: 14 });
   m.press("up", 0);
   m.advance(80);
-  assert.ok(m.route([15, 14], 80));
+  assert.ok(m.route([18, 14], 80));
   near(m.position().y, 13.5);
-  run(m, 1600, 80);
-  near(m.position().x, 15);
+  run(m, 2400, 80);
+  near(m.position().x, 18);
   near(m.position().y, 14);
 });
 test("background suspension preserves fractional feet and never fast-forwards held input", () => {

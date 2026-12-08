@@ -4,7 +4,9 @@ import base64
 from contextlib import closing
 from datetime import date
 import io
+import json
 import re
+import secrets
 import time
 
 from PIL import Image, ImageOps
@@ -57,6 +59,9 @@ def init():
                 UNIQUE(author_id, request_id)
             );
             CREATE INDEX IF NOT EXISTS community_comments_post ON community_comments(post_id, id);
+            CREATE TABLE IF NOT EXISTS community_comment_reads(
+                user_id TEXT PRIMARY KEY REFERENCES users(id), last_id INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS community_messages(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 first_id TEXT NOT NULL REFERENCES users(id),
@@ -108,6 +113,10 @@ def init():
                 signature TEXT NOT NULL DEFAULT ''
             );
         """)
+        columns = {row['name'] for row in conn.execute('PRAGMA table_info(community_friends)')}
+        for field, definition in (('greeting', "TEXT NOT NULL DEFAULT ''"), ('source_post_id', 'INTEGER')):
+            if field not in columns:
+                conn.execute(f'ALTER TABLE community_friends ADD COLUMN {field} {definition}')
         from . import community_groups
         community_groups.init(conn)
         from . import community_studio
@@ -236,13 +245,14 @@ def post_comments(conn, post_id, poster, viewer, before=LAST_ID):
     }
 
 
-def feed(conn, user, before, author=None, filters=None):
+def feed(conn, user, before, author=None, filters=None, post_id=None):
     from . import community_studio as studio
     filters = filters or {}
-    params = {'viewer': user['id'], 'before': before, 'author': author, 'limit': PAGE + 1}
+    params = {'viewer': user['id'], 'before': before, 'author': author, 'limit': PAGE + 1, 'post': post_id}
     params.update({key: filters.get(key, '') for key in ('brand', 'model', 'style', 'source', 'doll')})
     params['saved'] = filters.get('saved') == '1'
     params['following'] = filters.get('following') == '1'
+    params['doll_ids'] = json.dumps(filters['doll_ids']) if filters.get('doll_ids') else ''
     rows = conn.execute(f"""
         WITH hidden(user_id) AS ({HIDDEN_USERS})
         SELECT p.id, p.author_id, p.text, p.created_at, u.name, COALESCE(NULLIF(m.nickname, ''), u.name) AS display_name,
@@ -256,13 +266,14 @@ def feed(conn, user, before, author=None, filters=None):
         FROM community_posts p JOIN users u ON u.id=p.author_id
         LEFT JOIN studio_looks k ON k.post_id=p.id
         LEFT JOIN community_member_profiles m ON m.user_id=u.id
-        WHERE p.id < :before AND (:author IS NULL OR p.author_id=:author)
+        WHERE p.id < :before AND (:author IS NULL OR p.author_id=:author) AND (:post IS NULL OR p.id=:post)
             AND p.author_id NOT IN (SELECT user_id FROM hidden)
             AND (:brand='' OR instr(lower(COALESCE(json_extract(k.data,'$.brand'),'')),lower(:brand))>0)
             AND (:model='' OR instr(lower(COALESCE(json_extract(k.data,'$.model'),'')),lower(:model))>0)
             AND (:style='' OR instr(lower(COALESCE(json_extract(k.data,'$.style'),'')),lower(:style))>0)
             AND (:source='' OR json_extract(k.data,'$.source')=:source)
             AND (:doll='' OR k.doll_id=:doll)
+            AND (:doll_ids='' OR k.doll_id IN (SELECT value FROM json_each(NULLIF(:doll_ids,''))))
             AND (:saved=0 OR EXISTS(SELECT 1 FROM studio_saves s WHERE s.user_id=:viewer AND s.post_id=p.id))
             AND (:following=0 OR EXISTS(SELECT 1 FROM studio_follows f WHERE f.user_id=:viewer
                 AND ((f.kind='user' AND f.target_id=p.author_id) OR (f.kind='doll' AND f.target_id=k.doll_id))))
@@ -287,6 +298,13 @@ def feed(conn, user, before, author=None, filters=None):
     return {'posts': posts, 'next': posts[-1]['id'] if len(rows) > PAGE else None}
 
 
+def visible_post(conn, user, post_id):
+    posts = feed(conn, user, LAST_ID, post_id=number(post_id))['posts']
+    if not posts:
+        raise FileNotFoundError()
+    return posts[0]
+
+
 def message_data(row, viewer):
     return {
         'id': row['id'], 'text': row['text'], 'created_at': row['created_at'],
@@ -295,6 +313,16 @@ def message_data(row, viewer):
         'card': {'type': row['card_type'], 'id': row['card_id']} if 'card_type' in row.keys() and row['card_type'] else None,
         'photo': f'/api/social/message-photo/{row["id"]}' if 'has_photo' in row.keys() and row['has_photo'] else '',
     }
+
+
+def post_reference(conn, viewer, post_id, peer=None):
+    try:
+        post = visible_post(conn, {'id': viewer, 'admin': False}, post_id)
+        if peer is not None:
+            require_contact(conn, peer, post['author']['id'])
+    except (FileNotFoundError, PermissionError):
+        return {'type': 'post', 'unavailable': True}
+    return {'type': 'post', 'id': post['id'], 'label': '查看来源动态'}
 
 
 def conversation_list(conn, user):
@@ -344,8 +372,21 @@ def chat_messages(conn, viewer, peer_id, query):
             SELECT id, sender_id, text, created_at, card_type,card_id,photo IS NOT NULL AS has_photo FROM community_messages WHERE first_id=? AND second_id=? AND id<?
             ORDER BY id DESC LIMIT ?
             """, (first, second, number(before, default=LAST_ID), MESSAGES + 1)).fetchall()
-    messages = rows[:MESSAGES] if after else reversed(rows[:MESSAGES])
-    return {'peer': peer, 'messages': [message_data(row, viewer) for row in messages], 'more': len(rows) > MESSAGES}
+    messages = []
+    for row in (rows[:MESSAGES] if after else reversed(rows[:MESSAGES])):
+        message = message_data(row, viewer)
+        if row['card_type'] == 'post':
+            message['card'] = post_reference(conn, viewer, row['card_id'], peer_id)
+        messages.append(message)
+    previous_cards = {}
+    card_ids = [number(value) for value in query.get('cards', '').split(',')[:100] if value]
+    if card_ids:
+        marks = ','.join('?' for _ in card_ids)
+        for row in conn.execute(f"""SELECT id, card_id FROM community_messages
+            WHERE first_id=? AND second_id=? AND card_type='post' AND id IN ({marks})""",
+                                (first, second, *card_ids)):
+            previous_cards[str(row['id'])] = post_reference(conn, viewer, row['card_id'], peer_id)
+    return {'peer': peer, 'messages': messages, 'more': len(rows) > MESSAGES, 'cards': previous_cards}
 
 
 def member_page(conn, user, peer_id, before):
@@ -385,7 +426,7 @@ def member_page(conn, user, peer_id, before):
 
 def contacts(conn, viewer):
     rows = conn.execute("""
-        SELECT u.id, u.name, COALESCE(NULLIF(m.nickname, ''), u.name) AS display_name, f.accepted
+        SELECT u.id, u.name, COALESCE(NULLIF(m.nickname, ''), u.name) AS display_name, f.accepted, f.greeting, f.source_post_id
         FROM community_friends f JOIN users u ON u.id=CASE WHEN f.first_id=:me THEN f.second_id ELSE f.first_id END
         LEFT JOIN community_member_profiles m ON m.user_id=u.id
         WHERE (f.first_id=:me OR f.second_id=:me) AND (f.accepted=1 OR f.sender_id<>:me)
@@ -399,9 +440,26 @@ def contacts(conn, viewer):
         """, (viewer,)).fetchall()
     return {
         'friends': [{'id': row['id'], 'name': row['name'], 'display_name': row['display_name']} for row in rows if row['accepted']],
-        'requests': [{'id': row['id'], 'name': row['name'], 'display_name': row['display_name']} for row in rows if not row['accepted']],
+        'requests': [{'id': row['id'], 'name': row['name'], 'display_name': row['display_name'],
+                      'greeting': row['greeting'],
+                      'card': post_reference(conn, viewer, row['source_post_id'], row['id']) if row['source_post_id'] else None}
+                     for row in rows if not row['accepted']],
         'blocked': [dict(row) for row in blocked],
     }
+
+def comment_activity(conn, viewer, before):
+    params = {'viewer':viewer,'before':before,'limit':PAGE+1}
+    scope = f"""WITH hidden(user_id) AS ({HIDDEN_USERS})
+        SELECT c.id,c.post_id,c.text,c.created_at,COALESCE(NULLIF(m.nickname,''),u.name) AS author
+        FROM community_comments c JOIN community_posts p ON c.post_id=p.id JOIN users u ON u.id=c.author_id
+        LEFT JOIN community_member_profiles m ON m.user_id=u.id
+        WHERE p.author_id=:viewer AND c.author_id<>:viewer
+        AND c.author_id NOT IN (SELECT user_id FROM hidden)"""
+    rows = conn.execute(scope+' AND c.id<:before ORDER BY c.id DESC LIMIT :limit',params).fetchall()
+    unread = conn.execute('SELECT COUNT(*) FROM ('+scope+
+        ' AND c.id>COALESCE((SELECT last_id FROM community_comment_reads WHERE user_id=:viewer),0))',
+        params).fetchone()[0]
+    return {'items':[dict(row) for row in rows[:PAGE]],'next':rows[PAGE-1]['id'] if len(rows)>PAGE else None,'unread':unread}
 
 
 def read(path, user, query):
@@ -415,6 +473,8 @@ def read(path, user, query):
             return feed(conn, user, number(query.get('before'), default=LAST_ID), filters=query)
         if path == 'conversations':
             return conversation_list(conn, user)
+        if path == 'activity':
+            return comment_activity(conn,user['id'],number(query.get('before'),default=LAST_ID))
         if path == 'contacts':
             return contacts(conn, user['id'])
         if path == 'people':
@@ -430,6 +490,8 @@ def read(path, user, query):
         if path == 'groups':
             return groups.list_groups(conn, user['id'])
         kind, _, item = path.partition('/')
+        if kind == 'post':
+            return {'post': visible_post(conn, user, item)}
         if kind == 'group':
             return groups.describe(conn, user['id'], item)
         if kind == 'group-messages':
@@ -548,12 +610,30 @@ def update_relationship(conn, path, body, viewer):
     if action == 'request':
         if record and not record['accepted'] and record['sender_id'] != viewer:
             raise ValueError('对方已发送好友申请，请先处理。')
-        conn.execute('INSERT OR IGNORE INTO community_friends(first_id, second_id, sender_id) VALUES(?,?,?)',
-                     (*pair, viewer))
+        if not record:
+            greeting = body.get('greeting', '')
+            if not isinstance(greeting, str) or len(greeting.strip()) > 160:
+                raise ValueError('好友申请留言最多 160 字。')
+            source = body.get('post_id')
+            if source is not None:
+                source = number(source)
+                post = visible_post(conn, {'id': viewer, 'admin': False}, source)
+                if post['author']['id'] != peer:
+                    raise ValueError('来源动态应由申请对象发布。')
+            conn.execute("""INSERT INTO community_friends(first_id,second_id,sender_id,greeting,source_post_id)
+                            VALUES(?,?,?,?,?)""", (*pair, viewer, greeting.strip(), source))
     elif action == 'accept':
-        if not record or record['sender_id'] != peer:
+        if not record or (not record['accepted'] and record['sender_id'] != peer):
             raise ValueError('该好友申请已失效。')
-        conn.execute('UPDATE community_friends SET accepted=1 WHERE first_id=? AND second_id=?', pair)
+        if not record['accepted']:
+            context = conn.execute('SELECT greeting,source_post_id FROM community_friends WHERE first_id=? AND second_id=?', pair).fetchone()
+            conn.execute('UPDATE community_friends SET accepted=1 WHERE first_id=? AND second_id=?', pair)
+            source = context['source_post_id']
+            if context['greeting'] or source:
+                conn.execute("""INSERT INTO community_messages(first_id,second_id,sender_id,text,created_at,request_id,card_type,card_id)
+                    VALUES(?,?,?,?,?,?,?,?)""", (*pair, peer, context['greeting'], int(time.time()),
+                                                 secrets.token_hex(16), 'post' if source else '', str(source) if source else ''))
+        return {'ok': True, 'peer_id': peer}
     elif action in ('decline', 'cancel'):
         sender = peer if action == 'decline' else viewer
         conn.execute('DELETE FROM community_friends WHERE first_id=? AND second_id=? AND sender_id=? AND accepted=0',
@@ -649,6 +729,14 @@ def write(path, body, user, request_id):
             return groups.write(conn, path, body, viewer, request_id)
         if path in ('friend', 'block'):
             return update_relationship(conn, path, body, viewer)
+        if path == 'activity-read':
+            last = number(body.get('id'))
+            if not conn.execute("""SELECT 1 FROM community_comments c JOIN community_posts p ON p.id=c.post_id
+                WHERE c.id=? AND p.author_id=?""",(last,viewer)).fetchone():
+                raise FileNotFoundError()
+            conn.execute("""INSERT INTO community_comment_reads VALUES(?,?)
+                ON CONFLICT(user_id) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)""",(viewer,last))
+            return {'ok':True}
         if path in ('delete', 'like', 'comment', 'delete-comment'):
             post = find_post(conn, body.get('post_id'))
             post_id = post['id']

@@ -5,25 +5,16 @@ const { test } = require("node:test"),
 const T = require("../world-terrain"),
   map = require("../world-map"),
   Camera = require("../world-camera");
-test("large town remains five times the original area with connected bridges and park amenities", () => {
-  assert.equal(map.town.width * map.town.height, 44 * 36 * 5);
-  for (const id of [
-    "swing",
-    "slide",
-    "seesaw",
-    "sandbox",
-    "gazebo",
-    "fountain",
-    "bus",
-  ])
-    assert.ok(map.town.props.find((p) => p.type === id));
-  for (const p of map.town.places) {
+test("the illustrated streets connect the bridges, parks and every home entrance", () => {
+  for (const id of ["stone-bridge","middle-bridge","pond-bridge","park","orchard","fountain"])
+    assert.ok(map.town.places.some(p=>p.id===id));
+  for (const p of [...map.town.places,...map.town.homes]) {
     const route = map.path("city", map.town.spawn, p.target);
     assert.ok(route.length || p.target.join() === map.town.spawn.join(), p.id);
     for (const at of route) assert.ok(T.walkable(...at));
   }
-  assert.equal(T.walkable(40, 48), false);
-  assert.ok(T.walkable(52, 50));
+  assert.equal(T.walkable(37, 41), false);
+  assert.ok(T.walkable(...map.town.spawn));
 });
 test("full overview fits all corners of the enlarged town and locating stays a one-time camera action", () => {
   for (const [w, h] of [
@@ -33,29 +24,25 @@ test("full overview fits all corners of the enlarged town and locating stays a o
   ]) {
     const s = { room: "city", x: 21, y: 32 },
       g = map.projection(s, w, h);
-    for (const [x, y] of [
-      [0, 0],
-      [110, 0],
-      [0, 72],
-      [110, 72],
-    ]) {
-      const p = g.project(x, y);
+    const {left,right,top,bottom}=Camera.bounds(s);
+    for (const [x,y] of [[left,top],[right,top],[left,bottom],[right,bottom]]) {
+      const p=[g.ox+x*g.u,g.oy+y*g.u];
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h);
     }
     const c = Camera.create();
     c.locate(s);
-    assert.equal(c.get(s).zoom, 6);
+    assert.equal(c.get(s).zoom, 2.4);
     const saved = { ...c.get(s) };
     assert.deepEqual(c.get({ ...s, x: 50, y: 40 }), saved);
   }
 });
 test("the real renderer draws the entire new town without a per-cell repaint loop", () => {
-  let fills = 0;
+  let painted = 0;
   const ctx = new Proxy(
     {
       measureText: (t) => ({ width: t.length * 6 }),
       createRadialGradient: () => ({ addColorStop() {} }),
-      fill: () => fills++,
+      drawImage: () => painted++,
     },
     { get: (o, k) => (k in o ? o[k] : () => {}) },
   );
@@ -64,11 +51,10 @@ test("the real renderer draws the entire new town without a per-cell repaint loo
     { room: "city", neighborhood: 0, x: 21, y: 32, players: [], houses: [] },
     1200,
     540,
-    { time: 0, artImages: new Map() },
+    { time: 0, artImages: new Map([['/assets/town-illustration/street.webp',{}]]) },
   );
   assert.ok(result.at);
-  assert.ok(fills < 5000, `Excessive ground repaint: ${fills}`);
-  assert.ok(fills > 50);
+  assert.equal(painted,1+map.town.illustration.foreground.length);
 });
 test("canonical JSON, generated public metadata, and native copies stay in sync", () => {
   assert.deepEqual(
@@ -114,9 +100,11 @@ test("viewing a district fits its entire grounds instead of zooming into only th
     }
   }
 });
-test('foreground houses turn translucent around the local avatar without changing collisions',()=>{
- const self={user:{id:'me',display_name:'自己'},x:21,y:32};let faded=0;
- const ctx=new Proxy({measureText:t=>({width:t.length*6}),createRadialGradient:()=>({addColorStop(){}})}, {get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>{if(k==='globalAlpha'&&v<1)faded++;o[k]=v;return true;}});
- map.draw(ctx,{room:'city',x:21,y:32,players:[self],houses:[]},900,600,{myId:'me',artImages:new Map(),time:0});
- assert.ok(faded>0);assert.equal(map.walkable('city',21,32),true);
+test('illustrated bridge and tree foregrounds are clipped in front of the actors',()=>{
+ const [x,y]=map.town.spawn;
+ let clipped=0;
+ const ctx=new Proxy({measureText:t=>({width:t.length*6}),clip(){clipped++;}}, {get:(o,k)=>k in o?o[k]:()=>{}});
+ map.draw(ctx,{room:'city',x,y,players:[],houses:[]},900,600,{myId:'me',artImages:new Map([['/assets/town-illustration/street.webp',{}]]),time:0});
+ assert.equal(clipped,map.town.illustration.foreground.length);
+ assert.equal(map.walkable('city',x,y),true);
 });

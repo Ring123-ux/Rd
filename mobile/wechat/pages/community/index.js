@@ -1,6 +1,8 @@
 const social = require('../../services/social');
+const catalog = require('../../services/catalog');
 
 Page({
+  openBodyPeers() { social.navigate('/pages/doll-peers/index?local='+Number(this.data.local)); },
   data: {
     local: false,
     devtools: false,
@@ -17,26 +19,49 @@ Page({
     commentEmojiOpen: false,
     heartId: null,
     mutating: false,
+    scrolling: false,
+    unread: 0,
   },
 
   onLoad() {
     this.photoCache = new Map();
     const devtools = social.isDevtools();
-    this.setData({ devtools, local: devtools });
+    this.setData({ devtools });
   },
 
   openDiscover(event) {social.navigate('/pages/discover/index?local='+Number(this.data.local)+(event?.currentTarget?.dataset?.id?'&section=looks&id='+event.currentTarget.dataset.id:''));},
+  openPost(event) {
+    const { id, author } = event.currentTarget.dataset;
+    this.returnToFeed = true;
+    social.navigate(social.postUrl(id, author, this.data.local));
+  },
   openGroups() {
     social.navigate('/pages/groups/index?local=' + Number(this.data.local));
   },
 
   onShow() {
+    if (this.returnToFeed) {
+      this.returnToFeed = false;
+      return;
+    }
     this.refresh();
+  },
+  onPageScroll(event) {
+    if (Math.abs(event.scrollTop - (this.scrollTop || 0)) < 2) return;
+    this.scrollTop = event.scrollTop;
+    if (!this.data.scrolling) this.setData({ scrolling: true });
+    clearTimeout(this.scrollTimer);
+    this.scrollTimer = setTimeout(() => this.setData({ scrolling: false }), 250);
+  },
+  onHide() {
+    clearTimeout(this.scrollTimer);
+    if (this.data.scrolling) this.setData({ scrolling: false });
   },
 
   onUnload() {
     this.photoCache = null;
     clearTimeout(this.heartTimer);
+    clearTimeout(this.scrollTimer);
   },
 
   onPullDownRefresh() {
@@ -58,7 +83,10 @@ Page({
       const available = Boolean(state.features && state.features.social);
       this.setData({ groupsAvailable: Boolean(state.features && state.features.social_groups), available, contactsAvailable: Boolean(state.features && state.features.social_connections),
         account: state.user || null });
-      if (state.user && available) await this.loadFeed(api);
+      if (state.user && available) {
+        this.refreshUnread(api, state.user.id, this.data.local);
+        await this.loadFeed(api);
+      }
       else this.setData({ posts: [], next: null });
     } catch (error) {
       if (this.photoCache === cache) this.showError(error);
@@ -66,12 +94,28 @@ Page({
       if (this.photoCache === cache) this.setData({ busy: false });
     }
   },
+  async refreshUnread(api, id, local) {
+    this.setData({ unread: 0 });
+    const [direct, groups, shopping] = await Promise.all([
+      api.conversations().catch(() => null),
+      api.groups().catch(() => null),
+      local ? null : catalog.shoppingInbox().catch(() => null),
+    ]);
+    if (this.data.account?.id !== id || this.data.local !== local) return;
+    const count = rows => (rows || []).reduce((total, item) => total + (item.unread || 0), 0);
+    this.setData({ unread: count(direct?.conversations) + count(groups?.groups) + (shopping?.unread || 0) });
+  },
 
   async loadFeed(api, before) {
     const feed = await api.feed(before);
     const posts = social.displayPosts(feed.posts, this.photoCache);
     this.setData({ posts: before ? this.data.posts.concat(posts) : posts, next: feed.next });
     social.loadPostPhotos(this, api, posts, this.photoCache);
+    const focus = wx.getStorageSync('dollfit-community-open-post');
+    if (focus && !this.data.local && posts.some(row => row.id === focus)) {
+      wx.removeStorageSync('dollfit-community-open-post');
+      wx.nextTick(() => wx.pageScrollTo({ selector: '#post-' + focus, duration: 180 }));
+    }
   },
 
   async loadMore() {
@@ -143,7 +187,9 @@ Page({
       wx.showToast({ title: this.data.local ? '重启联调后使用主页' : '好友功能待更新', icon: 'none' });
       return;
     }
-    social.navigate(social.memberUrl(event.currentTarget.dataset.peer, this.data.local));
+    const {peer,post} = event.currentTarget.dataset;
+    this.returnToFeed = true;
+    social.navigate(social.memberUrl(peer,this.data.local,post));
   },
 
   openChat(event) {

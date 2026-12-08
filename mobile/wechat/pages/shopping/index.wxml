@@ -1,0 +1,34 @@
+<view class="market shopping">
+  <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+  <view wx:if="{{guest}}" class="market-card"><button class="market-btn strong" bindtap="login">登录娃衣小筑</button></view>
+  <view wx:elif="{{busy}}" class="market-card market-muted">正在读取…</view>
+  <block wx:elif="{{view === 'inbox'}}">
+    <input class="market-card" placeholder="搜索店铺或咨询" value="{{query}}" bindinput="search" />
+    <view wx:if="{{!rows.length && !error}}" class="market-card market-muted">{{query ? '没有匹配的咨询' : '暂无购物消息。可在商品详情联系商家。'}}</view>
+    <button wx:for="{{rows}}" wx:key="id" class="market-card shopping-row" data-id="{{item.id}}" bindtap="openChat"><view><text>{{item.name}}</text><text class="market-muted">{{item.seller_view ? item.store + ' · ' : ''}}{{item.snippet}}</text></view><text wx:if="{{item.unread}}" class="shopping-count">{{item.unread}}</text></button>
+  </block>
+  <block wx:elif="{{view === 'chat'}}">
+    <button wx:if="{{next}}" class="market-btn" bindtap="more">更早的消息</button>
+    <view wx:if="{{!rows.length && !error}}" class="market-card market-muted">有尺寸或现货问题，可以在这里咨询。</view>
+    <view wx:for="{{rows}}" wx:key="id" class="market-card shopping-message {{item.mine ? 'mine' : ''}}">
+      <text class="market-muted">{{item.time}}</text><view wx:if="{{item.text}}">{{item.text}}</view>
+      <view wx:if="{{item.card}}" class="shopping-product" data-product="{{item.card.product}}" data-variant="{{item.card.variant}}" bindtap="openProduct"><image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"/><view>{{item.card.title}}<text class="market-muted">{{item.card.label}}{{item.card.unavailable ? ' · 暂不可用' : ''}}</text></view></view>
+    </view>
+    <view class="market-card">
+      <view wx:if="{{card}}" class="shopping-product"><image wx:if="{{card.image}}" src="{{card.image}}" mode="aspectFill"/><view>{{card.title}}<text class="market-muted">{{card.label}}</text></view><button class="market-btn" bindtap="removeCard">移除</button></view>
+      <view class="shopping-compose"><input value="{{text}}" maxlength="1000" placeholder="咨询尺码、现货等问题" bindinput="input" confirm-type="send" bindconfirm="send"/><button class="market-btn strong" bindtap="send">发送</button></view>
+    </view>
+  </block>
+  <block wx:elif="{{view === 'cart'}}">
+    <view wx:if="{{!stores.length && !error}}" class="market-card"><text class="market-muted">购物车还是空的</text><button class="market-btn" bindtap="shop">逛娃衣</button></view>
+    <view wx:for="{{stores}}" wx:key="id" wx:for-item="store" class="market-card">
+      <view class="market-section">{{store.name}}</view>
+      <view wx:for="{{store.rows}}" wx:key="key" class="market-divider">
+        <view class="shopping-product" data-product="{{item.product}}" data-variant="{{item.variant}}" bindtap="openProduct"><image wx:if="{{item.imageUrl}}" src="{{item.imageUrl}}" mode="aspectFill"/><view>{{item.title}}<text class="market-muted">{{item.label}} · {{item.price}}{{item.price_changed ? ' · 价格已更新' : ''}}</text></view></view>
+        <text wx:if="{{item.status !== 'available'}}" class="market-muted">{{item.status === 'short' ? '库存不足，当前剩余 ' + item.stock + ' 件' : '商品或规格暂不可用'}}</text>
+        <view class="market-row"><button class="market-btn" disabled="{{item.quantity <= 1 || item.status === 'unavailable'}}" data-product="{{item.product}}" data-variant="{{item.variant}}" data-quantity="{{item.status === 'short' && item.stock > 0 ? item.stock : item.quantity - 1}}" bindtap="adjust">−</button><text>{{item.quantity}}</text><button class="market-btn" disabled="{{item.quantity >= item.stock || item.quantity >= 99}}" data-product="{{item.product}}" data-variant="{{item.variant}}" data-quantity="{{item.quantity + 1}}" bindtap="adjust">＋</button><button class="market-btn" data-product="{{item.product}}" data-variant="{{item.variant}}" data-quantity="{{0}}" bindtap="adjust">移除</button></view>
+      </view>
+    </view>
+  </block>
+  <view wx:else class="market-card"><view class="market-section">暂无订单</view><text class="market-muted">交易功能开放后可在此查看订单。</text><button class="market-btn" bindtap="shop">逛娃衣</button></view>
+</view>

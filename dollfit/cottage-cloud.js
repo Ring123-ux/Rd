@@ -23,6 +23,7 @@
     query.get("live") === "1" &&
     /^[a-f0-9]{32}$/.test(query.get("client") || "");
   document.body.classList.toggle("live-house", liveHome);
+  document.body.classList.toggle("mini-house", liveHome && query.get("from") === "mini");
   const key = () => account.user.id + ":" + record.owner_id;
   const postParent = (data) => {
     if (parent !== window) parent.postMessage(data, location.origin);

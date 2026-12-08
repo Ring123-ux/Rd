@@ -1,0 +1,26 @@
+<view class="market">
+  <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+  <button wx:if="{{login}}" class="market-btn" bindtap="login">登录娃衣小筑</button>
+  <view wx:if="{{busy && !posts.length}}" class="market-muted">正在打开动态…</view>
+  <view wx:for="{{posts}}" wx:key="id" class="market-card">
+    <view class="market-row space">
+      <button class="market-btn neutral" bindtap="profile">{{item.author.label}} ›</button>
+      <text class="market-muted">{{item.time}}</text>
+    </view>
+    <text class="post-content">{{item.text}}</text>
+    <block wx:for="{{item.photos}}" wx:for-item="photo" wx:key="path">
+      <image wx:if="{{photo.src}}" class="post-picture" src="{{photo.src}}" mode="widthFix" data-post="{{item.id}}" data-src="{{photo.src}}" bindtap="picture"/>
+    </block>
+    <view class="market-row market-divider">
+      <button class="market-btn neutral" bindtap="like">{{item.liked ? '♥' : '♡'}} {{item.likes}}</button>
+      <button class="market-btn {{saved ? 'strong' : ''}}" loading="{{saving}}" bindtap="save">{{saved ? '已收藏' : '收藏动态'}}</button>
+      <button wx:if="{{!item.mine}}" class="market-btn neutral" bindtap="requestFriend">加好友</button>
+    </view>
+    <view class="market-divider">
+      <text class="market-section">评论 {{item.comment_count}}</text>
+      <button wx:if="{{item.comments_next}}" class="market-btn neutral" bindtap="older">更早评论</button>
+      <view wx:for="{{item.comments}}" wx:for-item="comment" wx:key="id" class="post-comment"><text>{{comment.author}}　</text>{{comment.text}}</view>
+      <view class="market-row market-field"><input class="reply" value="{{reply}}" bindinput="inputReply" placeholder="写条评论" maxlength="300" /><button class="market-btn" loading="{{sending}}" bindtap="submitReply">发送</button></view>
+    </view>
+  </view>
+</view>

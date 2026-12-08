@@ -1,0 +1,206 @@
+@font-face {
+  font-family: DollAtelierUI;
+  src: url("assets/fonts/atelier-ui.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.site-subpage-header {
+  --site-nav-ink: #562d32;
+  --site-nav-rose: #812f46;
+  --site-nav-blush: #f8dfdb;
+  display: block;
+  padding: 0;
+  border-bottom: 1px solid #ecd9ce;
+  color: var(--site-nav-ink);
+  background: #fff9f4;
+  box-shadow: 0 3px 13px #5e392111;
+  font-family: DollAtelierUI, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.studio-header.site-subpage-header {
+  height: auto;
+}
+
+.studio-header.site-subpage-header::before,
+.studio-header.site-subpage-header.is-stuck::before {
+  border-color: #ecd9ce;
+  background: #fff9f4f7;
+  transform: none;
+}
+
+.studio-header.site-subpage-header.is-stuck .site-subpage-bar {
+  transform: none;
+}
+
+.site-subpage-header .site-subpage-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 69px;
+  height: auto;
+  max-width: 1320px;
+  width: calc(100% - 80px);
+  gap: 8px clamp(12px, 2vw, 30px);
+  margin-inline: auto;
+  padding: 8px 0;
+}
+
+.site-subpage-header .site-subpage-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #753144 !important;
+  font-size: 24px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-subpage-brand img {
+  width: 39px;
+  height: 39px;
+  object-fit: contain;
+}
+
+.site-subpage-header .site-subpage-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(3px, 1vw, 14px);
+  min-width: 0;
+}
+
+.site-subpage-nav > a,
+.site-subpage-nav .nav-current > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--site-nav-ink);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-subpage-nav > a:hover,
+.site-subpage-nav > a[aria-current="page"],
+.site-subpage-nav .nav-current {
+  border-radius: 999px;
+  color: var(--site-nav-rose);
+  background: var(--site-nav-blush);
+}
+
+.site-subpage-nav .nav-current > a[aria-current="page"] {
+  color: var(--site-nav-rose);
+}
+
+.site-subpage-nav .nav-current [aria-current="page"]::after {
+  content: none;
+}
+
+.site-subpage-nav .nav-current button {
+  min-height: 38px;
+  padding: 7px 9px 7px 4px;
+  color: var(--site-nav-rose);
+}
+
+.site-subpage-header .site-subpage-account {
+  display: inline-block;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid #e9c1bc;
+  border-radius: 999px;
+  color: var(--site-nav-rose);
+  background: #fffaf7;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 22px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-subpage-header .site-subpage-account:hover {
+  background: var(--site-nav-blush);
+}
+
+.site-subpage-header :is(a, button):focus-visible {
+  outline: 2px solid var(--site-nav-rose);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1120px) {
+  .site-subpage-header .site-subpage-bar {
+    width: calc(100% - 44px);
+  }
+}
+
+@media (max-width: 760px) {
+  .site-subpage-header .site-subpage-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: calc(100% - 28px);
+    padding-block: 7px 5px;
+    gap: 4px 9px;
+  }
+
+  .site-subpage-header .site-subpage-brand {
+    width: fit-content;
+    font-size: 19px;
+  }
+
+  .site-subpage-header .site-subpage-brand img {
+    width: 33px;
+    height: 33px;
+  }
+
+  .site-subpage-header .site-subpage-nav {
+    position: relative;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .site-subpage-header .site-subpage-nav > a,
+  .site-subpage-header .site-subpage-nav .nav-current > a {
+    display: inline-flex;
+    min-height: 36px;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+
+  .site-subpage-nav .nav-current button {
+    min-height: 36px;
+    padding: 4px 6px 4px 2px;
+  }
+
+  .site-subpage-nav .nav-disclosure {
+    position: static;
+  }
+
+  .site-subpage-nav .nav-menu {
+    left: 0;
+    right: auto;
+    max-width: 100%;
+  }
+
+  .site-subpage-header .site-subpage-account {
+    justify-self: end;
+    max-width: 41vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 350px) {
+  .site-subpage-header .site-subpage-nav { flex-wrap: wrap; }
+
+  .site-subpage-header .site-subpage-nav > a,
+  .site-subpage-header .site-subpage-nav .nav-current > a {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
