@@ -286,6 +286,10 @@ class LocalService:
             self.log(f'Already current: {old}')
             if not self.active.exists():
                 self.start()
+            else:
+                instance = json.loads(self.active.read_text(encoding='ascii'))['instance']
+                if get('/healthz').get('local_instance') != instance:
+                    raise RuntimeError(f'The running revision cannot be verified. Inspect {self.server_log}')
             return
         git('merge-base', '--is-ancestor', old, new)
         self.log(f'Applying fast-forward {old} -> {new}')
