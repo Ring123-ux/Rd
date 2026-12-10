@@ -9,27 +9,28 @@
     <meta name="theme-color" content="#fffdf9" />
     <meta name="dollfit-frontend-version" content="2026.12.01-living-home" />
     <title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261201-living-home" />
-    <script defer src="world-room.js?v=20261130-mosslight2"></script>
-    <script defer src="mosslight-art.js?v=20261130-mosslight2"></script>
-    <script defer src="world-art.js?v=20261130-mosslight2"></script>
-    <script defer src="world-town-data.js?v=20261130-free-motion"></script>
-    <script defer src="world-terrain.js?v=20261130-free-motion"></script>
-    <script defer src="world-landscape.js?v=20261130-free-motion"></script>
-    <script defer src="world-camera.js?v=20261130-free-motion"></script>
+    <link rel="stylesheet" href="world.css?v=20261203-sections" />
+    <script defer src="world-town-data.js?v=20261208-illustration"></script>
+    <script defer src="world-room.js?v=20261207-room"></script>
+    <script defer src="world-felt-actors.js"></script>
+    <script defer src="world-illustration-data.js"></script>
+    <script defer src="world-interior.js?v=20261208-illustration"></script>
+    <script defer src="world-art.js?v=20261208-illustration"></script>
+    <script defer src="world-terrain.js?v=20261208-illustration"></script>
+    <script defer src="world-camera.js?v=20261208-illustration"></script>
     <script defer src="world-collision.js?v=20261130-free-motion"></script>
-    <script defer src="world-map.js?v=20261201-living-home"></script>
+    <script defer src="world-map.js?v=20261208-illustration"></script>
     <script defer src="world-features.js?v=20261130-free-motion"></script>
     <script defer src="world-motion.js?v=20261130-free-motion"></script>
     <script defer src="world-pets.js?v=20261201-living-home"></script>
     <script defer src="world-joystick.js?v=20261130-free-motion"></script>
-    <script defer src="world.js?v=20261201-living-home"></script>
+    <script defer src="world.js?v=20261208-illustration"></script>
   </head>
   <body>
     <header class="world-header">
-      <a class="brand" href="index.html"
-        ><span class="brand-mark" aria-hidden="true">✿</span
-        ><span>娃衣小筑<small>小衣镇 · LITTLE THREAD TOWN</small></span></a
+      <a class="brand world-home-link" href="index.html"
+        ><span class="world-home-arrow" aria-hidden="true">←</span
+        ><span>返回首页</span></a
       >
       <nav aria-label="小世界导航">
         <button id="neighbors">街坊</button
@@ -43,7 +44,7 @@
         id="town"
         tabindex="0"
         aria-label="小衣镇地图。滚轮或双指缩放，拖动画面浏览。轻点地面行走，方向键或 WASD 移动，E 互动。"
-      ></canvas><iframe id="cottage-frame" class="living-home" title="我原来的家 · 行走与装修" hidden></iframe>
+      ></canvas>
       <div class="scene-badge">
         <span class="scene-flower" aria-hidden="true">✦</span
         ><span
@@ -52,6 +53,7 @@
         >
       </div>
       <div class="presence-pill" id="presence" role="status">地图预览</div>
+      <div class="town-weather" id="town-weather" aria-label="小镇天气与季节" hidden></div>
       <div class="camera-controls" role="group" aria-label="地图视角">
         <button id="camera-places" type="button">地点</button>
         <button id="camera-out" type="button" aria-label="缩小地图">−</button>
@@ -60,6 +62,7 @@
         <button id="camera-reset" type="button" title="恢复完整场景">
           总览
         </button>
+        <button id="camera-my-home" type="button">定位我家</button>
         <button
           id="camera-locate"
           type="button"
@@ -120,12 +123,13 @@
       <div class="map-caption" id="map-caption">慢生活小镇 · 点击地面行走</div>
     </main>
     <footer class="world-dock" aria-label="小世界快捷操作">
-      <button id="go-home"><span aria-hidden="true">⌂</span>回小家</button
+      <button id="go-home"><span aria-hidden="true">⌂</span>回家</button
       ><button id="go-city"><span aria-hidden="true">♧</span>逛小镇</button
       ><button id="my-wardrobe">
-        <span aria-hidden="true">▥</span>我的衣柜</button
-      ><button id="my-design"><span aria-hidden="true">✎</span>设计新衣</button
-      ><button id="my-cottage" type="button" title="在当前家里装修">⌂ 装修我的家</button><button id="settings"><span aria-hidden="true">✿</span>小家装扮</button>
+        <span aria-hidden="true">▥</span>衣柜</button
+      ><button id="dock-mail"><span aria-hidden="true">✉</span>信箱</button
+      ><button id="settings"><span aria-hidden="true">✿</span>装扮</button>
+      <button id="leave-guest-note" hidden><span aria-hidden="true">✎</span>拜访留言</button>
     </footer>
     <dialog id="world-dialog" aria-labelledby="dialog-title">
       <div class="dialog-head">

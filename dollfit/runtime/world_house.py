@@ -19,7 +19,7 @@ def design_for(conn, owner):
     if row and row['design']!='null':return row['design'],row['revision']
     from . import community_world as world,world_room as rooms
     home=world.home(conn,owner);old=rooms.load(home);cat=cottages.catalogue();specs={s['id']:s for s in cat['furniture']}
-    mapping={'bookcase':'bookshelf','table':'coffee','lamp':'floorlamp','rug':'roundrug','wovenrug':'rug','plant':'monstera','pothos':'plant','tablelamp':'lamp'}
+    mapping={'bookcase':'bookshelf','table':'coffee','lamp':'floorlamp','rug':'roundrug','wovenrug':'rug','plant':'monstera','pothos':'plant','tablelamp':'lamp','stool':'chair'}
     d=json.loads(json.dumps(cat['defaults']['blank']));l=d['levels'][0];l.update(name='1F · 我原来的家',height=3.15,items=[],floors=[{'x':x,'z':z,'material':old['floor'] if old['floor'] in cat['floor_material_ids'] else 'oak','zone':'room','void':False} for x in range(11) for z in range(8)],edges={'5,8,x':'door','6,8,x':'door'},autoWindows=True,wallColor={'cream':'#eee6d4','sage':'#c8d5bf','rose':'#d8bfae','sky':'#c8dce0'}.get(old['wall'],'#eee6d4'))
     d.update(name=home['title'],template='blank',viewMode='edit',activeLevel=0)
     converted={}

@@ -1,11 +1,11 @@
 const social = require('../../services/social');
 const catalog = require('../../services/catalog');
+const { isLocal } = require('../../services/api-environment');
 
 Page({
   openBodyPeers() { social.navigate('/pages/doll-peers/index?local='+Number(this.data.local)); },
   data: {
-    local: false,
-    devtools: false,
+    local: isLocal,
     available: false,
     contactsAvailable: false,
     groupsAvailable: false,
@@ -25,8 +25,6 @@ Page({
 
   onLoad() {
     this.photoCache = new Map();
-    const devtools = social.isDevtools();
-    this.setData({ devtools });
   },
 
   openDiscover(event) {social.navigate('/pages/discover/index?local='+Number(this.data.local)+(event?.currentTarget?.dataset?.id?'&section=looks&id='+event.currentTarget.dataset.id:''));},
@@ -133,37 +131,9 @@ Page({
   showError(error) {
     if (error.status === 401) this.setData({ account: null, posts: [], next: null });
     const message = this.data.local && error.retryable
-      ? '模拟器连接本机联调服务失败。请确认「启动社区联调.cmd」窗口还开着，再点重新连接。'
+      ? '暂未连到本机后端。请确认 127.0.0.1:10000 正在运行，再点重新连接。'
       : error.message;
     this.setData({ error: message });
-  },
-
-  changeMode() {
-    if (!this.data.devtools || this.data.mutating) return;
-    if (this.data.busy && (this.data.local || this.data.available)) return;
-    this.photoCache = new Map();
-    this.commentAttempt = null;
-    this.setData({
-      local: !this.data.local, available: false, contactsAvailable: false, account: null, posts: [], next: null,
-      busy: false, commentId: null, commentText: '', commentEmojiOpen: false, heartId: null, error: '',
-    });
-    this.refresh();
-  },
-
-  async previewLogin(event) {
-    if (!this.data.local || this.data.busy || this.data.mutating) return;
-    this.photoCache = new Map();
-    this.commentAttempt = null;
-    this.setData({ busy: true, error: '', commentId: null, commentText: '', commentEmojiOpen: false, heartId: null });
-    try {
-      await social.forMode(true).previewLogin(event.currentTarget.dataset.name);
-    } catch (error) {
-      this.showError(error);
-      return;
-    } finally {
-      this.setData({ busy: false });
-    }
-    await this.refresh();
   },
 
   login() {

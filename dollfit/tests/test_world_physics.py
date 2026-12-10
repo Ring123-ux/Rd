@@ -35,9 +35,12 @@ def test_precise_position_survives_heartbeat_and_lost_ack_without_moving_twice(c
     assert retry.json()['fx'] == 11.46
     # A scene transition clears precision instead of leaking the old room's feet.
     city = command(client, token, 'enter', room='city').json()
-    assert (city['fx'], city['fy']) == (21, 32)
-    assert command(client, token, 'move', steps=[[20, 32]]).status_code == 200
-    assert command(client, token, 'heartbeat').json()['fx'] == 20
+    from runtime import world_town as town
+    x,y = town.DATA['spawn']
+    assert (city['fx'], city['fy']) == (x,y)
+    step = next((a,b) for a,b in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)) if town.walkable(a,b))
+    assert command(client, token, 'move', steps=[list(step)]).status_code == 200
+    assert command(client, token, 'heartbeat').json()['fx'] == step[0]
 
 
 def test_continuous_trace_rejects_walls_corner_cuts_wrong_origin_and_excess_speed(client):
@@ -46,7 +49,7 @@ def test_continuous_trace_rejects_walls_corner_cuts_wrong_origin_and_excess_spee
     credit(user)
     room = s['room']
     # Valid endpoints, but a direct line crosses the desk.
-    forbidden = precise(client, token, 1, [11, 14], [[11, 1]], room)
+    forbidden = precise(client, token, 1, [11, 14], [[16, 1]], room)
     assert forbidden.status_code == 200 and forbidden.json()['motion_corrected']
     wrong = precise(client, token, 2, [8, 14], [[8, 13.5]], room)
     assert wrong.status_code == 200 and wrong.json()['motion_corrected']

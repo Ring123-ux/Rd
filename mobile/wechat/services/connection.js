@@ -133,7 +133,7 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
     const state = await bootstrap();
     if (!result.user || !state.user || state.user.id !== result.user.id) {
       clearSession();
-      throw new Error('登录会话未能建立，请重试或使用原网站入口。');
+      throw new Error('登录会话未能建立，请重新登录。');
     }
     return state;
   }

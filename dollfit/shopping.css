@@ -1,0 +1,11 @@
+.shopping{width:min(860px,calc(100% - 32px));margin:28px auto 64px}
+.shopping-links,.shopping-row,.shopping-qty{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.shopping-row{justify-content:space-between}
+.shopping-line{display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none}
+.shopping-line img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.shopping-line small{display:block;color:#765566}
+.shopping-bubble{max-width:min(85%,520px);overflow-wrap:anywhere;white-space:pre-wrap}
+.shopping-bubble.mine{margin-left:auto;background:#fbe8ee}
+.shopping-badge{background:#a93759;color:white;border-radius:30px;padding:3px 9px}
+.shopping button{min-height:36px}
+.shopping #shopping-status[data-error=true]{color:#9d2e50}

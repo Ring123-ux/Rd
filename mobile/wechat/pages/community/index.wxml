@@ -3,13 +3,6 @@
   <view class="community-head">
     <view class="community-name">娃友社区</view>
   </view>
-  <view wx:if="{{devtools}}" class="preview-panel">
-    <button class="link-button" bindtap="changeMode">{{local ? '切到线上' : '本机联调'}}</button>
-    <block wx:if="{{local && available}}">
-      <button class="link-button" bindtap="previewLogin" data-name="tailor_alice">测试账号 A</button>
-      <button class="link-button" bindtap="previewLogin" data-name="tailor_bob">测试账号 B</button>
-    </block>
-  </view>
   <view wx:if="{{local && account}}" class="muted preview-name">当前账号 {{account.name}}</view>
   <view wx:if="{{account && contactsAvailable}}" class="community-links">
     <button class="community-link community-link-primary" bindtap="openContacts">

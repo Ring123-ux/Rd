@@ -17,16 +17,16 @@ import sys
 import tempfile
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from PIL import Image, ImageOps
 
-from . import auth, community, community_world, tripo_api as tripo, wardrobe_jobs as wardrobe
-from . import tripo_inputs
+from . import auth, catalog, community, community_world, personal_library, shopping, tripo_api as tripo, wardrobe_jobs as wardrobe
+from . import local_testing, tripo_inputs
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
 PROFILES = ROOT / 'profiles'
@@ -277,6 +277,9 @@ def run_design(jid):
 def startup():
     auth.init()
     community.init()
+    catalog.init()
+    personal_library.init()
+    shopping.init()
     community_world.init()
     community_world.avatars.recover()
     for path in wardrobe.JOBS.glob('*/job.json'):
@@ -342,8 +345,12 @@ async def security(request, call_next):
 
 
 @app.get('/healthz')
-def health():
-    return {'status': 'ok', 'version': VERSION, 'measurement_model': (APP_ROOT / 'models/bodym.onnx').is_file()}
+def health(request: Request):
+    result = {'status': 'ok', 'version': VERSION, 'measurement_model': (APP_ROOT / 'models/bodym.onnx').is_file()}
+    instance = os.environ.get('DOLLFIT_LOCAL_INSTANCE')
+    if instance and local_testing.accepts(request):
+        result['local_instance'] = instance
+    return result
 
 
 @app.get('/api/bootstrap')
@@ -367,13 +374,45 @@ def bootstrap(request: Request):
         'tripo_base': tripo.base_url(), 'tripo_provider': tripo.provider_name(), 'quality': 'highest',
         'tripo_face_counts': tripo.seller.FACE_COUNTS if tripo.provider_name() == 'seller' else [],
         'quality_label': '最高质量 · 150万面' if tripo.provider_name() == 'seller' else '最高质量 · 官方超清档',
-        'ephemeral_storage': is_ephemeral, 'invitation_required': True, 'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
+        'ephemeral_storage': is_ephemeral, 'invitation_required': not local_testing.accepts(request),
+        'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
         'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
-                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True}})
+                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True, 'personal_library': True,
+                     'town_map_version': community_world.town.DATA['version']}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
     return response
+
+
+@app.get('/api/catalog/{path:path}')
+def get_catalog(path: str, request: Request):
+    user = auth.user(request.cookies.get(COOKIE, ''))
+    try:
+        if path == 'access':
+            return catalog.access(user)
+        if path in ('cart', 'shopping-inbox') or path.startswith('shopping-thread/'):
+            return shopping.read(path, user, request.query_params) if user else fail('请先登录。', 401)
+        if path == 'products':
+            if request.query_params.get('profile') and not user:
+                return fail('请登录后使用我的娃娃筛选。', 401)
+            return catalog.listing(request.query_params, user, read_profile)
+        prefix, _, record = path.partition('/')
+        if prefix == 'product':
+            return catalog.detail(record)
+        if prefix == 'photo':
+            return Response(catalog.photo(record, user), media_type='image/jpeg')
+        if path == 'own' or prefix == 'own':
+            if not user:
+                return fail('请先登录。', 401)
+            return catalog.read_own(user, record) if record else catalog.list_own(user)
+        raise FileNotFoundError()
+    except (FileNotFoundError, KeyError):
+        return fail('商品、照片或档案不存在。', 404)
+    except PermissionError as error:
+        return fail(error, 403)
+    except ValueError as error:
+        return fail(error)
 
 
 @app.get('/api/social/{path:path}')
@@ -382,6 +421,8 @@ def get_social(path: str, request: Request):
     if not user:
         return fail('请先登录。', 401)
     try:
+        if path == 'library':
+            return personal_library.read(user, request.query_params)
         result = (community_world.read(path.removeprefix('world/'), user, request.query_params)
                   if path.startswith('world/') else community.read(path, user, request.query_params))
     except FileNotFoundError:
@@ -689,7 +730,10 @@ async def api_post(path: str, request: Request):
             if not isinstance(name, str) or not isinstance(password, str) or len(password) > 128:
                 raise ValueError('用户名或密码无效。')
             if path == 'auth/register':
-                user = await run_in_threadpool(auth.register, name, password, str(body.get('invite_code', '')))
+                user = await run_in_threadpool(
+                    auth.register, name, password, str(body.get('invite_code', '')),
+                    local_test=local_testing.accepts(request),
+                )
             else:
                 user = await run_in_threadpool(auth.login, name, password)
             response = JSONResponse({'user': user})
@@ -705,14 +749,20 @@ async def api_post(path: str, request: Request):
             response.delete_cookie(COOKIE, secure=SECURE_COOKIE, httponly=True, samesite='lax')
             return response
         request_id = request.headers.get('Idempotency-Key', '')
+        if path.startswith('catalog/'):
+            action = path.removeprefix('catalog/')
+            service = shopping if action.startswith(('cart-', 'shopping-')) else catalog
+            return await run_in_threadpool(service.write, action, user, body, request_id)
         if path.startswith('social/'):
+            if path.startswith('social/library/'):
+                return await run_in_threadpool(personal_library.write, path.removeprefix('social/library/'), user, body)
             if path.startswith('social/world/'):
                 return await run_in_threadpool(community_world.write, path.removeprefix('social/world/'), body, user, request_id)
             return await run_in_threadpool(community.write, path.removeprefix('social/'), body, user, request_id)
         if path in ('design', 'tripo', 'retry-design') and not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', request_id):
             raise ValueError('请求编号缺失，请刷新后重试。')
         return await run_in_threadpool(post, path, body, user, request_id)
-    except community_world.cottages.Conflict as error:
+    except (community_world.cottages.Conflict, catalog.Conflict) as error:
         return fail(error,409)
     except (FileNotFoundError, KeyError):
         return fail('记录不存在。', 404)
@@ -779,6 +829,14 @@ def media_file(kind: str, record: str, name: str, request: Request):
 
 @app.get('/{path:path}')
 def static_file(path: str, request: Request):
+    if path == 'cottage.html' and request.query_params.get('live') == '1':
+        owner = request.query_params.get('owner', '')
+        params = {'home': owner} if re.fullmatch('[a-f0-9]{32}', owner) else {}
+        if request.query_params.get('entry') == 'edit' or request.query_params.get('edit') == '1':
+            params['edit'] = '1'
+        if request.query_params.get('from') == 'mini':
+            params['from'] = 'mini'
+        return RedirectResponse('/world.html' + ('?' + urlencode(params) if params else ''), status_code=307)
     target = (APP_ROOT / (path or 'index.html')).resolve()
     if not target.is_relative_to(APP_ROOT) or target.suffix.lower() not in ('.html', '.css', '.js', '.png', '.jpg', '.webp', '.svg', '.ttf', '.woff2', '.wasm'):
         return fail('页面不存在。', 404)

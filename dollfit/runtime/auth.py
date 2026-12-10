@@ -1,4 +1,4 @@
-"""Small invite-only account store with persistent sessions and atomic usage limits."""
+"""Account store with persistent sessions and atomic usage limits."""
 import base64
 import hashlib
 import hmac
@@ -12,7 +12,7 @@ from .wardrobe_settings import ROOT
 
 SECRET = os.environ.get('APP_SECRET', '')
 if len(SECRET) < 32:
-    raise RuntimeError('请在 Render Environment 中设置至少32字符的 APP_SECRET，可使用 Generate。')
+    raise RuntimeError('请设置至少32字符的 APP_SECRET。')
 DB = ROOT / 'accounts.sqlite3'
 
 
@@ -62,14 +62,19 @@ def rate_limit(address):
         conn.execute('INSERT INTO attempts VALUES(?,?)', (address, now))
 
 
-def register(name, password, invite):
+def register(name, password, invite, *, local_test=False):
     expected = os.environ.get('INVITE_CODE', '')
-    if len(expected) < 8 or not hmac.compare_digest(invite.encode(), expected.encode()):
+    if not local_test and (len(expected) < 8 or not hmac.compare_digest(invite.encode(), expected.encode())):
         raise ValueError('邀请码无效，请向网站管理员获取。')
     name = name.strip().lower()
     if name == os.environ.get('ADMIN_USERNAME', 'owner').lower():
         raise ValueError('此用户名已保留，请选择其他用户名。')
-    if not re.fullmatch(r'[a-z0-9_-]{3,32}', name) or not 10 <= len(password) <= 128:
+    if local_test:
+        if not re.fullmatch(r'[a-z0-9_-]{3,32}', name):
+            raise ValueError('用户名需3至32位英文、数字、下划线或连字符。')
+        if not 6 <= len(password) <= 10:
+            raise ValueError('密码需6至10个字符。')
+    elif not re.fullmatch(r'[a-z0-9_-]{3,32}', name) or not 10 <= len(password) <= 128:
         raise ValueError('用户名需3至32位英文/数字/下划线；密码需10至128字符。')
     user_id = secrets.token_hex(16)
     try:

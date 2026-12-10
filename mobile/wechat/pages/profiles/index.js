@@ -8,6 +8,7 @@ Page({
     initialized: false,
     busy: false,
     register: false,
+    invitationRequired: true,
     error: '',
   },
 
@@ -19,6 +20,7 @@ Page({
     this.setData({
       account: state.user || null,
       profiles: state.user && Array.isArray(state.profiles) ? state.profiles : [],
+      invitationRequired: state.invitation_required !== false,
       initialized: true,
     });
   },
@@ -49,10 +51,16 @@ Page({
       this.setData({ error: '请填写用户名和密码。' });
       return;
     }
-    if (this.data.register) {
+    if (this.data.register && this.data.invitationRequired) {
       form.invite_code = (values.invite_code || '').trim();
       if (!form.invite_code) {
         this.setData({ error: '请填写邀请码。' });
+        return;
+      }
+    } else if (this.data.register) {
+      const length = Array.from(form.password).length;
+      if (length < 6 || length > 10) {
+        this.setData({ error: '密码需6至10个字符。' });
         return;
       }
     }
@@ -73,7 +81,7 @@ Page({
     this.setData({ busy: true, error: '' });
     try {
       await api.logout();
-      this.showAccount({});
+      this.showAccount({ invitation_required: this.data.invitationRequired });
     } catch (error) {
       this.setData({ error: error.message });
     } finally {

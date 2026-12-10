@@ -1,5 +1,5 @@
 const { createConnection } = require('./connection');
-const WEBSITE_URL = 'https://rd-1-2co1.onrender.com/';
+const { apiUrl: WEBSITE_URL } = require('./api-environment');
 const connection = createConnection(WEBSITE_URL, 60000, true);
 let measurementFields = [];
 let modelFaceCounts = [];

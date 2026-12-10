@@ -3,6 +3,7 @@ import base64
 import json
 import re
 import time
+import unicodedata
 import uuid
 
 from . import community as social
@@ -211,9 +212,42 @@ def maker_card(conn, viewer, row):
                                          (viewer, 'user', user['id'])).fetchone())}
 
 
+def body_matches(conn, user, query):
+    viewer = user['id']
+    fields = ('brand','model','body_version')
+    normalize = lambda value: ' '.join(unicodedata.normalize('NFKC',str(value or '')).casefold().split())
+    profile_id = query.get('profile','')
+    mode = 'profile' if profile_id else 'manual'
+    if profile_id:
+        profile = owned_profile(viewer,profile_id)
+        row = conn.execute('SELECT data FROM studio_dolls WHERE owner_id=? AND profile_id=?',(viewer,profile_id)).fetchone()
+        card = json.loads(row['data']) if row else {}
+        basis = {field:profile.get(field) or card.get(field,'') for field in fields}
+    else:
+        basis = {field:text(query,field,80) for field in fields}
+    wanted = {field:normalize(value) for field,value in basis.items()}
+    if not wanted['model'] or (profile_id and not wanted['brand']):
+        return {'mode':'incomplete','basis':basis,'dolls':[],'posts':[],'next':None}
+    results = []
+    for row in conn.execute('SELECT * FROM studio_dolls WHERE visible=1 AND owner_id<>? ORDER BY rowid DESC',(viewer,)):
+        detail = json.loads(row['data'])
+        if any(normalize(detail.get(field)) != value for field,value in wanted.items() if value):
+            continue
+        if social.blocks(conn,viewer,row['owner_id']):
+            continue
+        results.append(doll_card(conn,viewer,row))
+        if len(results) == 80:
+            break
+    posts = social.feed(conn,user,social.number(query.get('before'),default=social.LAST_ID),
+                        filters={'doll_ids':[card['id'] for card in results]}) if results else {'posts':[],'next':None}
+    return {'mode':mode,'basis':basis,'dolls':results,**posts}
+
+
 def read(conn, path, user, query):
     viewer = user['id']
     kind, _, value = path.partition('/')
+    if kind == 'body-matches':
+        return body_matches(conn,user,query)
     if kind in ('dolls', 'recommendations'):
         rows = conn.execute('SELECT * FROM studio_dolls ORDER BY rowid DESC').fetchall()
         own_data = [json.loads(row['data']) for row in rows if row['owner_id'] == viewer]

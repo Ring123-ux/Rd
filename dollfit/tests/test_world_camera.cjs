@@ -17,14 +17,9 @@ test("town overview fits the whole island and walking never changes its projecti
     const a = map.projection(city, w, h),
       b = map.projection({ ...city, x: 4, y: 8 }, w, h);
     assert.deepEqual(a.project(22, 18), b.project(22, 18));
-    for (const [x, y, z] of [
-      [0, 0, 0],
-      [44, 0, 0],
-      [0, 36, 0],
-      [44, 36, 0],
-      [1, 0, 5],
-    ]) {
-      const [px, py] = a.project(x, y, z);
+    const {left,right,top,bottom}=Camera.bounds(city);
+    for (const [x,y] of [[left,top],[right,top],[left,bottom],[right,bottom]]) {
+      const [px,py]=[a.ox+x*a.u,a.oy+y*a.u];
       assert.ok(px >= 0 && px <= w && py >= 0 && py <= h);
     }
   }
@@ -50,7 +45,7 @@ test("pinch preserves its moving midpoint and lifting one finger cannot become a
     w = 800,
     h = 600;
   const a = Camera.projection(city, w, h, camera.get(city)),
-    before = a.project(22, 18);
+    before = a.project(...map.town.spawn);
   const p = [
     point(before[0] - 40, before[1]),
     point(before[0] + 40, before[1]),
@@ -61,7 +56,7 @@ test("pinch preserves its moving midpoint and lifting one finger cannot become a
     point(p[1].x + 40 + 20, p[1].y + 15),
   ]);
   assert.equal(camera.get(city).zoom, 2);
-  const b = Camera.projection(city, w, h, camera.get(city)).project(22, 18);
+  const b = Camera.projection(city, w, h, camera.get(city)).project(...map.town.spawn);
   close(b[0], before[0] + 20);
   close(b[1], before[1] + 15);
   assert.equal(g.end([point(400, 300)]), false);

@@ -85,9 +85,9 @@ Page({
     stickActive: false,
   },
   onLoad() {
-    this.local = social.isDevtools() && wx.getStorageSync("dollfit-town-local") === true;
+    this.local = require("../../services/api-environment").isLocal;
     this.api = social.forMode(this.local);
-    this.setData({ devtools: social.isDevtools(), local: this.local });
+    this.setData({ local: this.local });
     this.scene = preview();
     this.motion = Motion.create(this.scene);
     this.companions = Pets.create();
@@ -177,25 +177,6 @@ Page({
     if (!this.live || !this.visible) return;
     await this.enter("home:"+link.owner);
     if (link.edit && this.account.user.id === link.owner && this.scene.room === "home:"+link.owner) await this.decorate();
-  },
-  toggleTownLocal() {
-    if (!social.isDevtools()) return;
-    this.local = !this.local;
-    wx.setStorageSync("dollfit-town-local",this.local);
-    this.api = social.forMode(this.local);
-    this.epoch++;
-    this.account = null;
-    this.live = false;
-    this.scene = preview();
-    this.motion.reset(this.scene);
-    this.camera.clear();
-    this.companions.clear();
-    this.localPlayer = null;
-    this.streetView = null;
-    this.presenceTaken = false;
-    this.returnFromHouse = false;
-    this.setData({local:this.local,live:false,intro:true,error:"",signed:false});
-    this.refresh(this.epoch);
   },
   onHide() {
     this.stop();

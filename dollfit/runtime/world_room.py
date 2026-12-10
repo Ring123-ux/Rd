@@ -1,6 +1,11 @@
 """Owned, revisioned room layouts. The same footprints drive decoration and movement."""
 import json
 from collections import deque
+from .world_town import DATA
+
+WIDTH, HEIGHT = DATA['room']['width'], DATA['room']['height']
+ENTRY = tuple(DATA['room']['entry'])
+REFERENCE = DATA['room']['reference']
 
 CATALOG = {'bed': {'name': '森林好梦床', 'w': 4, 'h': 4, 'height': 3, 'solid': True, 'category': 'bedroom'},
  'wardrobe': {'name': '百叶衣橱',
@@ -152,12 +157,16 @@ WALLS = ('cream','sage','rose','sky')
 FLOORS = ('oak', 'walnut', 'ivory', 'honey', 'tile', 'terracotta')
 
 
-def default():
+def legacy_default():
     entries=[('bed',3,3),('wardrobe',16,2),('bookcase',10,3),('desk',3,11),('mailbox',18,11),
              ('rug',9,7),('sofa',5,7),('table',13,9),('plant',21,3),('plant',21,13),('flowers',2,9),('lamp',8,3),
              ('kitchen',16,7),('fridge',21,7),('armchair',8,11),('nightstand',8,5),('pothos',8,5),('tablelamp',9,5),('books',4,11),('mug',14,9),('catbed',18,14),('catfood',20,14)]
     return {'items':[{'id':f'default-{i}','type':t,'x':x,'y':y,'rotation':0,'tone':'sage' if t in ('sofa','bed') else 'cream'}
                      for i,(t,x,y) in enumerate(entries)],'wall':'cream','floor':'oak'}
+
+
+def default():
+    return {'items': [dict(item) for item in REFERENCE['items']], 'wall': 'cream', 'floor': 'oak'}
 
 
 def dimensions(item):
@@ -188,19 +197,19 @@ def validate(value,occupied=()):
         w,h=dimensions(item)
         if CATALOG[item['type']].get('mount')=='wall' and item['x']!=1 and item['y']!=1:raise ValueError('画框和挂钟请靠着后墙摆放。')
         if CATALOG[item['type']].get('mount')=='wall' and ((item['y']==1 and item['x']<9 and item['x']+w>5) or (item['x']==1 and item['y']<9 and item['y']+h>5)):raise ValueError('窗户前不能悬挂装饰，请移到完整墙面。')
-        if item['x']<1 or item['y']<1 or item['x']+w>23 or item['y']+h>17:raise ValueError('家具超出了房间地板。')
+        if item['x']<1 or item['y']<1 or item['x']+w>=WIDTH or item['y']+h>=HEIGHT:raise ValueError('家具超出了房间地板。')
         ids.add(identifier)
         if CATALOG[item['type']]['solid']:
             covered={(x,y) for x in range(item['x'],item['x']+w) for y in range(item['y'],item['y']+h)}
             if covered&cells:raise ValueError('家具不能互相重叠；地毯可以铺在家具下。')
-            if covered&({(11,14),(11,15),(11,16)}|set(occupied)):raise ValueError('请留出人物、入户点与门前的通道。')
+            if covered&({(ENTRY[0], y) for y in range(ENTRY[1], HEIGHT-1)}|set(occupied)):raise ValueError('请留出人物、入户点与门前的通道。')
             cells|=covered
         result['items'].append(dict(item))
-    start=(11,14);reachable={start};queue=deque([start])
+    reachable={ENTRY};queue=deque([ENTRY])
     while queue:
         x,y=queue.popleft()
         for p in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
-            if 1<=p[0]<23 and 1<=p[1]<17 and p not in cells and p not in reachable:reachable.add(p);queue.append(p)
+            if 1<=p[0]<WIDTH-1 and 1<=p[1]<HEIGHT-1 and p not in cells and p not in reachable:reachable.add(p);queue.append(p)
     for item in result['items']:
         if not CATALOG[item['type']].get('action'):continue
         w,h=dimensions(item);edges={(x,item['y']+h) for x in range(item['x'],item['x']+w)}|{(x,item['y']-1) for x in range(item['x'],item['x']+w)}|{(item['x']-1,y) for y in range(item['y'],item['y']+h)}|{(item['x']+w,y) for y in range(item['y'],item['y']+h)}
@@ -209,4 +218,5 @@ def validate(value,occupied=()):
 
 
 def load(row):
-    return json.loads(row['layout']) if row['layout'] else default()
+    layout = json.loads(row['layout']) if row['layout'] else None
+    return default() if layout is None or layout == legacy_default() else layout

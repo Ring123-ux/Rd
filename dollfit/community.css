@@ -55,3 +55,106 @@ dialog::backdrop { background: #58415066; backdrop-filter: blur(4px); }
 .badge { background: #a66683; border-radius: 16px; padding: 2px 7px; color: white; font-size: 12px; }
 [hidden] { display: none !important; }
 @media(max-width: 520px) { main { padding: 16px 12px 35px; } header { padding: 12px; } header nav { font-size: 13px; } .tabs { gap: 4px; } .tabs button { padding: 8px 3px; } .card { padding: 15px; } }
+
+.community-page {
+  min-height: 100dvh;
+  color: #562d32;
+  background:
+    radial-gradient(ellipse at 0 0, #f9e1da 0, transparent 36rem),
+    radial-gradient(ellipse at 100% 20%, #fce9db 0, transparent 30rem),
+    #fff8f1;
+}
+.community-page main {
+  max-width: 980px;
+  padding-top: 18px;
+}
+.community-account { justify-self: end; }
+#logout:not([hidden]) + .community-sign-in-link { display: none; }
+#community-sign-in { scroll-margin-top: 12px; }
+.community-page .intro {
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: clamp(12px, 2.5vw, 24px);
+  border: 1px solid #ecd9ce;
+  border-radius: 19px;
+  background: linear-gradient(110deg, #fff6ed, #f9e0da);
+}
+.community-page .intro h1 {
+  margin: 0;
+  font-size: clamp(23px, 3vw, 35px);
+  line-height: 1.25;
+}
+.community-page .intro p {
+  margin: 0 0 3px;
+  color: #765a55;
+}
+.community-page #identity {
+  min-width: 0;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  color: #765a55;
+  text-align: right;
+}
+.community-page .tabs { margin-bottom: 13px; }
+.community-page .tabs button {
+  min-width: 0;
+  min-height: 39px;
+  border-radius: 999px;
+}
+.community-page button {
+  border-color: #ead5ce;
+  color: #713548;
+}
+.community-page button:hover { background: #f9e5df; }
+.community-page :is(button.primary, .tabs button[aria-pressed="true"]) {
+  border-color: #9b3c55;
+  color: #fffaf8;
+  background: #9b3c55;
+}
+.community-page :is(button.primary, .tabs button[aria-pressed="true"]):hover {
+  background: #812f46;
+}
+.community-page :is(input, textarea, select) {
+  border-color: #ead9d0;
+  color: #562d32;
+  background: #fff9f5;
+}
+.community-page :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid #812f46;
+  outline-offset: 3px;
+}
+.community-page :is(.card, .list > button, dialog) {
+  border-color: #ecd9ce;
+  background: #fffaf6;
+  box-shadow: 0 5px 16px #80554212;
+}
+.community-page .muted { color: #765a55; }
+.community-page .photos img:only-child { width: min(100%, 340px); max-height: 260px; }
+.community-page .comment-form input { flex: 1; min-width: 0; }
+.community-page :is(.comment-form, #chat-form) button { flex: 0 0 auto; white-space: nowrap; }
+.community-page .bubble { background: #f7eee8; }
+.community-page .mine .bubble { background: #f8dfdb; }
+@media (max-width: 520px) {
+  .community-page main { padding-top: 12px; }
+  .community-page .intro { margin-bottom: 10px; }
+  .community-page .tabs button { font-size: 13px; }
+}
+
+.member-dialog-cover {
+  display: block;
+  width: 100%;
+  height: clamp(96px, 26vw, 195px);
+  object-fit: cover;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+#member-public {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+#member-public .member-dialog-cover { flex: 0 0 100%; }
+.author button { display: inline-flex; gap: 8px; align-items: center; }
+#body-manual[hidden] { display: none; }

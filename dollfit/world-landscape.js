@@ -76,12 +76,64 @@
   function ground(P) {
     const { g, ctx, plane, poly } = P,
       { line } = setup(P);
-    plane(0, 0, D.width, D.height, 0, "#cadbb7");
-    for (const district of D.districts)
-      plane(...district.rect, 0.002, district.color);
+    const edge = D.boundary.map(([x,y]) => g.project(x,y));
+    poly(edge.map(([x,y]) => [x,y+g.u*0.9]), "#a18b65");
+    ctx.save();
+    ctx.beginPath();
+    edge.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = "#c6c58f";
+    ctx.fillRect(0,0,P.width,P.height);
+    for (const [x,y,w,h,color] of [
+      [15,23,20,13,"#aeb97980"], [41,20,24,13,"#d9cb8d75"], [79,16,25,16,"#b1be8283"],
+      [113,39,28,14,"#ddce9688"], [29,76,35,15,"#b2b88085"],
+      [66,72,20,13,"#d7c78e83"], [111,86,25,17,"#aebd7a87"],
+    ]) {
+      const [cx,cy] = g.project(x,y);
+      if (!ctx.createRadialGradient) continue;
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.scale(g.u*w,g.u*h);
+      const blend = ctx.createRadialGradient(0,0,.15,0,0,1);
+      blend.addColorStop(0,color);
+      blend.addColorStop(1,color.slice(0,7)+"00");
+      ctx.fillStyle=blend;
+      ctx.fillRect(-1,-1,2,2);
+      ctx.restore();
+    }
+    function trail(points, width, color) {
+      const screen = points.map(([x,y]) => g.project(x,y));
+      ctx.beginPath();
+      ctx.moveTo(...screen[0]);
+      for (let i=1;i<screen.length-1;i++) {
+        const [x,y] = screen[i], [nx,ny] = screen[i+1];
+        ctx.quadraticCurveTo(x,y,(x+nx)/2,(y+ny)/2);
+      }
+      ctx.lineTo(...screen[screen.length-1]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1,g.u*width);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+    for (const road of D.paths) {
+      trail(road.points, road.width + .55, "#ab9c7377");
+      trail(road.points, road.width, "#efdbb8");
+    }
     for (const [x, y] of D.lots) {
-      plane(x - 2, y - 2, 11, 9, 0.004, "#c4d6ad");
-      plane(x + 1.8, y + 4, 2.4, 2, 0.005, "#e4d8c2");
+      const [cx,cy] = g.project(x+3,y+2);
+      P.disc(cx,cy,g.u*5.2,g.u*2.3,"#b3ba8288");
+      trail([[x+2,y+3],[x+2.2,y+5],[x+3.4,y+6.6]],1.3,"#e7cc9f");
+    }
+    for (const [x,y,w,h] of D.shops.concat(D.facilities.map(f=>f.rect))) {
+      trail([[x+w/2,y+h/2],[x+w/2,y+h+1.5],[x+w/2+2,y+h+2.6]],1.6,"#ecd6b0");
+    }
+    const fountain = D.props.find(p=>p.id==="fountain");
+    if (fountain) {
+      const [x,y,w,h] = fountain.rect, [cx,cy] = g.project(x+w/2,y+h/2);
+      P.disc(cx,cy,g.u*8.1,g.u*3.8,"#e7d0aa");
+      P.disc(cx,cy,g.u*6.7,g.u*3.1,"#ebd7b6");
     }
     for (const road of D.roads) plane(...road, 0.008, "#e9dec9");
     const ribbon = (extra, color) => {
@@ -93,8 +145,18 @@
         .map(([x, y]) => g.project(x, y + D.river.width / 2 + extra));
       poly(a.concat(b), color);
     };
-    ribbon(0.9, "#a8c8b6");
-    ribbon(0, "#86bdc4");
+    ribbon(0.9, "#aeb293");
+    ribbon(0, "#6faaa3");
+    for (let x=2;x<D.width-2;x+=3.7) {
+      const y=T.riverY(x);
+      for (const sign of [-1,1]) {
+        const at=g.project(x,y+sign*(3.75+(Math.sin(x*3.1)+1)*.24));
+        if (at[0]<-4 || at[1]<-4 || at[0]>P.width+4 || at[1]>P.height+4) continue;
+        const size=.29+.17*(Math.sin(x*5)+1);
+        P.disc(...at,g.u*size,g.u*size*.55,"#8e8d72");
+        P.disc(at[0]-.08*g.u,at[1]-.1*g.u,g.u*size*.8,g.u*size*.4,"#b9b298");
+      }
+    }
     for (let x = 3; x < D.width - 2; x += 7) {
       const y = T.riverY(x);
       line(
@@ -144,7 +206,7 @@
               : "#dfc099",
         );
     }
-    for (let x = 4; x < 108; x += 7) {
+    for (let x = 4; x < D.width - 2; x += 7) {
       const y = T.riverY(x) - 4.2;
       for (const dy of [-0.3, 0.4]) {
         const at = g.project(x, y + dy);
@@ -153,8 +215,8 @@
     }
     // Sparse, deterministic grass texture instead of repainting 7,920 grid tiles.
     for (let i = 0; i < 150; i++) {
-      const x = ((i * 31 + 7) % 108) + 1,
-        y = ((i * 17 + 3) % 70) + 1;
+      const x = ((i * 31 + 7) % (D.width-2)) + 1,
+        y = ((i * 17 + 3) % (D.height-2)) + 1;
       if (
         T.water(x, y) ||
         D.roads.some((r) => T.inside(x, y, r)) ||
@@ -171,6 +233,7 @@
       );
     }
     ctx.lineCap = "butt";
+    ctx.restore();
   }
   function entities(P) {
     const { ctx, g, plane, cube, disc, label, entities: items } = P,
@@ -245,7 +308,7 @@
         paint() {
           if (!visible(f.rect)) return;
           const [x, y, w, h] = f.rect;
-          const rendered = Art?.scenery(
+          const rendered = Art?.felt(ctx,f.id,g,x+w/2,y+h/2,P.opt.artImages,w+h+1) || Art?.scenery(
             ctx,
             "house-" + f.tone,
             g,
@@ -255,7 +318,7 @@
             1.08,
           );
           if (!rendered) cube(x, y, w, h, 4, cream);
-          if (f.id === "cafe" || f.id === "bakery" || f.id === "florist") {
+          if (!rendered && (f.id === "cafe" || f.id === "bakery" || f.id === "florist")) {
             for (let k = 0; k < w; k++)
               plane(
                 x + k,
@@ -267,19 +330,20 @@
               );
             flowers(x + w - 1, y + h + 0.1, 0.8, 0.8);
           }
-          const a = g.project(x + w / 2, y + h, 2.8);
-          disc(a[0], a[1], g.u * 0.55, g.u * 0.55, "#fff7e4");
-          if (g.u > 3) {
+          if (!rendered && g.u > 3) {
+            const a = g.project(x + w / 2, y + h, 2.8);
+            disc(a[0], a[1], g.u * 0.55, g.u * 0.55, "#fff7e4");
             ctx.font = Math.max(9, g.u * 0.7) + "px sans-serif";
             ctx.textAlign = "center";
             ctx.fillStyle = f.id === "clinic" ? "#bb8290" : "#7f715c";
             ctx.fillText(f.icon, a[0], a[1] + g.u * 0.23);
           }
-          if (g.u > 4.5) {
+          if (g.u > 2.1) {
             const p = g.project(x + w / 2, y + h + 0.7);
             label(f.name, ...p);
           }
-          hit(f.rect, 6, point(f.id));
+          if (rendered) P.hits.push({...rendered,point:point(f.id)});
+          else hit(f.rect, 6, point(f.id));
         },
       });
     for (const o of D.props)
@@ -295,7 +359,7 @@
             case "fruit": {
               const scale = o.type === "fruit" ? 0.65 : o.scale || 1;
               if (
-                !Art?.scenery(
+                !Art?.felt(ctx,"tree",g,x+.5,y+.5,P.opt.artImages,7.2*scale) && !Art?.scenery(
                   ctx,
                   "tree-spring",
                   g,
@@ -550,15 +614,9 @@
   }
   function labels(P) {
     if (P.g.u > 7) return;
-    for (const [name, x, y] of [
-      ["花园住宅街", 36, 2],
-      ["风铃公园", 91, 3],
-      ["喷泉广场", 40, 36],
-      ["甜橙果园", 10, 55],
-      ["河畔生活街", 65, 70],
-      ["花溪河", 76, 49],
-    ])
-      P.label(name, ...P.g.project(x, y));
+    for (const district of D.districts)
+      P.label(district.name, ...P.g.project(...district.label));
+    P.label("花溪河", ...P.g.project(74,T.riverY(74)));
   }
   return { ground, entities, labels };
 });

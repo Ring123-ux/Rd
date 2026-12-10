@@ -1,17 +1,8 @@
 const { connection } = require('./dollfit');
-const { createConnection } = require('./connection');
-const preview = createConnection('http://127.0.0.1:8765/', 5000);
+const { isDevtools } = require('./api-environment');
 
-function isDevtools() {
-  if (typeof wx.getDeviceInfo !== 'function' || wx.getDeviceInfo().platform !== 'devtools') return false;
-  const account = typeof wx.getAccountInfoSync === 'function' ? wx.getAccountInfoSync() : null;
-  const version = account && account.miniProgram && account.miniProgram.envVersion;
-  return !version || version === 'develop';
-}
-
-function forMode(local) {
-  if (local && !isDevtools()) throw new Error('本机联调仅在微信开发者工具中可用。');
-  const client = local ? preview : connection;
+function forMode() {
+  const client = connection;
   const read = (path) => client.read('social/' + path);
   const write = (path, body, requestId) => client.write('social/' + path, body, requestId);
   return {
@@ -20,10 +11,6 @@ function forMode(local) {
     bootstrap: client.bootstrap,
     enterTest: client.enterTest,
     artwork(path){if(!/^\/assets\/mosslight\/[A-Za-z0-9_-]+\.(webp|png)(\?v=[a-f0-9]{10})?$/.test(path))return Promise.reject(new Error('小屋素材地址无效。'));return client.download(path);},
-    async previewLogin(username) {
-      if (!local || !['tailor_alice', 'tailor_bob'].includes(username)) throw new Error('测试账号无效。');
-      return client.authenticate(false, { username, local_preview: true });
-    },
     studioRead: (path) => read('studio/' + path),
     studioWrite: (path, body, key) => write('studio/' + path, body, key),
     filteredFeed: (params) => read('feed?' + params),
