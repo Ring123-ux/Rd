@@ -1,5 +1,19 @@
 const R = require("./world-room"),
   map = require("./world-map");
+const active = require("./active-doll");
+
+// The web renderer still uses its WebP URLs as keys. Decode JPEG/PNG copies
+// from the WeChat code package on both iOS and Android.
+const packagedArtwork = {
+  "/assets/town-illustration/street.webp": "/assets/town-illustration/street.jpg",
+  "/assets/town-illustration/room-original.webp": "/assets/town-illustration/room-original.jpg",
+  "/assets/town-illustration/room-clean.webp": "/assets/town-illustration/room-clean.jpg",
+  "/assets/town-illustration/furnishings.webp": "/assets/town-illustration/furnishings.png",
+  "/assets/town-illustration/accessories.webp": "/assets/town-illustration/accessories.png",
+  "/assets/town-illustration/backs.webp": "/assets/town-illustration/backs.png",
+  "/assets/town-felt/actors.webp": "/assets/town-felt/actors.png",
+};
+
 module.exports = {
   async applyMossTemplate() {
     try {
@@ -22,8 +36,6 @@ module.exports = {
       furniturePage: 0,
     });
     this.refreshFurniture();
-    const t = require("./world-art").thumbnail("bed");
-    if (t) this.loadArtwork(t.src);
   },
   furnitureCategory(e) {
     this.setData({
@@ -58,6 +70,7 @@ module.exports = {
       furniturePages: Math.max(1, Math.ceil(items.length / 6)),
       furnitureCards: items.slice(page * 6, page * 6 + 6).map(([type, s]) => {
         const t = require("./world-art").thumbnail(type);
+        if (t) this.loadArtwork(t.src);
         return {
           type,
           name: s.name,
@@ -93,19 +106,43 @@ module.exports = {
     this.setData({ sheet: "" });
   },
   loadArtwork(url) {
-    if (!this.canvas || this.artImages.has(url) || this.artPending.has(url))
+    if (!this.canvas || this.artImages.has(url) || this.artPending.has(url) || this.artFailed.has(url))
       return;
     this.artPending.add(url);
-    this.api
-      .artwork(url)
-      .then((path) => {
-        this.artPaths.set(url, path);
-        const im = this.canvas.createImage();
-        im.onload = () => this.artImages.set(url, im);
-        im.src = path;
+    let completed=false;
+    const finish = (image, path) => {
+      if (completed) return;
+      completed=true;
+      this.artPending.delete(url);
+      clearTimeout(timeout);
+      if (image) {
+        this.artImages.set(url,image);
+        this.artPaths.set(url,path);
         if (this.data.sheet === "furniture") this.refreshFurniture();
-      })
-      .catch(() => {});
+      } else this.artFailed.add(url);
+    };
+    const fail = () => finish(null);
+    const timeout = setTimeout(fail,8000);
+    const decode = (path, onError = fail) => {
+      if (completed) return;
+      const image = this.canvas.createImage();
+      image.onload = () => finish(image,path);
+      image.onerror = onError;
+      image.src = path;
+    };
+    const path = packagedArtwork[url];
+    if (path) {
+      decode(path,()=>wx.getImageInfo({src:path,
+        success: result=>result.path && result.path !== path ? decode(result.path) : fail(),
+        fail,
+      }));
+      return;
+    }
+    this.api.artwork(url).then(path=>decode(path)).catch(fail);
+  },
+  retryArtwork() {
+    this.artFailed.clear();
+    this.setData({artError:false});
   },
   nicknameInput(e) {
     this.setData({ nickname: e.detail.value });
@@ -139,11 +176,10 @@ module.exports = {
     if (!this.live) return this.join();
     if (this.netOffline) return this.fail(Error("保存家具需要联网。"));
     try {
-      if (this.scene.room !== "home:" + this.account.user.id)
-        this.apply(
-          await this.world("enter", { room: "home:" + this.account.user.id }),
-          true,
-        );
+      if (this.scene.room !== "home:" + this.account.user.id) {
+        await this.enter("home:" + this.account.user.id);
+        if (this.scene.room !== "home:" + this.account.user.id) return;
+      }
       this.motion.pause();
       this.draft = JSON.parse(
         JSON.stringify(this.scene.visiting?.room_layout || R.initial()),
@@ -168,7 +204,7 @@ module.exports = {
         ],
         wall: R.walls.indexOf(this.draft.wall),
         floor: R.floors.indexOf(this.draft.floor),
-      });
+      }, () => { if (this.visible) this.resizeCanvas(); });
     } catch (e) {
       this.fail(e);
     }
@@ -176,7 +212,7 @@ module.exports = {
   cancelDecor() {
     this.draft = null;
     this.drag = null;
-    this.setData({ editing: false, selected: "" });
+    this.setData({ editing: false, selected: "" }, () => { if (this.visible) this.resizeCanvas(); });
     map.configure(
       this.scene.room,
       this.scene.visiting?.room_layout || this.scene.home?.room_layout,
@@ -273,11 +309,14 @@ module.exports = {
       const a = await this.api.bootstrap(),
         j = await this.api.worldRead("avatars");
       this.avatarProfiles = a.profiles || [];
+      const current = active.selectedDoll(a);
       this.setData({
         sheet: "avatars",
         avatarJobs: j.jobs,
         avatarJob: null,
-        avatarProfile: 0,
+        avatarProfile: Math.max(0, this.avatarProfiles.findIndex(
+          (profile) => profile.id === current?.id,
+        )),
         avatarProfileNames: this.avatarProfiles.map((p) => p.name),
       });
     } catch (e) {

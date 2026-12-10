@@ -1,0 +1,10 @@
+@import "../../assets/catalog-theme.wxss";
+.shopping-row,.shopping-compose,.shopping-product{display:flex;align-items:center;gap:16rpx;text-align:left}
+.shopping-row{width:100%;justify-content:space-between}
+.shopping-row .market-muted,.shopping-product .market-muted{display:block}
+.shopping-count{padding:3rpx 14rpx;background:#a93759;color:white;border-radius:24rpx}
+.shopping-message{max-width:82%;overflow-wrap:anywhere}
+.shopping-message.mine{margin-left:auto;background:#fbe8ee}
+.shopping-product{margin:12rpx 0}
+.shopping-product image{width:84rpx;height:84rpx;border-radius:12rpx;flex-shrink:0}
+.shopping-compose input{flex:1;min-width:0;padding:14rpx;border:1rpx solid #e9d8d7;border-radius:16rpx}

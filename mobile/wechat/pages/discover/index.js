@@ -51,6 +51,7 @@ Page({
         ? query.section
         : "dolls",
       saved: query.saved === "1",
+      following: query.following === "1",
     });
     this.initialise();
   },
@@ -64,7 +65,14 @@ Page({
       if(!this.account.features?.social_studio)throw Error("网站服务尚未更新，请先部署 GitHub 最新版本后再使用灵感馆。");
       if (!this.account.user) throw Error("请先在我的档案或社区登录。");
       this.setData({ account: this.account.user });
-      await this.load();
+      if (this.query.same === "1" && this.query.profile) {
+        const profile = this.account.profiles?.find(item => item.id === this.query.profile);
+        if (profile) {
+          const identity = await this.read("doll-draft/" + profile.id).catch(() => null);
+          if (identity?.model) this.setData({ brand: identity.brand || "", model: identity.model });
+        }
+      }
+      await this.load(false, this.query.same === "1" && !this.data.model);
       if (this.query.id)
         await this.openDetail({
           currentTarget: {

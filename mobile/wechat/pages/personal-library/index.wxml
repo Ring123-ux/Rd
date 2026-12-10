@@ -1,0 +1,18 @@
+<view class="market">
+  <view class="market-row">
+    <button class="market-btn {{kind === 'product' ? 'strong' : ''}}" data-kind="product" bindtap="choose">商品</button>
+    <button class="market-btn {{kind === 'post' ? 'strong' : ''}}" data-kind="post" bindtap="choose">动态</button>
+    <button wx:if="{{collection === 'saved'}}" class="market-btn" data-kind="looks" bindtap="choose">穿搭 ›</button>
+    <button wx:if="{{collection === 'history' && rows.length}}" class="market-btn neutral" bindtap="clear">清空本类</button>
+  </view>
+  <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+  <view wx:elif="{{!rows.length}}" class="market-card market-muted">{{busy ? '正在读取…' : collection === 'saved' ? '这里还没有收藏。' : '这里还没有浏览记录。'}}</view>
+  <view wx:for="{{rows}}" wx:key="id" class="market-card market-row library-row">
+    <view class="library-content" data-id="{{item.id}}" bindtap="open">
+      <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill" />
+      <view class="library-copy"><text class="library-title">{{item.title}}</text><text class="market-muted">{{item.subtitle}} {{item.time}}</text></view>
+    </view>
+    <button wx:if="{{collection === 'saved'}}" class="market-btn neutral" data-id="{{item.id}}" bindtap="remove" disabled="{{busy}}">取消收藏</button>
+  </view>
+  <button wx:if="{{next}}" class="market-btn market-divider" loading="{{busy}}" bindtap="more">加载更多</button>
+</view>

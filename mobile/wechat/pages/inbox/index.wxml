@@ -1,6 +1,10 @@
 <view class="content">
-  <button class="secondary" bindtap="openGroups">我的小群 · 发起群聊</button>
+  <button wx:if="{{!local}}" class="secondary" bindtap="openShopping">购物消息{{shoppingUnread ? ' · ' + shoppingUnread + ' 条未读' : ''}} ›</button>
+  <button class="secondary" bindtap="openContacts">娃友通讯录 ›</button>
+  <button class="secondary" data-kind="activity" bindtap="openNotices">互动通知{{activityUnread ? ' · ' + activityUnread : ''}} ›</button>
+  <button class="secondary" data-kind="visits" bindtap="openNotices">拜访留言{{guestUnread ? ' · ' + guestUnread : ''}} ›</button>
   <view class="card">
+    <view class="search"><input placeholder="搜索最近会话" value="{{filter}}" bindinput="filter"/></view>
     <view class="search">
       <input placeholder="输入对方的完整用户名" value="{{name}}" maxlength="32" bindinput="input" confirm-type="search" bindconfirm="search"/>
       <button class="link-button" bindtap="search" loading="{{searching}}" disabled="{{!name || searching}}">发起私聊</button>
@@ -8,7 +12,7 @@
     <view wx:if="{{error}}" class="error">{{error}}</view>
   </view>
   <view wx:if="{{listError}}" class="error">{{listError}}</view>
-  <view wx:if="{{!rows.length && !listError}}" class="card muted">还没有会话。输入用户名或从动态点「私聊」。</view>
+  <view wx:if="{{!rows.length && !groupRows.length && !listError}}" class="card muted">{{filter ? '没有匹配的会话。' : '还没有会话。输入用户名或从动态点「私聊」。'}}</view>
   <view wx:if="{{rows.length}}" class="card inbox">
     <view wx:for="{{rows}}" wx:key="peer_id" class="chat-row">
       <button class="monogram" bindtap="openMember" data-peer="{{item.peer_id}}" aria-label="查看 {{item.label}} 的主页"><image wx:if="{{item.avatarSrc}}" class="inbox-avatar" src="{{item.avatarSrc}}" mode="aspectFill"/><text wx:else>{{item.initial}}</text></button>
@@ -23,5 +27,8 @@
         </view>
       </view>
     </view>
+  </view>
+  <view wx:if="{{groupRows.length}}" class="card inbox">
+    <button wx:for="{{groupRows}}" wx:key="id" class="secondary" data-id="{{item.id}}" bindtap="openGroup">{{item.title}} · 群聊{{item.unread ? ' · ' + item.unread + ' 条未读' : ''}}</button>
   </view>
 </view>

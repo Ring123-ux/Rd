@@ -1,11 +1,13 @@
 const social = require('../../services/social');
+const catalog = require('../../services/catalog');
 
 Page({
-  data: { rows: [], name: '', error: '', listError: '', searching: false },
+  data: { rows: [], groupRows: [], shoppingUnread: 0, name: '', filter: '', error: '', listError: '', searching: false },
 
   onLoad(query) {
     this.avatarCache = new Map();
     this.local = query.local === '1';
+    this.setData({ local: this.local });
     this.api = social.forMode(this.local);
   },
 
@@ -31,7 +33,13 @@ Page({
     clearTimeout(this.timer);
     this.loading = true;
     try {
-      const { conversations } = await this.api.conversations();
+      const [{ conversations }, groups, shopping, guestbook, activity] = await Promise.all([
+        this.api.conversations(),
+        this.api.groups().catch(() => ({ groups: [] })),
+        this.local ? null : catalog.shoppingInbox().catch(() => null),
+        this.api.worldRead('guestbook-unread').catch(()=>null),
+        this.api.activity().catch(()=>null),
+      ]);
       if (!this.active) return;
       const rows = await Promise.all(conversations.map(async row => {
         let avatarSrc = this.avatarCache.get(row.avatar) || '';
@@ -41,8 +49,13 @@ Page({
         }
         return { ...social.displayUser(row), avatarSrc, time: social.formatTime(row.created_at) };
       }));
+      this.directRows = rows;
+      this.groupRows = groups.groups.map(row => ({ ...row, time: social.formatTime(row.created_at) }));
       if (this.active) this.setData({
-        rows,
+        ...this.filtered(this.data.filter),
+        shoppingUnread: shopping?.unread || 0,
+        guestUnread: guestbook?.unread || 0,
+        activityUnread: activity?.unread || 0,
         listError: '',
       });
     } catch (error) {
@@ -53,7 +66,21 @@ Page({
     }
   },
 
-  openGroups() { social.navigate('/pages/groups/index?local=' + Number(this.local)); },
+  openGroup(event) { social.navigate(social.groupChatUrl(event.currentTarget.dataset.id, this.local)); },
+  openShopping() { wx.navigateTo({ url: '/pages/shopping/index?view=inbox' }); },
+  openContacts() { social.navigate('/pages/contacts/index?local=' + Number(this.local)); },
+  openNotices(event) { social.navigate('/pages/social-notices/index?kind='+event.currentTarget.dataset.kind+'&local='+Number(this.local)); },
+  filtered(value) {
+    const query = value.trim().toLowerCase();
+    return {
+      rows:(this.directRows || []).filter(row=>[row.label,row.name,row.text].join(' ').toLowerCase().includes(query)),
+      groupRows:(this.groupRows || []).filter(row=>[row.title,row.text].join(' ').toLowerCase().includes(query)),
+    };
+  },
+  filter(event) {
+    const filter = event.detail.value;
+    this.setData({filter,...this.filtered(filter)});
+  },
 
   input(event) {
     this.setData({ name: event.detail.value, error: '' });

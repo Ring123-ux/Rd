@@ -21,17 +21,22 @@ Page({
     nickname: '', genderIndex: 0, genders: GENDERS.map((gender) => gender.label),
     region: '', birthday: '', birthdayLabel: '', latestBirthday: '', signature: '',
     draftAvatar: '', draftCover: '',
+    friendForm: false, greeting: '', sourcePost: 0, includePost: true,
   },
 
   onLoad(query) {
     this.peer = query.peer;
-    this.local = query.local === '1';
+    this.editOnLoad = query.edit === '1';
+    this.local = query.local === '1' && social.isDevtools();
+    this.requestOnLoad = query.request === '1';
+    this.setData({ sourcePost: /^\d+$/.test(query.post || '') ? Number(query.post) : 0 });
     this.api = social.forMode(this.local);
     this.photoCache = new Map();
     this.setData({ latestBirthday: todayForPicker() });
   },
 
   publicDolls() {social.navigate('/pages/discover/index?owner='+this.peer+'&local='+Number(this.local));},
+  visitHome() { this.run(() => social.visitHome(this.api,this.peer)); },
   onShow() { this.refresh(); },
 
   onUnload() { this.photoCache = null; },
@@ -92,6 +97,14 @@ Page({
       this.showError(error);
     } finally {
       this.setData({ busy: false });
+      if (this.editOnLoad && this.data.relationship === 'self') {
+        this.editOnLoad = false;
+        this.startEditing();
+      }
+      if (this.requestOnLoad && this.data.relationship === 'none') {
+        this.requestOnLoad = false;
+        this.openFriendForm();
+      }
     }
   },
 
@@ -219,6 +232,20 @@ Page({
     const action = event.currentTarget.dataset.action;
     this.run(async () => {
       await this.api.friend(this.peer, action);
+      await this.load();
+      if (action === 'accept') this.openChat();
+    });
+  },
+
+  openFriendForm() { this.setData({ friendForm: true }); },
+  closeFriendForm() { this.setData({ friendForm: false }); },
+  typeGreeting(event) { this.setData({ greeting: event.detail.value }); },
+  toggleSourcePost(event) { this.setData({ includePost: event.detail.value }); },
+  submitFriend() {
+    this.run(async () => {
+      const { greeting, sourcePost, includePost } = this.data;
+      await this.api.friend(this.peer, 'request', { greeting, ...(sourcePost && includePost ? { post_id: sourcePost } : {}) });
+      this.setData({ friendForm: false, greeting: '' });
       await this.load();
     });
   },

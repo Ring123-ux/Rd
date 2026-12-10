@@ -1,5 +1,5 @@
 {
-  "appid": "wx9cd204ae349dd350",
+  "appid": "wx03a85862bcd3d7a6",
   "projectname": "娃衣小筑",
   "compileType": "miniprogram",
   "miniprogramRoot": "./",
@@ -8,7 +8,7 @@
     "es6": true,
     "postcss": false,
     "compileWorklet": false,
-    "minified": false,
+    "minified": true,
     "uglifyFileName": false,
     "uploadWithSourceMap": true,
     "enhance": false,
@@ -28,8 +28,130 @@
   },
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
-    "include": []
+    "ignore": [
+      {
+        "value": "assets/town-felt/buildings.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/furniture-cream.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/room-cream-oak.webp",
+        "type": "file"
+      },
+      {
+        "value": "娃衣小筑社区联调",
+        "type": "folder"
+      },
+      {
+        "value": "assets/home/winter-hero.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/apricot-bjd.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/rose-cotton.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/ribbon-lace.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/street.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/room-original.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/room-clean.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/furnishings.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/accessories.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/backs.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/actors.webp",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/atelier.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/bjd-doll.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/cotton-doll.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/interior.webp",
+        "type": "file"
+      }
+    ],
+    "include": [
+      {
+        "value": "assets/home/winter-hero.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/apricot-bjd.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/rose-cotton.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/ribbon-lace.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/street.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/room-original.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/room-clean.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/furnishings.png",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/accessories.png",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-illustration/backs.png",
+        "type": "file"
+      },
+      {
+        "value": "assets/town-felt/actors.png",
+        "type": "file"
+      }
+    ]
   },
   "editorSetting": {}
 }

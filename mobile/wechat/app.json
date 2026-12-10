@@ -1,12 +1,24 @@
 {
+  "lazyCodeLoading": "requiredComponents",
   "pages": [
     "pages/home/index",
-    "pages/world/index",
+    "pages/shop/index",
     "pages/community/index",
+    "pages/world/index",
+    "pages/town-housing/index",
+    "pages/me/index",
+    "pages/post/index",
+    "pages/personal-library/index",
+    "pages/product/index",
+    "pages/seller/index",
+    "pages/discover/index",
     "pages/member/index",
     "pages/contacts/index",
+    "pages/doll-peers/index",
+    "pages/social-notices/index",
     "pages/publish/index",
     "pages/inbox/index",
+    "pages/shopping/index",
     "pages/chat/index",
     "pages/website/index",
     "pages/profiles/index",
@@ -18,10 +30,21 @@
     "pages/model/index",
     "pages/groups/index",
     "pages/group/index",
-    "pages/import/index",
-    "pages/discover/index"
+    "pages/import/index"
   ],
-  "lazyCodeLoading": "requiredComponents",
+  "tabBar": {
+    "color": "#765961",
+    "selectedColor": "#a43456",
+    "backgroundColor": "#fffaf7",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "首页", "iconPath": "assets/nav/home.png", "selectedIconPath": "assets/nav/home-on.png" },
+      { "pagePath": "pages/shop/index", "text": "逛娃衣", "iconPath": "assets/nav/shop.png", "selectedIconPath": "assets/nav/shop-on.png" },
+      { "pagePath": "pages/community/index", "text": "社区", "iconPath": "assets/nav/community.png", "selectedIconPath": "assets/nav/community-on.png" },
+      { "pagePath": "pages/world/index", "text": "小衣镇", "iconPath": "assets/nav/world.png", "selectedIconPath": "assets/nav/world-on.png" },
+      { "pagePath": "pages/me/index", "text": "我的", "iconPath": "assets/nav/me.png", "selectedIconPath": "assets/nav/me-on.png" }
+    ]
+  },
   "window": {
     "navigationBarTitleText": "娃衣小筑",
     "navigationBarBackgroundColor": "#fff7f4",

@@ -1,0 +1,54 @@
+<view class="market">
+  <view class="market-hero"><text class="market-kicker">逛娃衣</text><text class="market-title">商家后台</text><text class="market-muted">管理实物图、规格、现货和上架状态。</text></view>
+  <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+  <view wx:if="{{!access}}" class="market-card market-row"><button class="market-btn" loading="{{busy}}" bindtap="refresh">重新连接</button><button class="market-btn neutral" bindtap="login">登录账号</button></view>
+  <view wx:if="{{access && !access.seller && !form}}" class="market-card"><text class="market-muted">{{access.signed_in ? '商家权限由管理员开通。' : '请先使用网站账号登录。'}}</text><button wx:if="{{!access.signed_in}}" class="market-btn" bindtap="login">去登录</button></view>
+
+  <view wx:if="{{access.admin && !form}}" class="market-card">
+    <text class="market-section">商家权限</text>
+    <label class="market-field">网站用户名<input value="{{adminName}}" bindinput="adminInput" maxlength="32" placeholder="输入完整用户名" /></label>
+    <view class="market-row"><button class="market-btn" data-enabled="1" disabled="{{busy}}" bindtap="grant">开通</button><button class="market-btn neutral" data-enabled="0" disabled="{{busy}}" bindtap="grant">停用</button></view>
+  </view>
+  <view wx:if="{{access.seller && !form}}" class="market-card">
+    <view class="market-row space"><text class="market-section">我的商品</text><button class="market-btn strong" disabled="{{busy}}" bindtap="create">新建草稿</button></view>
+    <view wx:for="{{rows}}" wx:key="id" class="market-divider market-row space"><view><text>{{item.title || '未命名商品'}}</text> <text class="market-tag">{{item.statusLabel}}</text></view><button class="market-btn" data-id="{{item.id}}" disabled="{{busy}}" bindtap="edit">管理</button></view>
+    <text wx:if="{{!rows.length && !busy}}" class="market-muted">暂无商品。</text>
+  </view>
+  <view wx:if="{{form}}" class="market-card">
+    <view class="market-row space"><text class="market-section">{{form.id ? '编辑商品' : '新建草稿'}}</text><text class="market-tag">{{form.statusLabel}}</text><button class="market-btn neutral" disabled="{{busy}}" bindtap="close">返回管理</button></view>
+    <label class="market-field">商品名称<input data-field="title" value="{{form.title}}" bindinput="field" maxlength="100" /></label>
+    <label class="market-field">商品介绍<textarea data-field="description" value="{{form.description}}" bindinput="field" maxlength="2000" /></label>
+    <label class="market-field">尺码说明<textarea data-field="size_guide" value="{{form.size_guide}}" bindinput="field" maxlength="800" placeholder="如衣长、腰围、拉伸范围和穿着注意事项" /></label>
+    <view class="market-divider">
+      <view class="market-row space"><text class="market-section">实物图（{{photos.length}}/4）</text><button wx:if="{{photos.length < 4}}" class="market-btn" disabled="{{busy}}" bindtap="addPhoto">选一张图</button></view>
+      <view wx:for="{{photos}}" wx:key="key" class="photo-strip market-row">
+        <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFill" />
+        <text wx:else class="market-muted">照片 {{index + 1}}</text>
+        <text wx:if="{{index === 0}}" class="market-tag">封面</text>
+        <button wx:else class="market-btn" data-key="{{item.key}}" bindtap="moveCover">设为封面</button>
+        <button class="market-btn neutral" data-key="{{item.key}}" bindtap="removePhoto">移除</button>
+      </view>
+    </view>
+    <view class="market-divider">
+      <view class="market-row space"><text class="market-section">规格与适配</text><button wx:if="{{form.variants.length < 20}}" class="market-btn" bindtap="addVariant">增加规格</button></view>
+      <view wx:for="{{form.variants}}" wx:for-item="variant" wx:for-index="variantIndex" wx:key="index" class="market-divider">
+        <view class="market-row space"><text class="market-tag">规格 {{variantIndex + 1}}</text><button class="market-btn neutral" data-index="{{variantIndex}}" bindtap="removeVariant">删除规格</button></view>
+        <label class="market-field">规格名<input data-field="label" data-index="{{variantIndex}}" value="{{variant.label}}" bindinput="variantField" maxlength="60" placeholder="如粉色 · 20cm" /></label>
+        <view class="market-row stretch"><label class="market-field">价格（元）<input type="digit" data-field="price" data-index="{{variantIndex}}" value="{{variant.price}}" bindinput="variantField" /></label>
+          <label class="market-field">库存<input type="number" data-field="stockText" data-index="{{variantIndex}}" value="{{variant.stockText}}" bindinput="variantField" /></label></view>
+        <view wx:for="{{variant.fits}}" wx:for-item="fit" wx:for-index="fitIndex" wx:key="index" class="market-divider">
+          <view class="market-row space"><text class="market-muted">适配娃体 {{fitIndex + 1}}</text><button class="market-btn neutral" data-index="{{variantIndex}}" data-fit="{{fitIndex}}" bindtap="removeFit">移除</button></view>
+          <label wx:for="{{fitFields}}" wx:key="key" class="market-field">{{item.title}}<input data-index="{{variantIndex}}" data-fit="{{fitIndex}}" data-field="{{item.key}}" value="{{fit[item.key]}}" bindinput="fitField" maxlength="80" /></label>
+        </view>
+        <button wx:if="{{variant.fits.length < 8}}" class="market-btn" data-index="{{variantIndex}}" bindtap="addFit">增加适配娃体</button>
+      </view>
+    </view>
+    <view class="market-row market-divider">
+      <button class="market-btn strong" disabled="{{busy}}" bindtap="save">{{form.id ? '保存修改' : '保存草稿'}}</button>
+      <button class="market-btn" disabled="{{busy}}" bindtap="preview">保存并预览</button>
+      <button wx:if="{{form.status !== 'listed'}}" class="market-btn" data-status="listed" disabled="{{busy}}" bindtap="changeStatus">上架</button>
+      <button wx:else class="market-btn neutral" data-status="unlisted" disabled="{{busy}}" bindtap="changeStatus">下架</button>
+    </view>
+    <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+  </view>
+</view>

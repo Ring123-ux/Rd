@@ -2,11 +2,6 @@
 <view class="content community">
   <view class="community-head">
     <view class="community-name">娃友社区</view>
-    <view wx:if="{{account && available}}" class="head-actions">
-      <button wx:if="{{groupsAvailable}}" class="head-button outline" bindtap="openGroups">群聊</button>
-      <button class="head-button outline" bindtap="openInbox">消息</button>
-      <button class="head-button" bindtap="publish">发动态</button>
-    </view>
   </view>
   <view wx:if="{{devtools}}" class="preview-panel">
     <button class="link-button" bindtap="changeMode">{{local ? '切到线上' : '本机联调'}}</button>
@@ -18,13 +13,14 @@
   <view wx:if="{{local && account}}" class="muted preview-name">当前账号 {{account.name}}</view>
   <view wx:if="{{account && contactsAvailable}}" class="community-links">
     <button class="community-link community-link-primary" bindtap="openContacts">
-      <text>好友与申请</text><text aria-hidden="true">›</text>
+      <text>娃友通讯录</text><text aria-hidden="true">›</text>
     </button>
     <button class="community-link" bindtap="openMember" data-peer="{{account.id}}">
       <text>我的主页</text><text aria-hidden="true">›</text>
     </button>
   </view>
   <button wx:if="{{account}}" class="secondary" bindtap="openDiscover">灵感馆 · 收藏穿搭 · 定制 · 活动</button>
+  <button wx:if="{{account}}" class="secondary" bindtap="openBodyPeers">同娃体找娃友 ›</button>
   <view wx:if="{{local && available && !contactsAvailable}}" class="card muted">重启社区联调窗口后即可测试主页、好友和拉黑。</view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
   <view wx:if="{{!available || !account}}" class="card">
@@ -40,13 +36,13 @@
   </view>
   <view wx:if="{{available && account && !posts.length && !busy}}" class="card muted">还没有动态。可以先分享一张娃衣照片。</view>
   <block wx:for="{{posts}}" wx:key="id">
-    <view class="card post">
+    <view class="card post" id="post-{{item.id}}">
       <view class="post-head">
-        <button class="avatar" bindtap="openMember" data-peer="{{item.author.id}}" aria-label="查看 {{item.author.label}} 的主页">
+        <button class="avatar" bindtap="openMember" data-peer="{{item.author.id}}" data-post="{{item.id}}" aria-label="查看 {{item.author.label}} 的主页">
           <image wx:if="{{item.avatarSrc}}" class="avatar-photo" src="{{item.avatarSrc}}" mode="aspectFill"/>
           <text wx:else>{{item.author.initial}}</text>
         </button>
-        <view class="post-owner" bindtap="openMember" data-peer="{{item.author.id}}">
+        <view class="post-owner" bindtap="openMember" data-peer="{{item.author.id}}" data-post="{{item.id}}">
           <view class="author">{{item.author.label}}</view>
           <view class="post-time">{{item.time}}</view>
         </view>
@@ -69,6 +65,7 @@
         </view>
         <button class="link-button" bindtap="openDiscover" data-id="{{item.id}}">{{item.look.source === "ai" ? "AI 设计稿 · " : ""}}穿搭与收藏</button>
         <button class="link-button" bindtap="reply" data-id="{{item.id}}">评论 {{item.comment_count}}</button>
+        <button class="link-button" bindtap="openPost" data-id="{{item.id}}" data-author="{{item.author.id}}">详情与收藏</button>
       </view>
       <template is="post-comments" data="{{post: item, disabled: busy || mutating}}"/>
       <view wx:if="{{commentId === item.id}}" class="comment-form">
@@ -80,4 +77,8 @@
     </view>
   </block>
   <button wx:if="{{next}}" class="secondary" bindtap="loadMore" disabled="{{busy || mutating}}">更多动态</button>
+  <view wx:if="{{account && available && !commentId}}" class="community-float {{scrolling ? 'is-scrolling' : ''}}">
+    <button class="community-plus" bindtap="publish" aria-label="发布动态">＋</button>
+    <button class="community-message" bindtap="openInbox" aria-label="消息"><image src="/assets/nav/bell.png" mode="aspectFit"/><text wx:if="{{unread}}" class="community-unread">{{unread > 99 ? '99+' : unread}}</text></button>
+  </view>
 </view>

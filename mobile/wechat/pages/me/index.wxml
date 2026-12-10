@@ -1,0 +1,54 @@
+<view class="market me-page">
+  <view class="me-hero">
+    <image wx:if="{{coverSrc}}" class="me-cover" src="{{coverSrc}}" mode="aspectFill" />
+    <view class="me-cover-shade" aria-hidden="true"></view>
+    <view class="me-hero-bar">
+      <button class="me-menu" bindtap="openDrawer" aria-label="打开菜单">☰</button>
+      <button wx:if="{{account}}" class="market-btn" bindtap="editProfile">编辑资料</button>
+    </view>
+    <view class="me-hero-content">
+      <image wx:if="{{avatarSrc}}" class="me-avatar" src="{{avatarSrc}}" mode="aspectFill" />
+      <view wx:else class="me-avatar me-initial"><image src="/assets/nav/me-on.png" mode="aspectFit"/></view>
+      <view class="me-name">{{member.label || account.display_name || account.name || '我的主页'}}</view>
+      <text wx:if="{{member.signature}}" class="me-signature">{{member.signature}}</text>
+      <button wx:if="{{!account}}" class="market-btn strong" bindtap="openProfiles">登录娃衣小筑</button>
+    </view>
+  </view>
+  <view wx:if="{{error}}" class="market-alert">{{error}}</view>
+
+  <view wx:if="{{account}}" class="me-quick">
+    <button data-panel="dolls" bindtap="togglePanel"><image src="/assets/nav/me-on.png" />我的娃娃</button>
+    <button data-collection="saved" bindtap="openLibrary"><image src="/assets/nav/discover-on.png" />我的收藏</button>
+    <button data-collection="history" bindtap="openLibrary"><image src="/assets/nav/search.png" />浏览记录</button>
+    <button data-page="inbox" bindtap="openPage"><image src="/assets/nav/bell.png" />消息</button>
+  </view>
+  <view wx:if="{{account && panel === 'dolls'}}" class="market-card">
+    <view wx:if="{{current}}" class="market-row space">
+      <view><text class="market-kicker">当前娃娃</text><view class="market-section">{{current.name}}</view></view>
+      <picker wx:if="{{names.length > 1}}" range="{{names}}" value="{{index}}" bindchange="changeProfile"><view class="market-btn">切换 ▾</view></picker>
+    </view>
+    <view wx:if="{{current}}" class="market-row market-divider"><button wx:for="{{work}}" wx:key="page" class="market-btn" data-page="{{item.page}}" bindtap="openWork">{{item.title}} ›</button></view>
+    <button wx:else class="market-btn strong" data-page="profile-form" bindtap="openPage">新建档案</button>
+  </view>
+  <view wx:if="{{account}}" class="market-card">
+    <view class="market-row space"><text class="market-section">我的动态</text><button class="market-btn neutral" bindtap="publish">发动态</button></view>
+    <view wx:if="{{!posts.length}}" class="market-muted">{{busy ? '正在读取动态…' : '发一条动态，记录你的娃娃。'}}</view>
+    <view wx:else class="me-grid">
+      <button wx:for="{{posts}}" wx:key="id" class="market-tile" data-id="{{item.id}}" bindtap="openPost">
+        <image wx:if="{{item.photos[0].src}}" class="me-post-image" src="{{item.photos[0].src}}" mode="aspectFill" lazy-load />
+        <view class="me-post-text">{{item.text || '图片动态'}}</view>
+        <text class="me-post-foot">{{item.time}}　♡ {{item.likes}}</text>
+      </button>
+    </view>
+    <button wx:if="{{next}}" class="market-btn neutral market-divider" loading="{{busy}}" bindtap="more">加载更多</button>
+  </view>
+  <view wx:if="{{drawer}}" class="me-drawer-backdrop" bindtap="closeDrawer" catchtouchmove="keepDrawer">
+    <view class="me-drawer" catchtap="keepDrawer">
+      <view class="market-row space"><text class="market-section">我的菜单</text><button class="market-btn" bindtap="closeDrawer" aria-label="关闭菜单">×</button></view>
+      <button wx:for="{{tools}}" wx:key="title" class="me-action" data-page="{{item.page}}" data-query="{{item.query}}" bindtap="openPage">
+        <view><text>{{item.title}}</text><text class="market-muted">{{item.sub}}</text></view><text>›</text>
+      </button>
+      <button wx:if="{{seller}}" class="me-action" data-page="seller" bindtap="openPage"><text>商家后台</text><text>›</text></button>
+    </view>
+  </view>
+</view>

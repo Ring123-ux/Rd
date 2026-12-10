@@ -1,0 +1,3 @@
+@import "../../assets/catalog-theme.wxss";
+.housing .market-picker { margin-top:12rpx }
+.housing-actions { margin-top:16rpx }

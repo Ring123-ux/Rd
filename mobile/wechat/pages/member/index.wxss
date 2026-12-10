@@ -2,6 +2,7 @@
 
 .member-heading, .member-actions { display: flex; align-items: center; gap: 16rpx; }
 .member-avatar { width: 96rpx; height: 96rpx; font-size: 49rpx; }
+.member-default-avatar { width:52rpx; height:52rpx; }
 .member-name { font-size: 40rpx; font-weight: 700; }
 .member-cover {
   height: 258rpx;

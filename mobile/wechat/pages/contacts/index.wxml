@@ -1,17 +1,30 @@
 <view class="content">
-  <view class="card contact-search">
-    <input placeholder="输入对方的完整用户名" value="{{name}}" maxlength="32" bindinput="input" confirm-type="search" bindconfirm="search"/>
-    <button class="link-button" bindtap="search" loading="{{searching}}" disabled="{{!name || searching}}">查找</button>
+  <button class="secondary" data-section="new" bindtap="toggle">新的朋友{{requests.length ? ' · ' + requests.length : ''}} ›</button>
+  <view wx:if="{{section === 'new'}}" class="card">
+    <view class="contact-search"><input placeholder="输入对方的完整用户名" value="{{name}}" maxlength="32" bindinput="input" confirm-type="search" bindconfirm="search"/><button class="link-button" bindtap="search" loading="{{searching}}" disabled="{{!name || searching}}">查找</button></view>
+    <view wx:if="{{!requests.length}}" class="muted">暂无待处理的申请。</view>
+    <view wx:for="{{requests}}" wx:key="id">
+      <button class="contact-row" data-peer="{{item.id}}" bindtap="openMember">{{item.label}} ›</button>
+      <text wx:if="{{item.greeting}}">{{item.greeting}}</text>
+      <text wx:if="{{item.card.unavailable}}" class="muted">内容已不可用</text>
+      <button wx:elif="{{item.card.id}}" class="link-button" data-id="{{item.card.id}}" bindtap="openPost">查看来源动态</button>
+      <button class="link-button" data-peer="{{item.id}}" bindtap="accept">同意并聊天</button>
+    </view>
   </view>
+  <button class="secondary" bindtap="openGroups">群聊 ›</button>
+  <view class="card contact-search"><input placeholder="搜索已添加的娃友" value="{{filter}}" bindinput="filter"/></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
   <view wx:if="{{loading && !groups.length}}" class="card muted">正在加载…</view>
   <view wx:for="{{groups}}" wx:for-item="group" wx:key="title" class="card">
     <view class="section-title">{{group.title}}</view>
-    <view wx:if="{{!group.people.length}}" class="muted">{{group.empty}}</view>
-    <button wx:for="{{group.people}}" wx:for-item="person" wx:key="id" class="contact-row" bindtap="openMember" data-peer="{{person.id}}">
+    <view wx:for="{{group.people}}" wx:for-item="person" wx:key="id" class="contact-row">
       <text class="contact-avatar">{{person.initial}}</text>
-      <text class="contact-name">{{person.label}}</text>
-      <text class="muted">›</text>
-    </button>
+      <button class="link-button contact-name" bindtap="openMember" data-peer="{{person.id}}">{{person.label}}</button>
+      <button class="link-button" bindtap="chat" data-peer="{{person.id}}">发消息</button>
+      <button class="link-button" bindtap="visitHome" data-peer="{{person.id}}">拜访</button>
+    </view>
   </view>
+  <view wx:if="{{!loading && !groups.length && !error}}" class="card muted">{{filter ? '没有匹配的娃友。' : '还没有好友。'}}</view>
+  <button class="secondary" data-section="blocked" bindtap="toggle">黑名单 ›</button>
+  <view wx:if="{{section === 'blocked'}}" class="card"><view wx:if="{{!blocked.length}}" class="muted">黑名单为空。</view><button wx:for="{{blocked}}" wx:key="id" class="contact-row" bindtap="openMember" data-peer="{{item.id}}">{{item.label}} ›</button></view>
 </view>

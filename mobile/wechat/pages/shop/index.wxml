@@ -1,0 +1,40 @@
+<view class="market">
+  <view class="market-hero">
+    <text class="market-kicker">娃衣小筑</text>
+    <text class="market-title">逛娃衣</text>
+    <text class="market-muted">按娃体找现货，查看规格和尺码。</text>
+    <navigator class="market-btn" url="/pages/shopping/index?view=cart">购物车 ›</navigator>
+  </view>
+  <view class="market-card">
+    <view class="market-row space"><text class="market-section">筛选</text>
+      <view class="market-row"><button wx:if="{{seller}}" class="market-btn" bindtap="openSeller">商家后台</button><button class="market-btn neutral" bindtap="showFilters">{{filters ? '收起' : '娃体与价格'}}</button></view>
+    </view>
+    <picker wx:if="{{picks.length > 1}}" range="{{picks}}" value="{{pick}}" bindchange="changeProfile"><view class="market-picker">按我的娃娃 · {{picks[pick]}} ▾</view></picker>
+    <text wx:if="{{fitNote}}" class="market-muted">{{fitNote}}</text>
+    <view wx:if="{{filters}}" class="market-divider">
+      <label class="market-field">娃体<input value="{{body}}" data-field="body" bindinput="input" maxlength="80" placeholder="娃体、品牌或型号" /></label>
+      <view class="market-row stretch">
+        <label class="market-field">最低价（元）<input type="digit" value="{{min}}" data-field="min" bindinput="input" placeholder="不限" /></label>
+        <label class="market-field">最高价（元）<input type="digit" value="{{max}}" data-field="max" bindinput="input" placeholder="不限" /></label>
+      </view>
+      <view class="market-row space"><label class="market-row market-muted"><switch checked="{{inStock}}" color="#aa4761" bindchange="toggleStock" />仅现货</label><view class="market-row"><button class="market-btn neutral" bindtap="reset">重置</button><button class="market-btn strong" bindtap="load">应用</button></view></view>
+    </view>
+  </view>
+  <view wx:if="{{error}}" class="market-card"><text class="market-alert">{{error}}</text><view class="market-row"><button class="market-btn" bindtap="refresh">重试</button><button class="market-btn neutral" bindtap="openDiscover">去灵感馆 ›</button></view></view>
+  <view wx:elif="{{busy && !products.length}}" class="market-card market-muted">正在加载娃衣…</view>
+  <view wx:elif="{{loaded && !products.length}}" class="market-card">
+    <text class="market-section">{{filtered ? '没有符合条件的娃衣' : '暂时没有上架的娃衣'}}</text>
+    <text class="market-muted">{{filtered ? '可以试试调整娃体、现货和价格条件。' : '先去灵感馆逛逛娃友的穿搭。'}}</text>
+    <button wx:if="{{filtered}}" class="market-btn" bindtap="reset">清除筛选</button>
+    <button wx:else class="market-btn" bindtap="openDiscover">去灵感馆 ›</button>
+  </view>
+  <view wx:if="{{products.length}}" class="market-grid">
+    <button wx:for="{{products}}" wx:key="id" class="market-tile" data-id="{{item.id}}" data-variant="{{item.variant_id}}" bindtap="openProduct">
+      <image wx:if="{{item.image}}" class="tile-image" src="{{item.image}}" mode="aspectFill" lazy-load />
+      <view class="tile-copy"><text class="tile-title">{{item.title}}</text><text class="market-muted">{{item.seller.name}}</text>
+        <text class="market-price">{{item.price}}</text><text class="market-tag">{{item.stockLabel}}</text><text wx:if="{{item.fitNote}}" class="market-muted">{{item.fitNote}}</text>
+      </view>
+    </button>
+  </view>
+  <view class="market-card market-row"><button wx:if="{{more}}" class="market-btn strong" loading="{{busy}}" bindtap="more">加载更多</button><button class="market-btn neutral" bindtap="openHome">返回首页</button></view>
+</view>

@@ -1,0 +1,6 @@
+@import "../../assets/catalog-theme.wxss";
+.library-row { flex-wrap:nowrap; }
+.library-content { display:flex; align-items:center; gap:12rpx; flex:1; min-width:0; }
+.library-content image { width:92rpx; height:92rpx; flex-shrink:0; border-radius:12rpx; }
+.library-copy { min-width:0; }
+.library-title { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:650; }
