@@ -55,6 +55,59 @@ def picture(side=False):
     return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode()
 
 
+def test_native_cloud_gateway_login_without_cookie_forwarding(client):
+    marker = {'X-DollFit-Client': 'wechat'}
+    initial = client.get('/api/bootstrap', headers=marker)
+    guest = initial.headers['x-dollfit-guest']
+    client.cookies.clear()
+    registration = client.post('/api/auth/register', json={
+        'username': 'native_' + secrets.token_hex(4), 'password': 'NativeTest', 'invite_code': os.environ['INVITE_CODE'],
+    }, headers={**marker, 'X-DollFit-Guest': guest, 'X-DollFit-Token': initial.json()['token']})
+    assert registration.status_code == 200, registration.text
+    session = registration.headers['x-dollfit-session']
+    assert session and session not in registration.text
+    client.cookies.clear()
+    headers = {**marker, 'X-DollFit-Session': session}
+    state = client.get('/api/bootstrap', headers=headers).json()
+    assert state['user']['id'] == registration.json()['user']['id']
+    assert client.post('/api/auth/logout', json={}, headers=headers).status_code == 403
+    result = client.post('/api/auth/logout', json={}, headers={**headers, 'X-DollFit-Token': state['token']})
+    assert result.status_code == 200 and result.headers['x-dollfit-session'] == ''
+    assert client.get('/api/bootstrap', headers=headers).json()['user'] is None
+
+
+def test_native_upload_reassembles_only_complete_owned_payload_for_the_original_route(client):
+    account(client)
+    state = client.get('/api/bootstrap').json()
+    upload_id = secrets.token_hex(16)
+    headers = {'X-DollFit-Token': state['token'], 'X-DollFit-Target': '/api/profile', 'Content-Type': 'application/octet-stream'}
+    payload = {'name': 'Cloud upload doll', 'height_cm': 17, 'gender': 'female', 'views': {'front': picture(), 'left': picture(True)}}
+    raw = b' ' * (1024 * 1024) + json.dumps(payload).encode()
+    assert client.post('/api/mobile-upload/' + upload_id + '/0', content=raw[:1024 * 1024], headers={}).status_code == 403
+    assert client.post('/api/mobile-upload/' + upload_id + '/0', content=raw[:1024 * 1024], headers=headers).status_code == 200
+    final_headers = {'X-DollFit-Token': state['token'], 'X-DollFit-Upload': upload_id}
+    body = {'mobile_upload': upload_id, 'bytes': len(raw)}
+    assert client.post('/api/profile', json=body, headers=final_headers).status_code == 400
+    assert client.post('/api/mobile-upload/' + upload_id + '/1', content=raw[1024 * 1024:], headers=headers).status_code == 200
+    assert client.post('/api/design', json=body, headers=final_headers).status_code == 400
+    with TestClient(cloud.app) as other:
+        account(other)
+        other_token = other.get('/api/bootstrap').json()['token']
+        assert other.post('/api/profile', json=body, headers={**final_headers, 'X-DollFit-Token': other_token}).status_code == 400
+    saved = client.post('/api/profile', json=body, headers=final_headers)
+    assert saved.status_code == 200 and saved.json()['name'] == payload['name']
+    assert client.post('/api/profile', json=body, headers=final_headers).status_code == 400
+
+
+def test_native_upload_rejects_oversized_or_out_of_order_chunks(client):
+    account(client)
+    token = client.get('/api/bootstrap').json()['token']
+    upload_id = secrets.token_hex(16)
+    headers = {'X-DollFit-Token': token, 'X-DollFit-Target': '/api/profile'}
+    assert client.post('/api/mobile-upload/' + upload_id + '/1', content=b'{}', headers=headers).status_code == 400
+    assert client.post('/api/mobile-upload/' + upload_id + '/0', content=b'x' * (1024 * 1024 + 1), headers=headers).status_code == 413
+
+
 def profile(client, four=False):
     views = {'front': picture(), 'left': picture(True)}
     if four:

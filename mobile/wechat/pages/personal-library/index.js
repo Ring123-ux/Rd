@@ -23,7 +23,7 @@ Page({
       if (!state.features?.personal_library) throw new Error('收藏和浏览记录待网站更新后开放。');
       const result = await this.api.library(collection, kind, offset);
       const rows = await Promise.all(result.rows.map(async row => ({
-        ...row, image: !row.cover ? '' : kind === 'product' ? catalog.photoUrl(row.cover) : await this.api.photo(row.cover).catch(() => ''),
+        ...row, image: !row.cover ? '' : kind === 'product' ? await catalog.photoUrl(row.cover) : await this.api.photo(row.cover).catch(() => ''),
         time: social.formatTime(row.updated),
       })));
       if (sequence === this.sequence) this.setData({ rows: offset ? this.data.rows.concat(rows) : rows, next: result.next });

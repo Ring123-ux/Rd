@@ -4,8 +4,10 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const base = process.env.DOLLFIT_TEST_URL;
-assert.match(base || '', /^http:\/\/127\.0\.0\.1:\d+\/$/, 'Use a disposable loopback test server');
+const cloud = Boolean(process.env.DOLLFIT_TEST_CLOUD_URL);
+const base = process.env.DOLLFIT_TEST_CLOUD_URL || process.env.DOLLFIT_TEST_URL;
+if (cloud) assert.equal(base, 'https://dollfit-364006-8-1316404305.sh.run.tcloudbase.com/', 'Only the explicitly selected CloudBase service can be tested');
+else assert.match(base || '', /^http:\/\/127\.0\.0\.1:\d+\/$/, 'Use a disposable loopback test server');
 const root = path.resolve(__dirname, '../wechat');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'dollfit-mini-contract-'));
 const photo = process.env.DOLLFIT_TEST_PHOTO;
@@ -15,11 +17,32 @@ function nativeClient() {
   const storage = new Map(), files = new Map();
   let downloads = 0;
   const wx = {
+    env: { USER_DATA_PATH: directory },
+    cloud: {
+      init() {},
+      async callContainer(options) {
+        assert.equal(options.config.env, 'tiny-hornet-d4g7offy329a86791');
+        assert.equal(options.header['X-WX-SERVICE'], 'dollfit');
+        if (options.responseType === 'arraybuffer') downloads++;
+        const binary = options.data instanceof ArrayBuffer;
+        const response = await fetch(base.slice(0, -1) + options.path, { method: options.method, headers: options.header,
+          body: options.data === undefined ? undefined : binary ? Buffer.from(options.data) : JSON.stringify(options.data) });
+        let data;
+        if (options.responseType === 'arraybuffer') data = await response.arrayBuffer();
+        else { const text = await response.text(); try { data = JSON.parse(text); } catch (_) { data = text; } }
+        return { statusCode: response.status, data, header: Object.fromEntries(response.headers) };
+      },
+    },
     getStorageSync: key => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
     removeStorageSync: key => storage.delete(key),
     getDeviceInfo: () => ({ platform: 'windows' }),
     getFileSystemManager: () => ({
+      statSync: target => fs.statSync(target),
+      writeFile: ({ filePath, data, success, fail }) => fs.writeFile(filePath, Buffer.from(data), error => error ? fail(error) : success()),
+      appendFile: ({ filePath, data, success, fail }) => fs.appendFile(filePath, Buffer.from(data), error => error ? fail(error) : success()),
+      rename: ({ oldPath, newPath, success, fail }) => fs.rename(oldPath, newPath, error => error ? fail(error) : success()),
+      unlink: ({ filePath, success, fail }) => fs.unlink(filePath, error => error ? fail?.(error) : success?.()),
       access: ({ path: target, success, fail }) => fs.existsSync(target) ? success() : fail(),
       copyFile: ({ srcPath, destPath, success, fail }) => {
         try { fs.copyFileSync(srcPath, destPath); success(); } catch (error) { fail(error); }
@@ -45,10 +68,10 @@ function nativeClient() {
   const modules = new Map();
   function load(name) {
     if (modules.has(name)) return modules.get(name);
-    const context = { wx, module: { exports: {} }, console, setTimeout, clearTimeout,
+    const context = { wx, module: { exports: {} }, console, setTimeout, clearTimeout, ArrayBuffer, Uint8Array,
       require: request => load(path.posix.normalize(path.posix.join(path.posix.dirname(name), request + '.js'))) };
     let source = fs.readFileSync(path.join(root, name), 'utf8');
-    source = source.replace("'https://rd-1-2co1.onrender.com/'", JSON.stringify(base));
+    if (name === 'services/api-environment.js' && !cloud) source = 'module.exports = {endpoint: ' + JSON.stringify(base) + ', apiUrl: ' + JSON.stringify(base) + ', isDevtools: () => false};';
     vm.runInNewContext(source, context, { filename: name });
     modules.set(name, context.module.exports);
     return context.module.exports;
@@ -60,8 +83,9 @@ function nativeClient() {
 async function main() {
   const alice = nativeClient(), bob = nativeClient();
   const quick = process.env.DOLLFIT_TEST_NICKNAME === 'true';
-  const a = (await (quick ? alice.api.enterTest('原生昵称联调') : alice.api.authenticate(false, { username: 'previewowner', password: 'DollFit-local-preview-only' }))).user;
-  const b = (await (quick ? bob.api.enterTest('原生昵称联调') : bob.api.authenticate(false, { username: 'previewfriend', password: 'DollFit-local-preview-only' }))).user;
+  const suffix = Date.now().toString(36);
+  const a = (await (quick ? alice.api.enterTest('原生昵称联调') : alice.api.authenticate(cloud, { username: cloud ? 'qa_a_' + suffix : 'previewowner', password: cloud ? 'TestQa6789' : 'DollFit-local-preview-only' }))).user;
+  const b = (await (quick ? bob.api.enterTest('原生昵称联调') : bob.api.authenticate(cloud, { username: cloud ? 'qa_b_' + suffix : 'previewfriend', password: cloud ? 'TestQa6789' : 'DollFit-local-preview-only' }))).user;
   if (quick) {
     const art=require('../wechat/services/mosslight-art');
     const artPath=await alice.social.artwork(art.atlases.cream),afterFirst=alice.downloads;
@@ -139,6 +163,10 @@ async function main() {
   assert.equal((await bob.social.studioWrite('rsvp',{id:event.id,going:true})).participants,1);
   await alice.social.leaveGroup(group.id);
   await assert.rejects(() => alice.social.groupMessages(group.id));
+  if (cloud) {
+    await alice.social.deletePost(look.id);
+    await alice.social.studioWrite('doll-save', { id: doll.id, profile_id: profile.id, name: '联调档案', visible: false });
+  }
   await alice.api.logout();
   await assert.rejects(() => alice.social.photo(member.user.avatar));
   console.log('Mini-program services passed real HTTP account, group, avatar, image cache, public dolls, looks, reference permission, custom quotations, activity and tailoring export checks.');

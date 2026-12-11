@@ -84,7 +84,8 @@ Page({
       this.lastFilters = filters;
       const result = await catalog.listing(filters);
       if (sequence !== this.sequence) return;
-      const products = result.products.map(catalog.tile);
+      const products = await Promise.all(result.products.map(catalog.tile));
+      if (sequence !== this.sequence) return;
       const notes = {
         model: '按档案品牌、型号和体型版本比对商家标注。',
         unknown: '档案资料不足，需核对尺寸。也可以手动填写娃体。',

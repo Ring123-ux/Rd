@@ -1,26 +1,24 @@
 """Container inputs exclude data and generated credentials; preparation preserves secrets."""
 import json
 from pathlib import Path
-import subprocess
-import sys
+import importlib.util
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_cloudbase_secret_preparation_is_private_and_repeatable(tmp_path):
-    output = tmp_path / 'environment.json'
-    cmd = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/prepare-cloudbase-env.py'), '--output', str(output)]
-    first = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', check=True)
-    values = json.loads(output.read_text(encoding='utf-8'))
-    assert set(values) == {'APP_SECRET', 'ADMIN_PASSWORD'}
+    spec = importlib.util.spec_from_file_location('deploy_cloudbase', ROOT / 'tools/deploy-cloudbase.py')
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    values = tool.settings({'HEJU_API_KEY': 'existing-image-key', 'TRIPO_API_KEY': 'existing-model-key', 'CUSTOM_SETTING': 'preserved'}, tmp_path)
     assert len(values['APP_SECRET']) >= 32 and 6 <= len(values['ADMIN_PASSWORD']) <= 10
-    assert all(secret not in first.stdout for secret in values.values())
-    original = output.read_bytes()
-    subprocess.run(cmd, capture_output=True, check=True)
-    assert output.read_bytes() == original
-    rejected = subprocess.run(cmd[:-1] + [str(ROOT / 'should-never-contain-credentials.json')], capture_output=True)
-    assert rejected.returncode != 0
-    assert not (ROOT / 'should-never-contain-credentials.json').exists()
+    again = tool.settings({}, tmp_path)
+    assert all(again[key] == values[key] for key in ('APP_SECRET', 'ADMIN_PASSWORD', 'HEJU_API_KEY', 'TRIPO_API_KEY'))
+    assert values['CUSTOM_SETTING'] == 'preserved' and values['INVITE_CODE'] == ''
+    assert (tmp_path / 'cloudbase.env').is_file() and not (tmp_path / 'environment.json').exists()
+    import pytest
+    with pytest.raises(ValueError):
+        tool.settings({}, ROOT / 'private-deployment-credentials')
 
 
 def test_container_excludes_local_data_and_verifies_model_assets():

@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from PIL import Image, ImageOps
 
 from . import auth, catalog, community, community_world, personal_library, shopping, tripo_api as tripo, wardrobe_jobs as wardrobe
-from . import local_testing, tripo_inputs
+from . import local_testing, tripo_inputs, mobile_gateway
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
 PROFILES = ROOT / 'profiles'
@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.12.02-decor-strip'
+VERSION = '2026.12.11-wechat-cloudrun'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -318,6 +318,7 @@ app = FastAPI(title='DollFit', docs_url=None, redoc_url=None, openapi_url=None, 
 
 @app.middleware('http')
 async def security(request, call_next):
+    mobile_gateway.credentials(request)
     if request.method == 'POST':
         origin = request.headers.get('origin')
         allowed = {os.environ.get('APP_URL', '').rstrip('/'), os.environ.get('RENDER_EXTERNAL_URL', '').rstrip('/')}
@@ -330,6 +331,7 @@ async def security(request, call_next):
         except ValueError:
             return fail('请求长度无效。')
     response = await call_next(request)
+    mobile_gateway.response_credentials(request, response)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     # The homepage opens the real workbench in a same-origin dialog.
     if request.url.path in ('/workbench.html','/cottage.html'):
@@ -696,6 +698,24 @@ def post(path, body, user, request_id):
         raise ValueError('接口不存在。')
 
 
+@app.post('/api/mobile-upload/{upload_id}/{index}')
+async def mobile_upload(upload_id: str, index: int, request: Request):
+    session = request.cookies.get(COOKIE, '')
+    if not auth.user(session):
+        return fail('请先登录。', 401)
+    if not hmac.compare_digest(request.headers.get('X-DollFit-Token', ''), auth.csrf(session)):
+        return fail('页面验证已失效，请刷新后重试。', 403)
+    try:
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > mobile_gateway.CHUNK:
+                return fail('上传分段过大。', 413)
+            data.extend(chunk)
+        return mobile_gateway.put(session, upload_id, index, data, request.headers.get('X-DollFit-Target', ''))
+    except ValueError as error:
+        return fail(error)
+
+
 @app.post('/api/{path:path}')
 async def api_post(path: str, request: Request):
     try:
@@ -718,6 +738,10 @@ async def api_post(path: str, request: Request):
         expected = auth.csrf(session if user else guest)
         if not hmac.compare_digest(request.headers.get('X-DollFit-Token', ''), expected):
             return fail('页面验证已失效，请刷新后重试。', 403)
+        if request.headers.get('x-dollfit-upload'):
+            if not user:
+                return fail('请先登录。', 401)
+            body = mobile_gateway.consume(request, session, body)
         if path in ('auth/login', 'auth/register','auth/play'):
             auth.rate_limit(request.client.host if request.client else 'unknown')
             if path=='auth/play':

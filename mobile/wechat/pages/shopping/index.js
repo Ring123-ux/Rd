@@ -38,7 +38,7 @@ Page({
       this.setData({ guest: !state.user, error: '' });
       if (!state.user) return;
       const view = this.data.view;
-      if (view === 'cart') this.renderCart(await catalog.cart());
+      if (view === 'cart') await this.renderCart(await catalog.cart());
       if (view === 'inbox') {
         this.threads = (await catalog.shoppingInbox()).rows;
         this.applySearch();
@@ -48,9 +48,10 @@ Page({
         const thread = await catalog.shoppingThread(this.id, before);
         if (!this.visible) return;
         wx.setNavigationBarTitle({ title: thread.name });
-        const rows = thread.rows.map(item => ({
-          ...item, time: social.formatTime(item.created), image: catalog.photoUrl(item.card?.image),
-        }));
+        const rows = await Promise.all(thread.rows.map(async item => ({
+          ...item, time: social.formatTime(item.created), image: await catalog.photoUrl(item.card?.image),
+        })));
+        if (!this.visible) return;
         if (before) this.setData({ rows: rows.concat(this.data.rows), next: thread.next });
         else {
           this.setData({ rows, next: thread.next });
@@ -62,7 +63,7 @@ Page({
           const variant = detail.variants.find(value => value.id === this.variant);
           if (variant && this.visible) this.setData({ card: {
             product: detail.id, variant: variant.id, title: detail.title, label: variant.label,
-            image: catalog.photoUrl(detail.images[0]?.url),
+            image: await catalog.photoUrl(detail.images[0]?.url),
           } });
         }
       }
@@ -78,12 +79,13 @@ Page({
       }
     }
   },
-  renderCart(result) {
+  async renderCart(result) {
     const groups = new Map();
-    for (const row of result.rows) {
+    const rows = await Promise.all(result.rows.map(async row => ({ ...row, imageUrl: await catalog.photoUrl(row.image) })));
+    for (const row of rows) {
       if (!groups.has(row.seller.id)) groups.set(row.seller.id, { ...row.seller, rows: [] });
       groups.get(row.seller.id).rows.push({
-        ...row, key: row.product + row.variant, price: catalog.money(row.price_fen), imageUrl: catalog.photoUrl(row.image),
+        ...row, key: row.product + row.variant, price: catalog.money(row.price_fen),
       });
     }
     if (this.visible) this.setData({ stores: [...groups.values()] });
@@ -92,7 +94,7 @@ Page({
     if (this.changing) return;
     const { product, variant, quantity } = event.currentTarget.dataset;
     this.changing = true;
-    try { this.renderCart(await catalog.setCart(product, variant, quantity)); }
+    try { await this.renderCart(await catalog.setCart(product, variant, quantity)); }
     catch (error) { this.setData({ error: error.message }); }
     finally { this.changing = false; }
   },

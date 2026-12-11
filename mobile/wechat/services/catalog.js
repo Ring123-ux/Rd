@@ -1,4 +1,4 @@
-const { connection, WEBSITE_URL } = require('./dollfit');
+const { connection } = require('./dollfit');
 
 const productId = /^[a-f0-9]{32}$/;
 const statuses = { draft: '草稿', listed: '已上架', unlisted: '已下架' };
@@ -30,9 +30,9 @@ function photoPath(value) {
   return /^\/api\/catalog\/photo\/[a-f0-9]{32}$/.test(value || '') ? value : '';
 }
 
-function photoUrl(value) {
+async function photoUrl(value) {
   const path = photoPath(value);
-  return path ? WEBSITE_URL.slice(0, -1) + path : '';
+  return path ? connection.download(path).catch(() => '') : '';
 }
 
 function privatePhoto(value) {
@@ -45,11 +45,11 @@ function fitLabel(fit) {
   return fitFields.map(field => fit[field.key]).filter(Boolean).join(' · ');
 }
 
-function tile(product) {
+async function tile(product) {
   const { min_price_fen: low, max_price_fen: high, fit } = product;
   return {
     ...product,
-    image: photoUrl(product.cover),
+    image: await photoUrl(product.cover),
     price: money(low) + (low === high ? '' : ' 起'),
     stockLabel: product.variant_in_stock ? '有现货' : product.available ? '部分规格有现货' : '缺货',
     fitNote: fit === 'match' ? '适配当前娃体' : fit ? '需核对尺寸' : '',

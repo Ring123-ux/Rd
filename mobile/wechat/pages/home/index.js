@@ -108,7 +108,8 @@ Page({
   async loadCatalog(profile, sequence, body = '') {
     try {
       const result = await catalog.listing({ profile: profile?.id, body });
-      if (sequence === this.sequence) this.setData({ products: result.products.slice(0, 3).map(catalog.tile), matchMode: result.match_mode });
+      const products = await Promise.all(result.products.slice(0, 3).map(catalog.tile));
+      if (sequence === this.sequence) this.setData({ products, matchMode: result.match_mode });
     } catch (_) {
       if (sequence === this.sequence) this.setData({ products: [] });
     }

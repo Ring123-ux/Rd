@@ -1,4 +1,5 @@
 function connectionError(error) {
+  if (error instanceof Error) return error;
   const detail = error.errMsg || '';
   if (/url not in domain list|合法域名/i.test(detail)) {
     return new Error('接口域名尚未配置，请检查开发者工具设置。');
@@ -25,11 +26,40 @@ function expired() {
 }
 
 function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
+  const cloud = typeof baseUrl === 'object' && baseUrl?.type === 'cloudrun' ? require('./cloud-transport') : null;
+  const identity = cloud ? 'cloudrun:' + baseUrl.env + ':' + baseUrl.service : baseUrl;
   const cookies = {};
   const mediaCache = new Map();
+  const pendingMedia = new Map();
   let csrfToken = '';
   let signedIn = false;
-  const storageKey = rememberLogin ? 'dollfit-login:' + baseUrl : '';
+  const storageKey = rememberLogin ? 'dollfit-login:' + identity : '';
+  const cacheStorageKey = cloud && rememberLogin ? 'dollfit-media:' + identity : '';
+
+  if (cacheStorageKey && typeof wx.getStorageSync === 'function') {
+    try {
+      const rows = wx.getStorageSync(cacheStorageKey);
+      if (Array.isArray(rows)) for (const [key, path] of rows.slice(-80)) {
+        if (typeof key === 'string' && typeof path === 'string' && path.startsWith(wx.env.USER_DATA_PATH + '/dollfit-cloud-')) mediaCache.set(key, path);
+      }
+    } catch (_) {}
+  }
+
+  function saveMedia(limit = 128 * 1024 * 1024) {
+    if (!cacheStorageKey) return;
+    let bytes = 0;
+    const filesystem = wx.getFileSystemManager();
+    const size = path => { try { return filesystem.statSync?.(path)?.size || 0; } catch (_) { return 0; } };
+    for (const path of mediaCache.values()) bytes += size(path);
+    while (mediaCache.size > 80 || (bytes > limit && mediaCache.size > 1)) {
+      const first = mediaCache.keys().next().value;
+      const path = mediaCache.get(first);
+      bytes -= size(path);
+      mediaCache.delete(first);
+      wx.getFileSystemManager().unlink({ filePath: path, fail() {} });
+    }
+    try { wx.setStorageSync(cacheStorageKey, [...mediaCache]); } catch (_) {}
+  }
 
   if (storageKey && typeof wx.getStorageSync === 'function') {
     try {
@@ -47,7 +77,9 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
   }
 
   function clearSession() {
+    if (cloud) for (const path of mediaCache.values()) wx.getFileSystemManager().unlink({ filePath: path, fail() {} });
     mediaCache.clear();
+    saveMedia();
     delete cookies.dollfit_session;
     csrfToken = '';
     signedIn = false;
@@ -68,9 +100,20 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
         else delete cookies[name];
       }
     }
+    for (const [field, name] of [['x-dollfit-session', 'dollfit_session'], ['x-dollfit-guest', 'dollfit_guest']]) {
+      const key = Object.keys(header).find(value => value.toLowerCase() === field);
+      if (key !== undefined) {
+        if (header[key]) cookies[name] = String(header[key]);
+        else delete cookies[name];
+      }
+    }
   }
 
   function sessionHeaders() {
+    if (cloud) return {
+      ...(cookies.dollfit_session ? { 'X-DollFit-Session': cookies.dollfit_session } : {}),
+      ...(cookies.dollfit_guest ? { 'X-DollFit-Guest': cookies.dollfit_guest } : {}),
+    };
     const cookie = Object.keys(cookies).map((name) => name + '=' + cookies[name]).join('; ');
     return cookie ? { Cookie: cookie } : {};
   }
@@ -84,8 +127,8 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
     }
 
     return new Promise((resolve, reject) => {
-      wx.request({
-        url: baseUrl + 'api/' + path,
+      const options = {
+        url: cloud ? undefined : baseUrl + 'api/' + path,
         method: body === undefined ? 'GET' : 'POST',
         data: body,
         header,
@@ -107,7 +150,9 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
         fail(error) {
           reject(connectionError(error));
         },
-      });
+      };
+      if (cloud) cloud.request('/api/' + path, options.method, body, header).then(options.success, options.fail);
+      else wx.request(options);
     });
   }
 
@@ -174,13 +219,14 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
 
   async function download(path, filePath) {
     const key = (cookies.dollfit_session || '') + ':' + path;
-    const cacheable = /^\/assets\/mosslight\//.test(path) || /^\/api\/social\/world\/avatar-media\//.test(path) || /^\/media\//.test(path) || /^\/api\/social\/(photo|member-media|message-photo|group-photo)\//.test(path);
+    const cacheable = /^\/assets\/mosslight\//.test(path) || /^\/api\/catalog\/photo\//.test(path) || /^\/api\/social\/studio\/.*photo\//.test(path) || /^\/api\/social\/world\/avatar-media\//.test(path) || /^\/media\//.test(path) || /^\/api\/social\/(photo|member-media|message-photo|group-photo)\//.test(path);
     const cached = cacheable && mediaCache.get(key);
     if (cached) {
       const exists = await new Promise(resolve => wx.getFileSystemManager().access({
         path: cached, success: () => resolve(true), fail: () => resolve(false),
       }));
       if (exists) {
+        mediaCache.delete(key); mediaCache.set(key, cached);
         if (!filePath) return cached;
         await new Promise((resolve, reject) => wx.getFileSystemManager().copyFile({
           srcPath: cached, destPath: filePath, success: resolve,
@@ -189,6 +235,27 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
         return filePath;
       }
       mediaCache.delete(key);
+    }
+    if (cloud) {
+      saveMedia(48 * 1024 * 1024);
+      const session = cookies.dollfit_session || '';
+      const scope = sessionHeaders();
+      if (!pendingMedia.has(key)) pendingMedia.set(key, cloud.download(path, scope, retryRead).then(target => {
+        if (session && session !== (cookies.dollfit_session || '')) {
+          wx.getFileSystemManager().unlink({ filePath: target, fail() {} });
+          throw expired();
+        }
+        if (cacheable && session === (cookies.dollfit_session || '')) { mediaCache.set(key, target); saveMedia(); }
+        return target;
+      }).catch(error => {
+        if (error.status === 401) clearSession();
+        throw error;
+      }).finally(() => pendingMedia.delete(key)));
+      const target = await pendingMedia.get(key);
+      if (!filePath) return target;
+      await new Promise((resolve, reject) => wx.getFileSystemManager().copyFile({ srcPath: target, destPath: filePath,
+        success: resolve, fail: () => reject(new Error('本机存储空间不足，无法准备文件。')) }));
+      return filePath;
     }
     return retryRead(() => new Promise((resolve, reject) => {
       const options = {

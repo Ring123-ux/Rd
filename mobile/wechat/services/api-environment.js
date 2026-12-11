@@ -1,15 +1,11 @@
-const LOCAL_API_URL = 'http://127.0.0.1:10000/';
-const RELEASE_API_URL = 'https://rd-1-2co1.onrender.com/';
+const { ENV, SERVICE } = require('./cloud-transport');
+const endpoint = { type: 'cloudrun', env: ENV, service: SERVICE };
+const apiUrl = 'https://dollfit-364006-8-1316404305.sh.run.tcloudbase.com/';
 
 function isDevtools() {
   const device = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync?.();
   if (device?.platform !== 'devtools') return false;
-  const account = wx.getAccountInfoSync ? wx.getAccountInfoSync() : null;
-  const version = account && account.miniProgram && account.miniProgram.envVersion;
-  return !version || version === 'develop';
+  return true;
 }
 
-const isLocal = isDevtools();
-const apiUrl = isLocal ? LOCAL_API_URL : RELEASE_API_URL;
-
-module.exports = { apiUrl, isDevtools, isLocal };
+module.exports = { endpoint, apiUrl, isDevtools, isLocal: false };

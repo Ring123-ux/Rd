@@ -130,9 +130,7 @@ Page({
 
   showError(error) {
     if (error.status === 401) this.setData({ account: null, posts: [], next: null });
-    const message = this.data.local && error.retryable
-      ? '暂未连到本机后端。请确认 127.0.0.1:10000 正在运行，再点重新连接。'
-      : error.message;
+    const message = error.message;
     this.setData({ error: message });
   },
 
