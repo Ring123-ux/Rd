@@ -56,7 +56,7 @@
             <text class="heart-main">♥</text><text class="heart-left">♥</text><text class="heart-right">♥</text>
           </view>
         </view>
-        <button class="link-button" bindtap="openDiscover" data-id="{{item.id}}">{{item.look.source === "ai" ? "AI 设计稿 · " : ""}}穿搭与收藏</button>
+        <button class="link-button" bindtap="openDiscover" data-id="{{item.id}}">穿搭与收藏</button>
         <button class="link-button" bindtap="reply" data-id="{{item.id}}">评论 {{item.comment_count}}</button>
         <button class="link-button" bindtap="openPost" data-id="{{item.id}}" data-author="{{item.author.id}}">详情与收藏</button>
       </view>

@@ -150,20 +150,13 @@
         data-id="{{item.id}}"
         bindtap="openDetail"
       >
-        {{item.look.source === 'ai' ? 'AI 设计稿' : '实物分享'}} · {{item.text || '查看穿搭'}} ›
+        穿搭分享 · {{item.text || '查看穿搭'}} ›
       </button></block
     >
     <block wx:if="{{detail.kind === 'look'}}"
       ><view class="toolbar"
         ><button class="primary" data-id="{{detail.id}}" bindtap="saveLook">
           {{detail.saved ? '取消收藏' : '收藏穿搭'}}</button
-        ><button
-          wx:if="{{detail.look.allow_reference}}"
-          class="secondary"
-          data-id="{{detail.id}}"
-          bindtap="reference"
-        >
-          为我的娃参考设计</button
         ><button
           wx:if="{{detail.look.doll}}"
           class="secondary"
@@ -198,7 +191,7 @@
         data-id="{{item.post_id}}"
         bindtap="openDetail"
       >
-        {{item.look.source === 'ai' ? 'AI 设计稿' : '实物作品'}} · 查看详情 ›</button
+        穿搭作品 · 查看详情 ›</button
       ><text class="subheading">完成后的反馈</text
       ><view wx:for="{{detail.reviews}}" wx:key="created_at" class="quote"
         ><text

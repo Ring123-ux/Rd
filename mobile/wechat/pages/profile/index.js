@@ -84,11 +84,6 @@ Page({
     wx.navigateTo({ url: '/pages/profile-form/index?id=' + encodeURIComponent(this.profileId) });
   },
 
-  startDesign() {
-    if (!this.data.profile) return;
-    wx.navigateTo({ url: '/pages/design/index?id=' + encodeURIComponent(this.profileId) });
-  },
-
   publicCard() {wx.navigateTo({url:'/pages/discover/index?action=doll&profile='+this.profileId});},
   openWardrobe() {
     if (!this.data.profile) return;
@@ -115,17 +110,4 @@ Page({
     finally { this.setData({ exporting: false }); }
   },
 
-  async measure() {
-    if (this.data.running || this.data.measuring || this.data.loading) return;
-    this.setData({ measuring: true, error: '' });
-    try {
-      await api.startMeasurement(this.profileId);
-      if (this.visible) await this.refresh();
-    } catch (error) {
-      if (this.visible && error.status === 401) await this.refresh();
-      else if (this.visible) this.setData({ error: error.message });
-    } finally {
-      this.setData({ measuring: false });
-    }
-  },
 });

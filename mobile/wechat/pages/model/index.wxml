@@ -22,5 +22,4 @@
   </view>
   <button wx:if="{{storedModel && !filePath && !loading}}" class="secondary" bindtap="loadModel">重新加载 GLB</button>
   <button wx:if="{{!storedModel}}" class="{{filePath ? 'secondary' : 'primary'}}" disabled="{{loading || exporting}}" bindtap="chooseModel">{{filePath ? '更换 GLB 文件' : '选择 GLB 文件'}}</button>
-  <button wx:if="{{storedModel}}" class="secondary" bindtap="openWebsite">网页工作台</button>
 </view>

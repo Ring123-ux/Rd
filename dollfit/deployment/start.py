@@ -7,7 +7,9 @@ def main(on_server=None):
     host = os.environ.get('DOLLFIT_BIND_HOST', '0.0.0.0')
     if os.environ.get('DOLLFIT_LOCAL_TEST') == '1' and not local_testing.enabled():
         raise RuntimeError('DOLLFIT_LOCAL_TEST requires a non-Render service bound to 127.0.0.1.')
-    restore()
+    from runtime.capabilities import measurement_enabled
+    if measurement_enabled():
+        restore()
     import uvicorn
     server = uvicorn.Server(uvicorn.Config(
         'runtime.cloud_app:app', host=host, port=int(os.environ.get('PORT', '10000')),

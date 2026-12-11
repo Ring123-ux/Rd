@@ -316,6 +316,8 @@ def read(path, user, query):
 def write(path, body, user, request_id):
     viewer = user['id']
     if path=='avatar-create':
+        from .capabilities import generation_enabled
+        if not generation_enabled():raise PermissionError('此版本不提供AI生成功能。')
         from .cloud_app import queue
         job=avatars.create(user,body,request_id)
         if job['status']=='queued':queue('avatar:'+job['id'],lambda:avatars.run(job['id']))

@@ -33,20 +33,6 @@
         field("photo", "作品或进度照片", "photo"),
       ],
     },
-    reference: {
-      title: "为我的娃参考设计",
-      fields: [
-        field("profile_id", "使用我的娃娃档案", "select", {
-          source: "profiles",
-          required: true,
-        }),
-        field("prompt", "设计描述", "textarea", { required: true, max: 5000 }),
-        field("quality", "试穿画质", "select", {
-          options: { low: "快速", medium: "均衡", high: "精细" },
-          value: "high",
-        }),
-      ],
-    },
     doll: {
       title: "让大家认识你的娃娃",
       action: "doll-save",
@@ -75,7 +61,7 @@
         field("text", "这套穿搭的故事", "textarea", { max: 1000 }),
         field("doll_id", "关联公开娃娃名片", "select", { source: "dolls" }),
         field("source", "内容类型", "select", {
-          options: { real: "实物穿搭", ai: "AI 设计稿" },
+          options: { real: "实物穿搭" },
           value: "real",
         }),
         field("brand", "娃体品牌", "text", { max: 60 }),

@@ -2,11 +2,10 @@ const { createConnection } = require('./connection');
 const { endpoint, apiUrl: WEBSITE_URL } = require('./api-environment');
 const connection = createConnection(endpoint, 60000, true);
 let measurementFields = [];
-let modelFaceCounts = [];
+
 
 function updateOptions(state) {
   measurementFields = Array.isArray(state.measurement_fields) ? state.measurement_fields : [];
-  modelFaceCounts = Array.isArray(state.tripo_face_counts) ? state.tripo_face_counts.filter(Number.isInteger) : [];
   return state;
 }
 
@@ -40,24 +39,12 @@ function saveProfile(profile) {
   return writeAuthenticated('profile', profile);
 }
 
-function startMeasurement(profileId) {
-  return writeAuthenticated('measure', { profile_id: profileId });
-}
-
-function submitDesign(data, requestId) {
-  return writeAuthenticated('design', data, requestId);
-}
-
 function getDesign(designId) {
   return connection.read('job/' + encodeURIComponent(designId));
 }
 
 function importDesign(profileId, views, requestId) {
   return writeAuthenticated('import-design', { profile_id: profileId, views }, requestId);
-}
-
-function retryDesign(jobId, requestId) {
-  return writeAuthenticated('retry-design', { job_id: jobId, confirmed: true }, requestId);
 }
 
 function downloadTailoring(profileId, filePath) {
@@ -70,14 +57,6 @@ function downloadCover(path) {
     return Promise.reject(new Error('封面地址无效。'));
   }
   return downloadDesignFile(path);
-}
-
-function getModelFaceCounts() {
-  return modelFaceCounts.slice();
-}
-
-function submitModel(data, requestId) {
-  return writeAuthenticated('tripo', data, requestId);
 }
 
 async function downloadDesignFile(path, filePath) {
@@ -104,7 +83,7 @@ function downloadModel(designId, path, filePath) {
 }
 
 module.exports = {
-  importDesign, retryDesign, downloadTailoring, downloadCover,
+  importDesign, downloadTailoring, downloadCover,
   WEBSITE_URL,
   connection,
   enterTest: async (nickname) => updateOptions(await connection.enterTest(nickname)),
@@ -115,11 +94,7 @@ module.exports = {
   getMeasurementFields,
   getProfile,
   saveProfile,
-  startMeasurement,
-  submitDesign,
   getDesign,
   downloadTrialImage,
-  getModelFaceCounts,
-  submitModel,
   downloadModel,
 };

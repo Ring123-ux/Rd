@@ -326,30 +326,6 @@ module.exports = {
   changeAvatarProfile(e) {
     this.setData({ avatarProfile: Number(e.detail.value) });
   },
-  async generateAvatar() {
-    if (this.data.busy) return;
-    const p = this.avatarProfiles[this.data.avatarProfile];
-    if (!p) return this.fail(Error("先在娃娃档案补齐四视图。"));
-    this.setData({ busy: true });
-    try {
-      if (!this.avatarAttempt || this.avatarAttempt.profile !== p.id)
-        this.avatarAttempt = {
-          profile: p.id,
-          key: require("./social").keyFor("avatar"),
-        };
-      const j = await this.api.worldWrite(
-        "avatar-create",
-        { profile_id: p.id },
-        this.avatarAttempt.key,
-      );
-      this.avatarAttempt = null;
-      await this.avatarDetail({ currentTarget: { dataset: { id: j.id } } });
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.setData({ busy: false });
-    }
-  },
   async avatarDetail(e) {
     try {
       const id = e.currentTarget.dataset.id,

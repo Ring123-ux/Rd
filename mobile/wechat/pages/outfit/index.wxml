@@ -1,57 +1,12 @@
 <view class="content">
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <view wx:if="{{loading && !design}}" class="card muted">正在读取试穿任务…</view>
-
-  <view wx:if="{{design}}" class="card">
-    <view class="section-title">{{design.title}}</view>
-    <view class="data-row">
-      <text>{{design.label}}</text>
-      <text class="muted">{{design.imageCount}} 张试穿图</text>
-    </view>
-    <view wx:if="{{design.prompt && design.prompt !== design.title}}" class="detail-line">{{design.prompt}}</view>
-    <view wx:if="{{generating}}" class="muted note">生成进度会自动更新，已出图的角度可先查看。</view>
-  </view>
-
+  <view wx:if="{{loading && !design}}" class="card muted">正在读取穿搭记录…</view>
+  <view wx:if="{{design}}" class="card"><view class="section-title">{{design.title}}</view><view class="muted">已收录 {{photos.length}} 张照片</view></view>
   <view wx:if="{{photos.length}}" class="card">
     <view wx:if="{{previewError}}" class="error">{{previewError}}</view>
-    <view wx:for="{{photos}}" wx:key="key" class="outfit-angle">
-      <view class="data-row">
-        <text>{{item.label}}</text>
-        <button wx:if="{{item.path}}" class="link-button" data-view="{{item.key}}" loading="{{downloading === item.key}}" disabled="{{downloading !== ''}}" bindtap="previewPhoto">查看试穿图</button>
-        <text wx:else class="muted">{{item.status}}</text>
-      </view>
-      <view wx:if="{{item.error}}" class="muted note">{{item.error}}</view>
-    </view>
+    <view wx:for="{{photos}}" wx:key="key" class="outfit-angle"><view class="data-row"><text>{{item.label}}</text><button class="link-button" data-view="{{item.key}}" loading="{{downloading === item.key}}" bindtap="previewPhoto">查看照片</button></view></view>
   </view>
-
-  <view wx:if="{{model}}" class="card">
-    <view class="section-title">3D 模型</view>
-    <view class="data-row">
-      <text>{{model.label}}</text>
-      <text wx:if="{{model.active}}" class="muted">{{model.progress}}%</text>
-    </view>
-    <view wx:if="{{model.message}}" class="muted note">{{model.message}}</view>
-    <view wx:if="{{model.missing && !model.path}}" class="muted note">还缺 {{model.missing}} 的试穿图。</view>
-    <view wx:if="{{model.taskId && !model.path}}" class="muted note">任务编号 {{model.taskId}}</view>
-
-    <view wx:if="{{model.uncertain && model.action}}" class="field">
-      <text>服务商任务编号</text>
-      <input value="{{taskNumber}}" placeholder="填写这一次提交的编号" maxlength="128" disabled="{{askingForModel}}" bindinput="enterTaskNumber" />
-    </view>
-
-    <view wx:if="{{model.newTask && qualityLabels.length}}" class="field">
-      <text>3D 画质</text>
-      <picker mode="selector" range="{{qualityLabels}}" value="{{modelQuality}}" disabled="{{askingForModel}}" bindchange="changeModelQuality">
-        <view class="picker-value">{{qualityLabels[modelQuality]}} <text aria-hidden="true">⌄</text></view>
-      </picker>
-    </view>
-
-    <view wx:if="{{modelError}}" class="error">{{modelError}}</view>
-    <button wx:if="{{model.path}}" class="primary" bindtap="openModel">预览或导出 GLB</button>
-    <button wx:elif="{{model.action}}" class="primary" loading="{{askingForModel}}" disabled="{{loading || askingForModel}}" bindtap="startModel">{{model.action}}</button>
-  </view>
-
-  <button wx:if="{{retryable}}" class="secondary" disabled="{{loading || askingForModel}}" bindtap="retryViews">重试未完成角度</button>
-  <view wx:if="{{design}}"><button class="secondary" bindtap="shareLook">分享这套穿搭</button><button class="secondary" bindtap="customBrief">找作者做这套衣服</button></view>
-  <button class="secondary" disabled="{{loading || askingForModel}}" bindtap="refresh">刷新进度</button>
+  <view wx:if="{{storedModel}}" class="card"><view class="section-title">已保存的模型</view><button class="primary" bindtap="openModel">预览或导出 GLB</button></view>
+  <view wx:if="{{design}}"><button class="secondary" bindtap="shareLook">分享这套穿搭</button><button class="secondary" bindtap="customBrief">找作者定制衣服</button></view>
+  <button class="secondary" loading="{{loading}}" bindtap="refresh">刷新衣柜记录</button>
 </view>

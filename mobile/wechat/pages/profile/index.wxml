@@ -14,8 +14,7 @@
     </view>
 
     <view class="card">
-      <view class="section-title">娃娃试穿</view>
-      <button class="primary" bindtap="startDesign">开始试穿</button>
+      <view class="section-title">穿搭衣柜</view>
       <button class="secondary" bindtap="openWardrobe">打开衣柜</button>
     </view>
 
@@ -27,17 +26,5 @@
       </view>
     </view>
 
-    <view class="card">
-      <view class="section-title">AI 估测尺寸</view>
-      <view wx:if="{{running}}" class="muted">正在根据正面和左侧面照片估测尺寸…</view>
-      <view wx:elif="{{profile.measurement.error}}" class="error">{{profile.measurement.error}}</view>
-      <view wx:elif="{{!estimates.length}}" class="muted">还没有估测结果。</view>
-      <view wx:for="{{estimates}}" wx:key="name" class="data-row">
-        <text>{{item.name}}</text><text>{{item.value}} cm</text>
-      </view>
-      <view wx:if="{{estimates.length}}" class="muted note">{{profile.measurement.note || '估测仅供参考，裁衣请用实测数据。'}}</view>
-      <button wx:if="{{running || error}}" class="secondary" disabled="{{loading || measuring}}" bindtap="refreshNow">刷新档案</button>
-      <button wx:if="{{!running}}" class="primary" disabled="{{loading || measuring}}" loading="{{measuring}}" bindtap="measure">{{estimates.length ? '重新估测尺寸' : '开始估测尺寸'}}</button>
-    </view>
   </block>
 </view>

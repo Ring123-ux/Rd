@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from PIL import Image, ImageOps
 
 from . import auth, catalog, community, community_world, personal_library, shopping, tripo_api as tripo, wardrobe_jobs as wardrobe
-from . import local_testing, tripo_inputs, mobile_gateway
+from . import local_testing, tripo_inputs, mobile_gateway, capabilities
 from .wardrobe_settings import APP_ROOT, ROOT, redact
 
 PROFILES = ROOT / 'profiles'
@@ -37,7 +37,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='dollfit-job')
 VIEWS = wardrobe.VIEWS
 SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').startswith('https://')
 COOKIE = 'dollfit_session'
-VERSION = '2026.12.11-wechat-cloudrun'
+VERSION = '2026.12.11-wechat-community'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
 metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
 MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
@@ -129,6 +129,8 @@ def image(value):
 
 
 def queue(key, callback):
+    if (key.startswith(('tripo:', 'avatar:', 'design:')) and not capabilities.generation_enabled()) or (key.startswith('measure:') and not capabilities.measurement_enabled()):
+        raise ValueError('此版本不提供AI生成功能。')
     with LOCK:
         if key in ACTIVE:
             return False
@@ -295,7 +297,7 @@ def startup():
         state_path = path.parent / 'tripo.json'
         if state_path.exists():
             state = wardrobe.read_json(state_path)
-            if state.get('task_id') and state.get('status') not in ('succeeded', 'failed', 'cancelled', 'expired', 'banned'):
+            if capabilities.generation_enabled() and state.get('task_id') and state.get('status') not in ('succeeded', 'failed', 'cancelled', 'expired', 'banned'):
                 queue('tripo:' + job['id'], lambda jid=job['id']: run_tripo(jid))
             elif state.get('status') != 'succeeded' and not state.get('task_id'):
                 state.update(status='needs_attention', message='服务曾重启，请核对供应商记录后继续；未自动创建付费任务。')
@@ -372,13 +374,13 @@ def bootstrap(request: Request):
     response = JSONResponse({'token': auth.csrf(session if user else guest), 'user': user,
         'profiles': sorted(profiles, key=lambda p: p['created_at'], reverse=True),
         'measurement_fields': [{'key': key, 'name': name} for key, name in MEASUREMENT_FIELDS.items()],
-        'image_configured': bool(os.environ.get('HEJU_API_KEY')), 'tripo_configured': tripo.configured(),
-        'tripo_base': tripo.base_url(), 'tripo_provider': tripo.provider_name(), 'quality': 'highest',
-        'tripo_face_counts': tripo.seller.FACE_COUNTS if tripo.provider_name() == 'seller' else [],
+        'image_configured': capabilities.generation_enabled() and bool(os.environ.get('HEJU_API_KEY')), 'tripo_configured': capabilities.generation_enabled() and tripo.configured(),
+        'tripo_base': tripo.base_url() if capabilities.generation_enabled() else '', 'tripo_provider': tripo.provider_name() if capabilities.generation_enabled() else '', 'quality': 'highest',
+        'tripo_face_counts': tripo.seller.FACE_COUNTS if capabilities.generation_enabled() and tripo.provider_name() == 'seller' else [],
         'quality_label': '最高质量 · 150万面' if tripo.provider_name() == 'seller' else '最高质量 · 官方超清档',
         'ephemeral_storage': is_ephemeral, 'invitation_required': auth.invitation_required() and not local_testing.accepts(request),
         'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
-        'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
+        'features': {'ai_generation': capabilities.generation_enabled(), 'ai_measurement': capabilities.measurement_enabled(), 'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
                      'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True, 'personal_library': True,
                      'town_map_version': community_world.town.DATA['version']}})
@@ -488,6 +490,8 @@ def get_job(jid: str, request: Request):
 
 
 def post(path, body, user, request_id):
+    if (capabilities.creation_path(path) and not capabilities.generation_enabled()) or (path == 'measure' and not capabilities.measurement_enabled()):
+        return fail('此版本不提供AI生成功能。', 403)
     with LOCK:
         if path == 'settings':
             raise ValueError('云端密钥只允许管理员在 Render Environment 中配置，网页不会保存或回显密钥。')
@@ -718,6 +722,8 @@ async def mobile_upload(upload_id: str, index: int, request: Request):
 
 @app.post('/api/{path:path}')
 async def api_post(path: str, request: Request):
+    if (capabilities.creation_path(path) and not capabilities.generation_enabled()) or (path == 'measure' and not capabilities.measurement_enabled()):
+        return fail('此版本不提供AI生成功能。', 403)
     try:
         buffer = bytearray()
         async for chunk in request.stream():

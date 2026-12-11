@@ -31,7 +31,7 @@ Page({
     following: false,
     saved: false,
     source: "",
-    sourceLabels: ["全部内容", "实物穿搭", "AI 设计稿"],
+    sourceLabels: ["全部内容", "实物穿搭"],
     sourceIndex: 0,
     more: false,
     stages: ui.stages,
@@ -78,10 +78,6 @@ Page({
           currentTarget: {
             dataset: { kind: this.detailKind(), id: this.query.id },
           },
-        });
-      if (this.query.reference)
-        await this.reference({
-          currentTarget: { dataset: { id: this.query.reference } },
         });
       if (this.query.action)
         await this.form(this.query.action, {
@@ -175,7 +171,7 @@ Page({
         ...common,
         title: item.text || "一套新穿搭",
         subtitle: item.author.display_name,
-        badge: item.look?.source === "ai" ? "AI 设计稿" : "实物分享",
+        badge: "穿搭分享",
         cover: item.photos[0],
         saved: !!item.saved,
       };
@@ -234,7 +230,7 @@ Page({
   },
   changeSource(event) {
     const sourceIndex = Number(event.detail.value);
-    this.setData({ sourceIndex, source: ["", "real", "ai"][sourceIndex] });
+    this.setData({ sourceIndex, source: ["", "real"][sourceIndex] });
     this.run(() => this.load());
   },
   applyFilters() {
@@ -289,7 +285,7 @@ Page({
       } else if (kind === "look") {
         detail.photoSources = item.photos;
         detail.rows = [
-          [item.look?.source === "ai" ? "AI 设计稿" : "实物分享", item.text],
+          ["穿搭分享", item.text],
           ["娃体", item.look?.model],
           ["风格", item.look?.style],
           ["衣服作者", item.look?.clothing_author],
@@ -480,19 +476,6 @@ Page({
         });
       else await this.load();
     });
-  },
-  async reference(event) {
-    const task = async () => {
-      const source = await this.read(
-        "reference/" + event.currentTarget.dataset.id,
-      );
-      await this.form("reference", {
-        prompt: source.prompt,
-        references: source.references,
-      });
-    };
-    if (this.data.busy) await task();
-    else await this.run(task);
   },
   eventAction(event) {
     const kind = event.currentTarget.dataset.action,
@@ -749,24 +732,6 @@ Page({
         if (!["photo", "photos"].includes(field.type) || field.previews.length)
           values[field.key] = value;
         else delete values[field.key];
-      }
-      if (this.formKind === "reference") {
-        if (this.local)
-          throw Error("请切换到线上社区后，为正式娃娃档案生成设计。");
-        const job = await api.submitDesign(
-          {
-            profile_id: values.profile_id,
-            prompt: values.prompt,
-            references: values.references,
-            quality: values.quality,
-            new_outfit: true,
-            outfit_name: "参考穿搭设计",
-          },
-          this.formKey,
-        );
-        wx.navigateTo({ url: "/pages/outfit/index?id=" + job.id });
-        this.setData({ editor: false });
-        return;
       }
       const body = ui.payload(this.formKind, values);
       const result =

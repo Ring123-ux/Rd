@@ -32,17 +32,19 @@ def settings(online, directory):
             if sep:
                 private[key] = value
     result = dict(online)
-    for key in ('APP_SECRET', 'ADMIN_PASSWORD', 'HEJU_API_KEY', 'TRIPO_API_KEY'):
+    for key in ('APP_SECRET', 'ADMIN_PASSWORD'):
         if not result.get(key):
             result[key] = private.get(key) or os.environ.get(key, '')
     result['APP_SECRET'] = result['APP_SECRET'] or secrets.token_hex(32)
     result['ADMIN_PASSWORD'] = result['ADMIN_PASSWORD'] or ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(10))
     if len(result['APP_SECRET']) < 32 or not 6 <= len(result['ADMIN_PASSWORD']) <= 10:
         raise ValueError('应用密钥或管理员密码格式无效；不会静默替换已有凭据。')
-    result.update(PORT='8080', WORLD_TEST_MODE='false', INVITE_CODE='', TRIPO_PROVIDER='seller')
+    for key in ('HEJU_API_KEY', 'TRIPO_API_KEY'):
+        result.pop(key, None)
+    result.update(PORT='8080', WORLD_TEST_MODE='false', INVITE_CODE='', DOLLFIT_AI_GENERATION='false', DOLLFIT_MEASUREMENT='false')
     # Persist once outside Git so rerunning never rotates application/session secrets.
     temporary = saved.with_suffix('.tmp')
-    temporary.write_text(''.join(key + '=' + result[key] + '\n' for key in ('APP_SECRET', 'ADMIN_PASSWORD', 'HEJU_API_KEY', 'TRIPO_API_KEY')), encoding='utf-8')
+    temporary.write_text(''.join(key + '=' + result[key] + '\n' for key in ('APP_SECRET', 'ADMIN_PASSWORD')), encoding='utf-8')
     temporary.replace(saved)
     return result
 
@@ -57,7 +59,7 @@ def stage(directory):
         if not name:
             continue
         relative = Path(name).relative_to('dollfit')
-        if relative.parts[0] in ('data', 'reports', 'logs', 'tests', '__pycache__', '.pytest_cache'):
+        if relative.parts[0] in ('data', 'reports', 'logs', 'tests', 'models', 'bundled', '__pycache__', '.pytest_cache'):
             continue
         if relative.name.startswith('.env') or relative.name.endswith(('.dpapi', '.pyc', '.sqlite3')) or str(relative).replace('\\', '/') in ('models/bodym.onnx', 'examples/model.glb'):
             continue
@@ -89,12 +91,10 @@ def main():
     if not options.deploy:
         print('仅准备配置；使用 --deploy 才会构建并发布。')
         return
-    if not all(values.get(key) for key in ('HEJU_API_KEY', 'TRIPO_API_KEY')):
-        raise ValueError('生图或3D凭据尚未配置，未发布不完整的生成服务。')
     source = stage(options.source)
-    print('发布单实例常驻服务，以继续运行图片、尺寸和3D任务；此实例会产生平台用量。', flush=True)
+    print('发布不含AI生成的社区服务；实例按平台规则计量用量。', flush=True)
     command = [options.cli, '--yes', 'cloudrun', 'deploy', '-e', ENV, '-s', SERVICE, '--source', str(source), '--port', '8080',
-               '--min-num', '1', '--max-num', '1', '--open-access-types', 'MINIAPP,PUBLIC', '--env-params', json.dumps(values), '--force', '--wait', '--json']
+               '--min-num', '0', '--max-num', '1', '--open-access-types', 'MINIAPP,PUBLIC', '--env-params', json.dumps(values), '--force', '--wait', '--json']
     sensitive = [str(value) for key, value in values.items() if any(term in key for term in ('KEY', 'SECRET', 'PASSWORD', 'TOKEN')) and value]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace') as process:
         for line in process.stdout:

@@ -77,8 +77,4 @@ Page({
     wx.navigateTo({ url: '/pages/outfit/index?id=' + encodeURIComponent(id) });
   },
 
-  startDesign() {
-    if (!this.data.ready) return;
-    wx.navigateTo({ url: '/pages/design/index?id=' + encodeURIComponent(this.profileId) });
-  },
 });

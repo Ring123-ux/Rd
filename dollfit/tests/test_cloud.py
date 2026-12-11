@@ -108,6 +108,43 @@ def test_native_upload_rejects_oversized_or_out_of_order_chunks(client):
     assert client.post('/api/mobile-upload/' + upload_id + '/0', content=b'x' * (1024 * 1024 + 1), headers=headers).status_code == 413
 
 
+def test_community_edition_blocks_ai_before_provider_calls_or_quota_reservation(client, monkeypatch):
+    monkeypatch.setenv('DOLLFIT_AI_GENERATION', 'false')
+    monkeypatch.setenv('DOLLFIT_MEASUREMENT', 'false')
+    monkeypatch.setattr(cloud.tripo, 'preflight', lambda **kwargs: pytest.fail('No provider calls in the community edition'))
+    monkeypatch.setattr(auth, 'reserve_many', lambda *args: pytest.fail('No AI quota reservations'))
+    monkeypatch.setattr(cloud, 'queue', lambda *args: pytest.fail('No AI workers'))
+    state = client.get('/api/bootstrap').json()
+    assert not state['image_configured'] and not state['tripo_configured']
+    assert not state['features']['ai_generation'] and not state['features']['ai_measurement']
+    assert state['features']['social'] and not state['tripo_face_counts']
+    for path in ('design', 'retry-design', 'tripo', 'tripo-recover', 'test-tripo', 'social/world/avatar-create', 'measure'):
+        assert send(client, path, {}).status_code == 403
+    account(client)
+    for path in ('design', 'tripo', 'social/world/avatar-create', 'measure'):
+        assert send(client, path, {}).status_code == 403
+    saved = profile(client)
+    assert saved['height_cm'] == 17
+    result = send(client, 'profile', {'profile_id': saved['id'], 'height_cm': 17, 'gender': 'female',
+                                    'manual_measurements_cm': {'chest': 10.5}, 'views': {}})
+    assert result.status_code == 200 and result.json()['manual_measurements_cm']['chest'] == 10.5
+
+
+def test_community_edition_does_not_restore_inference_assets(monkeypatch):
+    from deployment import start
+    import uvicorn
+    monkeypatch.setenv('DOLLFIT_MEASUREMENT', 'false')
+    monkeypatch.delenv('DOLLFIT_LOCAL_TEST', raising=False)
+    monkeypatch.setattr(start, 'restore', lambda: pytest.fail('No inference weights in the community edition'))
+    ran = []
+    class Server:
+        def __init__(self, config): pass
+        def run(self): ran.append(True)
+    monkeypatch.setattr(uvicorn, 'Server', Server)
+    start.main()
+    assert ran == [True]
+
+
 def profile(client, four=False):
     views = {'front': picture(), 'left': picture(True)}
     if four:

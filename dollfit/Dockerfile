@@ -7,15 +7,14 @@ ENV PYTHONUNBUFFERED=1 \
     DOLLFIT_BIND_HOST=0.0.0.0 \
     DATA_DIR=/tmp/dollfit-data \
     DATA_EPHEMERAL=true \
-    WORLD_TEST_MODE=false
+    WORLD_TEST_MODE=false \
+    DOLLFIT_AI_GENERATION=false \
+    DOLLFIT_MEASUREMENT=false
 
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
-COPY requirements.txt requirements-lock.txt ./
-RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY requirements-community.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-community.txt
 COPY . .
-RUN python -m deployment.assets restore
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \

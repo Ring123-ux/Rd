@@ -225,7 +225,4 @@ Page({
     exporter(options);
   },
 
-  openWebsite() {
-    wx.navigateTo({ url: '/pages/website/index?entry=workbench' });
-  },
 });

@@ -1,0 +1,5 @@
+# Native community edition: no inference engine or image/model generation SDK.
+fastapi==0.163.1
+uvicorn==0.54.0
+pillow==12.2.0
+requests==2.34.2

@@ -11,11 +11,9 @@ const tools = [
   { page: 'discover', title: '我的定制', sub: '咨询与进度', query: '?section=requests' },
   { page: 'inbox', title: '消息', sub: '私聊与群聊' },
   { page: 'model', title: '本地 3D 查看', sub: '查看已有模型' },
-  { page: 'website', title: '网页版', sub: '打开网站入口' },
 ];
 const work = [
   { page: 'profile', title: '查看档案' },
-  { page: 'design', title: '设计与试穿' },
   { page: 'wardrobe', title: '我的衣柜' },
   { page: 'import', title: '导入四视图' },
 ];

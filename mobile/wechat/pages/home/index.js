@@ -5,7 +5,7 @@ const active = require('../../services/active-doll');
 
 const shortcuts = [
   { key: 'archive', icon: 'me', title: '我的娃娃', hint: '档案与量体', tone: 'rose' },
-  { key: 'design', icon: 'shop', title: '设计试穿', hint: '为当前娃娃设计', tone: 'peach' },
+  { key: 'wardrobe', icon: 'shop', title: '我的衣柜', hint: '收录娃娃穿搭', tone: 'peach' },
   { key: 'discover', icon: 'discover', title: '灵感馆', hint: '穿搭与手作', tone: 'butter' },
 ];
 const examples = [
@@ -182,9 +182,9 @@ Page({
     if (tabs[key]) return wx.switchTab({ url: tabs[key] });
     if (['home', 'following', 'same'].includes(key)) return this.switchCategory(key);
     if (key === 'archive') return this.openArchive();
-    if (key === 'design') {
+    if (key === 'wardrobe') {
       const current = this.data.current;
-      return current ? wx.navigateTo({ url: active.profileRoute('design', current.id) }) : this.openArchive();
+      return current ? wx.navigateTo({ url: active.profileRoute('wardrobe', current.id) }) : this.openArchive();
     }
     if (key === 'events') return this.openDiscover('section=events');
     this.openDiscover('section=looks');

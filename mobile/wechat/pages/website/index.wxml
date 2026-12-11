@@ -1,9 +1,0 @@
-<web-view wx:if="{{embedded}}" src="{{websiteUrl}}" binderror="showLoadError" />
-<view wx:else class="screen">
-  <view class="section-title">{{cottage ? '我的整栋小家' : workbench ? '网页工作台' : '网页版'}}</view>
-  <view wx:if="{{loadFailed}}" class="muted note">小程序里暂时打不开网页，可以复制网址到浏览器重试。</view>
-  <view wx:elif="{{workbench}}" class="muted note">复制网址到浏览器打开，再用原网站的账号登录。</view>
-  <view class="muted note"><text user-select>{{safeUrl || websiteUrl}}</text></view>
-  <button class="primary" bindtap="copyWebsite">复制网址</button>
-  <button class="secondary" bindtap="openEmbedded">{{loadFailed ? '在小程序里重试' : '在小程序里打开'}}</button>
-</view>

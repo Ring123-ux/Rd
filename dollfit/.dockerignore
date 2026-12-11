@@ -15,5 +15,7 @@ logs
 **/*.local.json
 **/*.assembling
 models/bodym.onnx
+models
+bundled
 examples/model.glb
 *.zip

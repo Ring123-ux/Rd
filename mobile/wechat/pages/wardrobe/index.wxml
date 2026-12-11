@@ -15,6 +15,5 @@
   </button>
   </view>
   <button wx:if="{{ready}}" class="secondary" bindtap="importViews">导入已有服装四视图</button>
-  <button wx:if="{{ready}}" class="primary" bindtap="startDesign">开始试穿</button>
   <button class="secondary" disabled="{{loading}}" bindtap="refresh">刷新衣柜</button>
 </view>
