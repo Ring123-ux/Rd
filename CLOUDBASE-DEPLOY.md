@@ -29,3 +29,5 @@ python tools/deploy-cloudbase.py --cli tcb --private-dir 'D:/private/dollfit-clo
 本次没有删除或迁移Render中的旧账号和资料。微信云托管实例按平台规则计量，发布工具不更改环境套餐。
 
 联调期间使用单实例常驻（最小/最大实例均为1），降低休眠唤醒503与临时数据库被回收的影响；会产生平台实例用量，仍不能替代持久数据库。
+
+仓库根目录和 `dollfit/` 目录都提供Dockerfile。GitHub部署推荐目标目录 `.`（或留空）、文件名 `Dockerfile`、端口8080；旧配置目标目录 `dollfit` 也可以继续构建同一个后端。

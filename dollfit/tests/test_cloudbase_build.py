@@ -41,6 +41,15 @@ def test_container_excludes_local_data_and_verifies_model_assets():
     assert 'CMD ["python", "-m", "deployment.start"]' in dockerfile
 
 
+def test_repository_root_and_backend_directory_build_the_same_application():
+    nested = (ROOT / 'dollfit/Dockerfile').read_text(encoding='utf-8').strip()
+    top = (ROOT / 'Dockerfile').read_text(encoding='utf-8').strip()
+    expected = nested.replace('COPY requirements-community.txt ./', 'COPY dollfit/requirements-community.txt ./').replace('COPY . .', 'COPY dollfit/ .')
+    assert top == expected
+    ignored = (ROOT / '.dockerignore').read_text(encoding='utf-8').splitlines()
+    assert {'!dollfit/**', 'dollfit/models', 'dollfit/bundled', 'dollfit/data', 'dollfit/.env', 'dollfit/tests'} <= set(ignored)
+
+
 def test_community_backend_bootstraps_without_any_model_directory(tmp_path):
     source = tmp_path / 'app'
     shutil.copytree(ROOT / 'dollfit', source, ignore=shutil.ignore_patterns('models', 'bundled', 'data', 'reports', 'logs', 'tests', '__pycache__'))

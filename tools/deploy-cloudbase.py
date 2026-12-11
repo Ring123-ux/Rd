@@ -105,7 +105,7 @@ def main():
                  {'Key': 'MinNum', 'IntValue': 1}, {'Key': 'MaxNum', 'IntValue': 1},
                  {'Key': 'CpuSpecs', 'FloatValue': 0.5}, {'Key': 'MemSpecs', 'FloatValue': 1},
                  {'Key': 'AccessTypes', 'ArrayValue': ['MINIAPP', 'PUBLIC']}, {'Key': 'HasDockerfile', 'BoolValue': True},
-                 {'Key': 'Dockerfile', 'Value': 'Dockerfile'}, {'Key': 'BuildDir', 'Value': 'dollfit'}]
+                 {'Key': 'Dockerfile', 'Value': 'Dockerfile'}, {'Key': 'BuildDir', 'Value': '.'}]
         body = {'EnvId': ENV, 'ServerName': SERVICE, 'Items': items, 'DeployInfo': {
             'DeployType': 'repository', 'ReleaseType': 'FULL',
             'RepoInfo': {'Source': 'github', 'Repo': 'Ring123-ux/Rd', 'Branch': 'wechat-cloudrun-20261211'}}}
