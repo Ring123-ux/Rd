@@ -49,11 +49,15 @@ def settings(online, directory):
     return result
 
 
-def stage(directory):
+def stage(directory, build_dir=''):
     destination = outside(directory)
     if destination.exists():
         raise ValueError('构建目录已存在，请使用一个新的目录。')
     destination.mkdir(parents=True)
+    relative_build = Path(build_dir or '.')
+    if relative_build.is_absolute() or '..' in relative_build.parts:
+        raise ValueError('云端构建目录无效。')
+    content = destination / relative_build
     names = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z', 'dollfit'], cwd=REPO).decode().split('\0')
     for name in set(names):
         if not name:
@@ -65,7 +69,7 @@ def stage(directory):
             continue
         source = REPO / name
         if source.is_file():
-            target = destination / relative
+            target = content / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
     return destination
@@ -75,7 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', default='tcb')
     parser.add_argument('--private-dir', required=True, type=Path)
-    parser.add_argument('--source', required=True, type=Path)
+    parser.add_argument('--source', type=Path, help='Optional local staging directory; default deploys directly from GitHub.')
     parser.add_argument('--deploy', action='store_true')
     options = parser.parse_args()
     command = [options.cli, 'cloudrun', 'detail', '-e', ENV, '-s', SERVICE, '--json']
@@ -91,10 +95,23 @@ def main():
     if not options.deploy:
         print('仅准备配置；使用 --deploy 才会构建并发布。')
         return
-    source = stage(options.source)
     print('发布不含AI生成的社区服务；实例按平台规则计量用量。', flush=True)
-    command = [options.cli, '--yes', 'cloudrun', 'deploy', '-e', ENV, '-s', SERVICE, '--source', str(source), '--port', '8080',
-               '--min-num', '0', '--max-num', '1', '--open-access-types', 'MINIAPP,PUBLIC', '--env-params', json.dumps(values), '--force', '--wait', '--json']
+    if options.source:
+        source = stage(options.source, data.get('ServerConfig', {}).get('BuildDir') or '')
+        command = [options.cli, '--yes', 'cloudrun', 'deploy', '-e', ENV, '-s', SERVICE, '--source', str(source), '--port', '8080',
+                   '--min-num', '1', '--max-num', '1', '--open-access-types', 'MINIAPP,PUBLIC', '--env-params', json.dumps(values), '--force', '--wait', '--json']
+    else:
+        items = [{'Key': 'EnvParam', 'Value': json.dumps(values)}, {'Key': 'Port', 'IntValue': 8080},
+                 {'Key': 'MinNum', 'IntValue': 1}, {'Key': 'MaxNum', 'IntValue': 1},
+                 {'Key': 'CpuSpecs', 'FloatValue': 0.5}, {'Key': 'MemSpecs', 'FloatValue': 1},
+                 {'Key': 'AccessTypes', 'ArrayValue': ['MINIAPP', 'PUBLIC']}, {'Key': 'HasDockerfile', 'BoolValue': True},
+                 {'Key': 'Dockerfile', 'Value': 'Dockerfile'}, {'Key': 'BuildDir', 'Value': 'dollfit'}]
+        body = {'EnvId': ENV, 'ServerName': SERVICE, 'Items': items, 'DeployInfo': {
+            'DeployType': 'repository', 'ReleaseType': 'FULL',
+            'RepoInfo': {'Source': 'github', 'Repo': 'Ring123-ux/Rd', 'Branch': 'wechat-cloudrun-20261211'}}}
+        print('由腾讯云直接拉取GitHub；命令返回后仍需检查云端构建和运行状态。', flush=True)
+        command = [options.cli, '--yes', 'api', 'tcbr', 'UpdateCloudRunServer', '--api-version', '2022-02-17',
+                   '-e', ENV, '--body', json.dumps(body), '--json']
     sensitive = [str(value) for key, value in values.items() if any(term in key for term in ('KEY', 'SECRET', 'PASSWORD', 'TOKEN')) and value]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace') as process:
         for line in process.stdout:

@@ -10,7 +10,10 @@ if (cloud) assert.equal(base, 'https://dollfit-364006-8-1316404305.sh.run.tcloud
 else assert.match(base || '', /^http:\/\/127\.0\.0\.1:\d+\/$/, 'Use a disposable loopback test server');
 const root = path.resolve(__dirname, '../wechat');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'dollfit-mini-contract-'));
-const photo = process.env.DOLLFIT_TEST_PHOTO;
+const photo = process.env.DOLLFIT_TEST_PHOTO || (process.env.DOLLFIT_TEST_PHOTO_FILE
+  ? 'data:image/png;base64,' + fs.readFileSync(process.env.DOLLFIT_TEST_PHOTO_FILE).toString('base64') : '');
+const sidePhoto = process.env.DOLLFIT_TEST_SIDE || (process.env.DOLLFIT_TEST_SIDE_FILE
+  ? 'data:image/png;base64,' + fs.readFileSync(process.env.DOLLFIT_TEST_SIDE_FILE).toString('base64') : '');
 assert.ok(photo, 'Provide a generated test PNG as a data URL');
 
 function nativeClient() {
@@ -21,11 +24,13 @@ function nativeClient() {
     cloud: {
       init() {},
       async callContainer(options) {
+        if (process.env.DOLLFIT_TEST_TRACE === 'true') console.log('[cloud check]', options.method, options.path);
         assert.equal(options.config.env, 'tiny-hornet-d4g7offy329a86791');
         assert.equal(options.header['X-WX-SERVICE'], 'dollfit');
         if (options.responseType === 'arraybuffer') downloads++;
         const binary = options.data instanceof ArrayBuffer;
         const response = await fetch(base.slice(0, -1) + options.path, { method: options.method, headers: options.header,
+          signal: AbortSignal.timeout(options.timeout || 60000),
           body: options.data === undefined ? undefined : binary ? Buffer.from(options.data) : JSON.stringify(options.data) });
         let data;
         if (options.responseType === 'arraybuffer') data = await response.arrayBuffer();
@@ -82,6 +87,11 @@ function nativeClient() {
 
 async function main() {
   const alice = nativeClient(), bob = nativeClient();
+  if (cloud) {
+    const state = await alice.api.bootstrap();
+    assert.equal(state.features.ai_generation, false, 'Test only the deployed community edition');
+    assert.equal(state.features.ai_measurement, false);
+  }
   const quick = process.env.DOLLFIT_TEST_NICKNAME === 'true';
   const suffix = Date.now().toString(36);
   const a = (await (quick ? alice.api.enterTest('原生昵称联调') : alice.api.authenticate(cloud, { username: cloud ? 'qa_a_' + suffix : 'previewowner', password: cloud ? 'TestQa6789' : 'DollFit-local-preview-only' }))).user;
@@ -126,7 +136,7 @@ async function main() {
   const inbox = await bob.social.messages(a.id);
   assert.ok(inbox.messages.some(message => message.id === direct.id && message.photo));
   const profile = await alice.api.saveProfile({ name: '小程序档案联调', height_cm: 17, gender: 'female',
-    notes: '六分体特殊体', manual_measurements_cm: { chest: 9.75 }, views: { front: photo, left: process.env.DOLLFIT_TEST_SIDE } });
+    notes: '六分体特殊体', manual_measurements_cm: { chest: 9.75 }, views: { front: photo, left: sidePhoto } });
   const exportPath = await alice.api.downloadTailoring(profile.id);
   assert.ok(fs.readFileSync(exportPath, 'utf8').includes('9.75'));
   await alice.api.saveProfile({ profile_id: profile.id, name: profile.name, height_cm: 17, gender: 'female',
@@ -165,7 +175,7 @@ async function main() {
   await assert.rejects(() => alice.social.groupMessages(group.id));
   if (cloud) {
     await alice.social.deletePost(look.id);
-    await alice.social.studioWrite('doll-save', { id: doll.id, profile_id: profile.id, name: '联调档案', visible: false });
+    await alice.social.studioWrite('doll-save', { id: doll.id, profile_id: profile.id, name: '联调档案', brand: '自制', model: '17cm特体', visible: false });
   }
   await alice.api.logout();
   await assert.rejects(() => alice.social.photo(member.user.avatar));

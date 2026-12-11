@@ -13,7 +13,7 @@
 发布脚本自动生成并保留应用签名密钥和管理员密码，默认管理员为 `owner`，密码6–10个字符。凭据仅存放在仓库外的 `cloudbase.env` 和服务端环境变量，不进入小程序和GitHub。默认注册不需要邀请码。
 
 ```powershell
-python tools/deploy-cloudbase.py --cli tcb --private-dir 'D:/private/dollfit-cloudbase' --source 'D:/build/dollfit-cloudbase-new' --deploy
+python tools/deploy-cloudbase.py --cli tcb --private-dir 'D:/private/dollfit-cloudbase' --deploy
 ```
 
 脚本保留线上既有配置和应用密钥，去掉生图/3D密钥，显式设置 `DOLLFIT_AI_GENERATION=false` 与 `DOLLFIT_MEASUREMENT=false`。容器无需神经网络模型和推理依赖。
@@ -27,3 +27,5 @@ python tools/deploy-cloudbase.py --cli tcb --private-dir 'D:/private/dollfit-clo
 当前数据库和用户文件仍在服务临时目录，`DATA_EPHEMERAL=true`。实例休眠、重启或重新发布后可能丢失，**不能当作正式永久存储**。本机缓存也不能替代服务端持久化。需要接入持久数据库和文件存储、迁移已有账号数据，并完成真机验收后再正式发布。
 
 本次没有删除或迁移Render中的旧账号和资料。微信云托管实例按平台规则计量，发布工具不更改环境套餐。
+
+联调期间使用单实例常驻（最小/最大实例均为1），降低休眠唤醒503与临时数据库被回收的影响；会产生平台实例用量，仍不能替代持久数据库。
