@@ -510,10 +510,12 @@
       $("#" + id).required = !play;
     }
     $("#auth-title").textContent = reg ? "加入小衣镇" : "登录小衣镇";
-    $("#invite-label").hidden = !reg;
-    $("#invite-help").hidden = !reg;
-    $("#auth-invite").required = reg;
-    $("#auth-password").minLength = reg ? 10 : 1;
+    $("#invite-label").hidden = !reg || account.invitation_required === false;
+    $("#invite-help").hidden = !reg || account.invitation_required === false;
+    $("#auth-invite").required = reg && account.invitation_required !== false;
+    $("#auth-password").minLength = reg ? 6 : 1;
+    $("#auth-password").maxLength = reg ? 10 : 128;
+    $("#auth-password").placeholder = reg ? "6至10个字符" : "输入密码";
     $("#auth-password").autocomplete = reg
       ? "new-password"
       : "current-password";

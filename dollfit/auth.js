@@ -4,6 +4,7 @@ const authDialog = document.getElementById("account-dialog");
 const authButton = document.getElementById("account-link");
 const logoutButton = document.getElementById("logout-button");
 let testEntryConfigured = false;
+let invitationRequired = true;
 function showAccount() {
   if (!authDialog.open) authDialog.showModal();
 }
@@ -25,6 +26,9 @@ function resetWorkbench() {
   $("#import-error").textContent = "";
 }
 function accountState(b) {
+  invitationRequired = b.invitation_required !== false;
+  $('#account-mode option[value="register"]').textContent = invitationRequired ? "使用邀请码注册" : "注册账号";
+  $("#account-mode").dispatchEvent(new Event("change"));
   cloudUser = b.user || null;
   if (!testEntryConfigured && b.test_entry) {
     const o = document.createElement("option");
@@ -37,7 +41,7 @@ function accountState(b) {
   }
   authButton.textContent = cloudUser
     ? "你好，" + (cloudUser.display_name || cloudUser.name)
-    : "昵称进入 / 已有账号登录";
+    : b.test_entry ? "昵称进入 / 已有账号登录" : "登录 / 注册";
   logoutButton.hidden = !cloudUser;
   $("#test-tripo").hidden = !cloudUser?.admin;
   $("#storage-note").hidden = !b.ephemeral_storage;
@@ -63,14 +67,16 @@ $("#account-mode").onchange = () => {
   $("#account-username").placeholder = play
     ? "你的昵称，支持中文；本设备记住身份"
     : "网站用户名";
-  $("#invite-label").hidden = !registering;
-  $("#invite-code").required = registering;
+  $("#invite-label").hidden = !registering || !invitationRequired;
+  $("#invite-code").required = registering && invitationRequired;
   $("#account-submit").textContent = registering ? "创建我的工作台" : "登录";
   if (play) $("#account-submit").textContent = "输入昵称，直接进入";
   $("#account-password").autocomplete = registering
     ? "new-password"
     : "current-password";
-  $("#account-password").minLength = registering ? 10 : 1;
+  $("#account-password").minLength = registering ? 6 : 1;
+  $("#account-password").maxLength = registering ? 10 : 128;
+  $("#account-password").placeholder = registering ? "6至10个字符" : "输入密码";
 };
 $("#account-form").onsubmit = async (e) => {
   e.preventDefault();

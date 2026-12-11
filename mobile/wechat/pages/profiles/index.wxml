@@ -20,20 +20,20 @@
   </block>
 
   <form wx:else class="card" bindsubmit="submitAccount">
-    <view class="section-title">{{register ? (invitationRequired ? '邀请码注册' : '注册本机测试账号') : '登录娃衣小筑'}}</view>
+    <view class="section-title">{{register ? (invitationRequired ? '邀请码注册' : '注册娃衣小筑账号') : '登录娃衣小筑'}}</view>
     <label class="field">
       <text>用户名</text>
       <input name="username" placeholder="输入用户名" maxlength="32" disabled="{{busy}}" />
     </label>
     <label class="field">
       <text>密码</text>
-      <input name="password" password placeholder="{{register && !invitationRequired ? '6至10个字符' : '输入密码'}}" maxlength="128" disabled="{{busy}}" />
+      <input name="password" password placeholder="{{register ? '6至10个字符' : '输入密码'}}" maxlength="{{register ? 10 : 128}}" disabled="{{busy}}" />
     </label>
     <label wx:if="{{register && invitationRequired}}" class="field">
       <text>邀请码</text>
-      <input name="invite_code" placeholder="输入师兄提供的邀请码" disabled="{{busy}}" />
+      <input name="invite_code" placeholder="输入管理员提供的邀请码" disabled="{{busy}}" />
     </label>
     <button class="primary" form-type="submit" loading="{{busy}}" disabled="{{busy}}">{{register ? '注册并登录' : '登录'}}</button>
-    <button class="link-button mode-button" disabled="{{busy}}" bindtap="switchMode">{{register ? '已有账号，去登录' : (invitationRequired ? '使用邀请码注册' : '注册测试账号')}}</button>
+    <button class="link-button mode-button" disabled="{{busy}}" bindtap="switchMode">{{register ? '已有账号，去登录' : (invitationRequired ? '使用邀请码注册' : '注册账号')}}</button>
   </form>
 </view>

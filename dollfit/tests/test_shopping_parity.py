@@ -17,7 +17,7 @@ def test_shopping_is_scoped_by_buyer_and_seller_and_cart_is_idempotent(client):
           TestClient(cloud.app) as other_device):
         seller_user, second_seller_user = account(seller), account(second_seller)
         buyer_user, _ = account(buyer), account(second_buyer)
-        assert send(other_device, 'auth/login', {'username': buyer_user['name'], 'password': 'test-password-long'}).status_code == 200
+        assert send(other_device, 'auth/login', {'username': buyer_user['name'], 'password': 'DollTest88'}).status_code == 200
         grant(client, seller_user['name'])
         grant(client, second_seller_user['name'])
         product = listing(seller, '花边裙')

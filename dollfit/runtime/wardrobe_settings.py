@@ -24,7 +24,7 @@ def load_settings():
 
 
 def save_key(value):
-    raise ValueError('云端密钥请在 Render 的 Environment 中修改。')
+    raise ValueError('云端密钥请在服务器的环境变量或密钥管理中修改。')
 
 
 def _crypt(payload, protect):

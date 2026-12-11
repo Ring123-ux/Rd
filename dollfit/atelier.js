@@ -120,7 +120,9 @@ function setAuthMode(mode) {
   $("#auth-password").autocomplete = registering
     ? "new-password"
     : "current-password";
-  $("#auth-password").minLength = registering ? 10 : 1;
+  $("#auth-password").minLength = registering ? 6 : 1;
+  $("#auth-password").maxLength = registering ? 10 : 128;
+  $("#auth-password").placeholder = registering ? "6至10个字符" : "输入密码";
   $("#auth-submit").textContent = registering
     ? "注册并返回灵感馆"
     : "登录并返回灵感馆";

@@ -29,7 +29,13 @@ def password_hash(password, salt=None):
     return salt + ':' + digest
 
 
+def invitation_required():
+    return bool(os.environ.get('INVITE_CODE', ''))
+
+
 def init():
+    if invitation_required() and len(os.environ['INVITE_CODE']) < 8:
+        raise RuntimeError('如启用邀请码，INVITE_CODE 至少8字符。')
     with db() as conn:
         conn.execute('PRAGMA journal_mode=WAL')
         conn.executescript('''
@@ -41,9 +47,12 @@ def init():
         admin_password = os.environ.get('ADMIN_PASSWORD', '')
         admin_name = os.environ.get('ADMIN_USERNAME', 'owner').lower()
         if admin_password:
-            if len(admin_password) < 12 or not re.fullmatch(r'[a-z0-9_-]{3,32}', admin_name):
-                raise RuntimeError('管理员用户名需3至32位英文/数字；ADMIN_PASSWORD 至少12字符。')
+            if not re.fullmatch(r'[a-z0-9_-]{3,32}', admin_name):
+                raise RuntimeError('管理员用户名需3至32位英文/数字。')
             found = conn.execute('SELECT * FROM users WHERE name=?', (admin_name,)).fetchone()
+            same_password = bool(found) and hmac.compare_digest(found['password'], password_hash(admin_password, found['password'].split(':')[0]))
+            if not 6 <= len(admin_password) <= 10 and not same_password:
+                raise RuntimeError('新管理员密码需6至10个字符；已有旧密码仍可登录。')
             if not found:
                 conn.execute('INSERT INTO users VALUES(?,?,?,1)', (secrets.token_hex(16), admin_name, password_hash(admin_password)))
             elif not hmac.compare_digest(found['password'], password_hash(admin_password, found['password'].split(':')[0])):
@@ -64,18 +73,15 @@ def rate_limit(address):
 
 def register(name, password, invite, *, local_test=False):
     expected = os.environ.get('INVITE_CODE', '')
-    if not local_test and (len(expected) < 8 or not hmac.compare_digest(invite.encode(), expected.encode())):
+    if not local_test and invitation_required() and (len(expected) < 8 or not hmac.compare_digest(invite.encode(), expected.encode())):
         raise ValueError('邀请码无效，请向网站管理员获取。')
     name = name.strip().lower()
     if name == os.environ.get('ADMIN_USERNAME', 'owner').lower():
         raise ValueError('此用户名已保留，请选择其他用户名。')
-    if local_test:
-        if not re.fullmatch(r'[a-z0-9_-]{3,32}', name):
-            raise ValueError('用户名需3至32位英文、数字、下划线或连字符。')
-        if not 6 <= len(password) <= 10:
-            raise ValueError('密码需6至10个字符。')
-    elif not re.fullmatch(r'[a-z0-9_-]{3,32}', name) or not 10 <= len(password) <= 128:
-        raise ValueError('用户名需3至32位英文/数字/下划线；密码需10至128字符。')
+    if not re.fullmatch(r'[a-z0-9_-]{3,32}', name):
+        raise ValueError('用户名需3至32位英文、数字、下划线或连字符。')
+    if not 6 <= len(password) <= 10:
+        raise ValueError('密码需6至10个字符。')
     user_id = secrets.token_hex(16)
     try:
         with db() as conn:

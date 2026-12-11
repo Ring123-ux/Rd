@@ -374,7 +374,7 @@ def bootstrap(request: Request):
         'tripo_base': tripo.base_url(), 'tripo_provider': tripo.provider_name(), 'quality': 'highest',
         'tripo_face_counts': tripo.seller.FACE_COUNTS if tripo.provider_name() == 'seller' else [],
         'quality_label': '最高质量 · 150万面' if tripo.provider_name() == 'seller' else '最高质量 · 官方超清档',
-        'ephemeral_storage': is_ephemeral, 'invitation_required': not local_testing.accepts(request),
+        'ephemeral_storage': is_ephemeral, 'invitation_required': auth.invitation_required() and not local_testing.accepts(request),
         'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
         'features': {'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,

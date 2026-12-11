@@ -9,7 +9,7 @@ import tempfile
 os.environ['APP_SECRET'] = secrets.token_hex(32)
 os.environ['INVITE_CODE'] = secrets.token_hex(16)
 os.environ['ADMIN_USERNAME'] = 'owner'
-os.environ['ADMIN_PASSWORD'] = secrets.token_urlsafe(20)
+os.environ['ADMIN_PASSWORD'] = 'OwnerTest8'
 os.environ['DATA_DIR'] = tempfile.mkdtemp(prefix='dollfit-cloud-tests-')
 os.environ['DATA_EPHEMERAL'] = 'true'
 os.environ.pop('RENDER', None)
@@ -38,7 +38,7 @@ def send(client, path, body, request_id=None):
 
 def account(client):
     name = 'user_' + secrets.token_hex(5)
-    response = send(client, 'auth/register', {'username': name, 'password': 'test-password-long', 'invite_code': os.environ['INVITE_CODE']})
+    response = send(client, 'auth/register', {'username': name, 'password': 'DollTest88', 'invite_code': os.environ['INVITE_CODE']})
     assert response.status_code == 200, response.text
     return response.json()['user']
 
@@ -114,6 +114,56 @@ def test_login_logout_and_session_revocation(client):
 def test_wrong_login_never_grants_session(client):
     assert send(client, 'auth/login', {'username': 'missing-user', 'password': 'incorrect'}).status_code == 400
     assert client.get('/api/bootstrap').json()['user'] is None
+
+
+@pytest.mark.parametrize('password,accepted', [('abc123', True), ('abc1234567', True), ('abc12', False), ('abc12345678', False)])
+def test_public_registration_password_bounds(client, password, accepted):
+    name = 'bounds_' + secrets.token_hex(5)
+    response = send(client, 'auth/register', {'username': name, 'password': password, 'invite_code': os.environ['INVITE_CODE']})
+    assert response.status_code == (200 if accepted else 400)
+    if accepted:
+        assert send(client, 'auth/logout', {}).status_code == 200
+        assert send(client, 'auth/login', {'username': name, 'password': password}).status_code == 200
+    else:
+        assert '6至10' in response.json()['error']
+
+
+def test_no_invite_setting_allows_username_password_registration(client, monkeypatch):
+    monkeypatch.delenv('INVITE_CODE', raising=False)
+    assert client.get('/api/bootstrap').json()['invitation_required'] is False
+    response = send(client, 'auth/register', {'username': 'open_' + secrets.token_hex(5), 'password': 'simple88'})
+    assert response.status_code == 200
+    assert client.get('/api/bootstrap').json()['user']['id'] == response.json()['user']['id']
+
+
+def test_existing_long_password_still_logs_in(client):
+    name = 'legacy_' + secrets.token_hex(5)
+    password = 'a-previously-valid-long-password'
+    with auth.db() as conn:
+        conn.execute('INSERT INTO users VALUES(?,?,?,0)', (secrets.token_hex(16), name, auth.password_hash(password)))
+    assert send(client, 'auth/login', {'username': name, 'password': password}).status_code == 200
+
+
+def test_admin_accepts_new_short_password_and_preserves_legacy_password(tmp_path, monkeypatch):
+    monkeypatch.setattr(auth, 'DB', tmp_path / 'admin.sqlite3')
+    monkeypatch.setenv('ADMIN_PASSWORD', 'abc123')
+    auth.init()
+    user = auth.login('owner', 'abc123')
+    assert user['admin'] is True
+    legacy = 'a-previous-admin-password'
+    with auth.db() as conn:
+        conn.execute('UPDATE users SET password=? WHERE id=?', (auth.password_hash(legacy), user['id']))
+    monkeypatch.setenv('ADMIN_PASSWORD', legacy)
+    auth.init()
+    assert auth.login('owner', legacy)['id'] == user['id']
+    token = auth.new_session(user)
+    monkeypatch.setenv('ADMIN_PASSWORD', 'abcdefghij')
+    auth.init()
+    assert auth.login('owner', 'abcdefghij')['admin'] is True
+    assert auth.user(token) is None
+    monkeypatch.setenv('ADMIN_PASSWORD', 'abcdefghijk')
+    with pytest.raises(RuntimeError, match='6至10'):
+        auth.init()
 
 
 def test_profile_media_and_source_reuse_are_owner_scoped(client):

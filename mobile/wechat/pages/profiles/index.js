@@ -57,7 +57,8 @@ Page({
         this.setData({ error: '请填写邀请码。' });
         return;
       }
-    } else if (this.data.register) {
+    }
+    if (this.data.register) {
       const length = Array.from(form.password).length;
       if (length < 6 || length > 10) {
         this.setData({ error: '密码需6至10个字符。' });
