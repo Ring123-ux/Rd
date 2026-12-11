@@ -2,6 +2,10 @@
 import json
 from pathlib import Path
 import importlib.util
+import os
+import shutil
+import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,3 +39,20 @@ def test_container_excludes_local_data_and_verifies_model_assets():
     assert 'DATA_EPHEMERAL=true' in dockerfile
     assert 'PORT=8080' in dockerfile and 'EXPOSE 8080' in dockerfile
     assert 'CMD ["python", "-m", "deployment.start"]' in dockerfile
+
+
+def test_community_backend_bootstraps_without_any_model_directory(tmp_path):
+    source = tmp_path / 'app'
+    shutil.copytree(ROOT / 'dollfit', source, ignore=shutil.ignore_patterns('models', 'bundled', 'data', 'reports', 'logs', 'tests', '__pycache__'))
+    environment = {**os.environ, 'APP_SECRET': 'test-only-' + 'a' * 40, 'DOLLFIT_AI_GENERATION': 'false', 'DOLLFIT_MEASUREMENT': 'false',
+                   'DATA_DIR': str(tmp_path / 'state'), 'ADMIN_PASSWORD': 'Test123456'}
+    command = '''from fastapi.testclient import TestClient
+from runtime.cloud_app import app
+with TestClient(app) as client:
+    state=client.get('/api/bootstrap').json()
+    assert len(state['measurement_fields'])==13
+    assert not state['features']['ai_generation']
+    assert client.get('/healthz').json()['measurement_model'] is False
+'''
+    result = subprocess.run([sys.executable, '-X', 'utf8', '-c', command], cwd=source, env=environment, capture_output=True, text=True, encoding='utf-8', timeout=30)
+    assert result.returncode == 0, result.stderr

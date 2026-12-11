@@ -28,6 +28,7 @@ from PIL import Image, ImageOps
 from . import auth, catalog, community, community_world, personal_library, shopping, tripo_api as tripo, wardrobe_jobs as wardrobe
 from . import local_testing, tripo_inputs, mobile_gateway, capabilities
 from .wardrobe_settings import APP_ROOT, ROOT, redact
+from .measurement_fields import MEASUREMENT_FIELDS
 
 PROFILES = ROOT / 'profiles'
 PROFILES.mkdir(exist_ok=True)
@@ -39,8 +40,6 @@ SECURE_COOKIE = bool(os.environ.get('RENDER')) or os.environ.get('APP_URL', '').
 COOKIE = 'dollfit_session'
 VERSION = '2026.12.11-wechat-community'
 MEASUREMENT_INPUTS = ('project_id', 'height_cm', 'gender')
-metadata = json.loads((APP_ROOT / 'models/model_metadata.json').read_text(encoding='utf-8'))
-MEASUREMENT_FIELDS = dict(zip(metadata['measurements'], metadata['labels_zh'], strict=True))
 
 
 def fail(message, status=400):
@@ -350,7 +349,7 @@ async def security(request, call_next):
 
 @app.get('/healthz')
 def health(request: Request):
-    result = {'status': 'ok', 'version': VERSION, 'measurement_model': (APP_ROOT / 'models/bodym.onnx').is_file()}
+    result = {'status': 'ok', 'version': VERSION, 'measurement_model': capabilities.measurement_enabled() and (APP_ROOT / 'models/bodym.onnx').is_file()}
     instance = os.environ.get('DOLLFIT_LOCAL_INSTANCE')
     if instance and local_testing.accepts(request):
         result['local_instance'] = instance
