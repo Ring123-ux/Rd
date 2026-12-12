@@ -1,0 +1,84 @@
+/* Shared palette and typography for the public site and workspaces. */
+:root {
+  --paper:#fffdf9; --ink-warm:#402e35; --rose-ink:#894563; --edge:#e9deda;
+  --serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;
+  --elevation:0 12px 32px -18px rgb(77 48 34 / 22%),0 2px 6px rgb(77 48 34 / 3%);
+}
+body:not(:has(#game)) {
+  background:radial-gradient(ellipse at 88% 12%,#e9eee479,transparent 40%),
+    radial-gradient(ellipse at 8% 0,#f7e5e57a,transparent 39%),#faf7f2;
+  color:var(--ink-warm); -webkit-font-smoothing:antialiased;
+}
+body :is(.site-header,.studio-header,.site-subpage-header,.world-header) {
+  background:#fffdf9f5; border-bottom:1px solid var(--edge);
+  box-shadow:0 5px 24px #5b414008; backdrop-filter:blur(16px);
+}
+body :is(.site-subpage-brand,.studio-brand,.site-header .brand,.home-hero h1,.studio-hero h1,
+    .catalog-hero h1,.intro h1,.wardrobe-banner h1,.section-heading h2,.dialog-head h2,.welcome-card h1) {
+  font-family:var(--serif); letter-spacing:.035em; text-wrap:balance;
+}
+:is(.site-subpage-nav,.home-nav,.site-nav) a[aria-current=page]{color:var(--rose-ink);font-weight:700}
+body :is(.surface,.studio-tile,.catalog-card,.community-page .card,.wardrobe-card,.design-card,
+ .home-hero,.studio-hero,.catalog-hero,dialog:not(.cottage-dialog)){
+  border:1px solid #e9deda;box-shadow:var(--elevation);
+}
+body :is(.surface,.studio-tile,.catalog-card,.community-page .card,.wardrobe-card,.design-card,dialog) {
+  background-color:var(--paper);border-radius:22px;
+}
+body :is(dialog[open]){box-shadow:0 26px 95px #35262935}
+dialog::backdrop{background:#37293266;backdrop-filter:blur(5px)}
+body :is(button,a).primary:not(:disabled),body .catalog-button.primary {
+  background:linear-gradient(115deg,#985573,#80445e);color:#fff;border-color:#894563;
+  box-shadow:0 5px 15px -7px #7b3659a6;
+}
+body :is(.eyebrow,.hero-kicker){color:#814661;font-weight:600;letter-spacing:.13em}
+body :is(.muted,.catalog-note,.fit-note,.hero-description){color:#705e62}
+body :is(input,textarea,select):focus-visible{border-color:var(--rose-ink)}
+body :is(button,a,input,select,textarea):focus-visible{outline:3px solid #904564;outline-offset:3px}
+body .town-card .town-scene {
+  background:url("assets/town-illustration/street.webp") 50% 48%/cover;
+  border-radius:14px;overflow:hidden;
+}
+.town-card .town-scene>*{display:none}
+body .catalog-hero {background:linear-gradient(113deg,#f7e4e6,#fcf5e9 55%,#e7efdf);border-radius:26px}
+body.community-page .intro {border-radius:25px;background:linear-gradient(114deg,#f8e5e7,#fdf6eb 65%,#e7eee2);padding:clamp(19px,3vw,38px);border:1px solid var(--edge)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  body :is(.catalog-card,.town-card,.wardrobe-card,.look-card,a.surface){transition:box-shadow .2s ease,transform .2s ease}
+  body :is(.catalog-card,.town-card,.wardrobe-card,.look-card,a.surface):hover{box-shadow:0 15px 30px -14px #5b3a3d38;transform:translateY(-2px)}
+  body :is(button,a).primary:not(:disabled):hover{background:#733550}
+}
+
+body.community-page .intro{
+ background:linear-gradient(90deg,#fff6ec 5%,#fff5eddb 34%,#fff5ed1a 80%),url(assets/homepage/atelier-backdrop.webp) 60% 48%/cover;
+ min-height:clamp(136px,13vw,195px);display:flex;align-items:center;justify-content:space-between
+}
+.community-page .intro h1{line-height:1.3;margin-top:5px}
+.community-page #identity:not(:empty){background:#fffdf9e6;border-radius:25px;padding:8px 14px}
+#community-sign-in form.card{margin:clamp(20px,3.6vw,48px) auto 20px;max-width:480px;padding:clamp(20px,3vw,38px);box-shadow:var(--elevation)}
+#community-sign-in form.card h2{font-family:var(--serif);margin:0 0 20px}
+#community-sign-in form.card label{display:grid;gap:7px;margin:0 0 16px;font-size:15px}
+#community-sign-in form.card input{min-height:46px;background:#fdf9f5}
+#community-sign-in button{padding-inline:28px}
+#community-sign-in a{display:inline-block;padding:10px 16px;color:#7f4157}
+.fit .wardrobe-empty{
+ background:linear-gradient(90deg,#fffaf3fa 6%,#fffaf3bd 51%,#fffaf32e),url(assets/homepage/ribbon-lace.webp) center 46%/cover;
+ color:#563941;text-align:left;padding-left:clamp(18px,4vw,50px);text-shadow:0 1px 5px #fff
+}
+.fit .wardrobe-grid .wardrobe-item{border:1px solid var(--edge);box-shadow:var(--elevation);border-radius:18px;overflow:hidden}
+@media(max-width:580px){
+ body.community-page .intro{min-height:126px;background-position:68% center}
+ .fit .wardrobe-empty{background-image:linear-gradient(90deg,#fffaf3ef,#fffaf3bb),url(assets/homepage/ribbon-lace.webp)}
+}
+
+.town-embedded .site-subpage-nav,.town-embedded .site-subpage-brand {display:none!important}
+.town-embedded .site-subpage-bar {justify-content:flex-end;min-height:0}
+.town-embedded .site-subpage-header {min-height:0;height:auto}
+.town-embedded .site-subpage-header:has(.site-subpage-bar > .site-subpage-account:only-child){display:none}
+
+.empty-town-feed{text-align:center;padding:36px 16px}
+.empty-town-feed h2{font-size:19px}
+.empty-town-feed p{color:#74555c}
+.town-embedded .studio-hero {display:none}
+.town-embedded .studio-header {position:static}
+.town-embedded .studio-tabs{margin-top:10px}
+.town-embedded .fit > header nav,.fit.embedded-workbench > header nav{display:none}

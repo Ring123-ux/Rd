@@ -1,7 +1,7 @@
 <view class="market">
   <view class="market-hero">
     <text class="market-kicker">娃衣小筑</text>
-    <text class="market-title">逛娃衣</text>
+    <text class="market-title">河畔衣铺</text>
     <text class="market-muted">按娃体找现货，查看规格和尺码。</text>
     <navigator class="market-btn" url="/pages/shopping/index?view=cart">购物车 ›</navigator>
   </view>
@@ -20,13 +20,13 @@
       <view class="market-row space"><label class="market-row market-muted"><switch checked="{{inStock}}" color="#aa4761" bindchange="toggleStock" />仅现货</label><view class="market-row"><button class="market-btn neutral" bindtap="reset">重置</button><button class="market-btn strong" bindtap="load">应用</button></view></view>
     </view>
   </view>
-  <view wx:if="{{error}}" class="market-card"><text class="market-alert">{{error}}</text><view class="market-row"><button class="market-btn" bindtap="refresh">重试</button><button class="market-btn neutral" bindtap="openDiscover">去灵感馆 ›</button></view></view>
+  <view wx:if="{{error}}" class="market-card"><text class="market-alert">{{error}}</text><view class="market-row"><button class="market-btn" bindtap="refresh">重试</button><button class="market-btn neutral" bindtap="openDiscover">去灵感花房 ›</button></view></view>
   <view wx:elif="{{busy && !products.length}}" class="market-card market-muted">正在加载娃衣…</view>
   <view wx:elif="{{loaded && !products.length}}" class="market-card">
     <text class="market-section">{{filtered ? '没有符合条件的娃衣' : '暂时没有上架的娃衣'}}</text>
-    <text class="market-muted">{{filtered ? '可以试试调整娃体、现货和价格条件。' : '先去灵感馆逛逛娃友的穿搭。'}}</text>
+    <text class="market-muted">{{filtered ? '可以试试调整娃体、现货和价格条件。' : '先去花房看看娃友的穿搭。'}}</text>
     <button wx:if="{{filtered}}" class="market-btn" bindtap="reset">清除筛选</button>
-    <button wx:else class="market-btn" bindtap="openDiscover">去灵感馆 ›</button>
+    <button wx:else class="market-btn" bindtap="openDiscover">去灵感花房 ›</button>
   </view>
   <view wx:if="{{products.length}}" class="market-grid">
     <button wx:for="{{products}}" wx:key="id" class="market-tile" data-id="{{item.id}}" data-variant="{{item.variant_id}}" bindtap="openProduct">

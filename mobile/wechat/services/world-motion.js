@@ -88,8 +88,9 @@
       trail.push(vertex);
     }
     function face(vx, vy) {
-      const sx = vx - vy,
-        sy = (vx + vy) / 2;
+      const flat = room.startsWith("place:");
+      const sx = flat ? vx : vx - vy,
+        sy = flat ? vy : (vx + vy) / 2;
       direction =
         Math.abs(sx) > Math.abs(sy)
           ? sx > 0

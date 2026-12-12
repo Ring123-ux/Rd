@@ -1,5 +1,5 @@
 <view class="market">
-  <button class="market-btn neutral" bindtap="back">‹ {{preview ? '返回商品管理' : '返回逛娃衣'}}</button>
+  <button class="market-btn neutral" bindtap="back">‹ {{preview ? '返回商品管理' : '返回河畔衣铺'}}</button>
   <view wx:if="{{busy}}" class="market-card market-muted">正在加载商品…</view>
   <view wx:if="{{error}}" class="market-card"><text class="market-alert">{{error}}</text><button class="market-btn" bindtap="refresh">重新加载</button></view>
   <view wx:if="{{product}}" class="market-card">

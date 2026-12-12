@@ -10,7 +10,8 @@
 })(typeof window === "object" ? window : this, function (Room, Actors, Interior) {
   const streetUrl = "/assets/town-illustration/street.webp";
   function required(s, custom) {
-    if (s.room === "city") return [streetUrl, Actors?.url].filter(Boolean);
+    if (s.room === "city") return [streetUrl];
+    if (s.room.startsWith("place:")) return [Actors?.url].filter(Boolean);
     const l =
       custom ||
       s.visiting?.room_layout ||
@@ -103,5 +104,6 @@
     foreground: Interior.foreground,
     actor,
     thumbnail: Interior.thumbnail,
+    held: Interior.held,
   };
 });

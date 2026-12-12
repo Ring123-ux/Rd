@@ -44,7 +44,6 @@ function accountState(b) {
     : b.test_entry ? "昵称进入 / 已有账号登录" : "登录 / 注册";
   logoutButton.hidden = !cloudUser;
   $("#test-tripo").hidden = !cloudUser?.admin;
-  $("#storage-note").hidden = !b.ephemeral_storage;
   updateButtons();
 }
 authButton.onclick = (e) => {
@@ -60,7 +59,7 @@ $("#account-mode").onchange = () => {
   $("#account-password").required = !play;
   $("#account-username").setAttribute(
     "pattern",
-    play ? ".{1,24}" : "[A-Za-z0-9_-]{3,32}",
+    play ? ".{1,24}" : "[A-Za-z0-9_\\-]{3,32}",
   );
   $("#account-username").minLength = play ? 1 : 3;
   $("#account-username").maxLength = play ? 24 : 32;
@@ -109,6 +108,12 @@ $("#account-form").onsubmit = async (e) => {
         : "已进入你的设计工作台。",
     );
     if (resumeSave) await saveProfile();
+    else if(window.parent!==window && workbenchQuery.get("from")==="home" && entryMode==="account"){
+      if(workbenchQuery.has("create")) {
+        entryMode="profile";
+        openProfile({create:true});
+      } else window.parent.postMessage({type:"dollfit:close"},location.origin);
+    }
   } catch (error) {
     $("#account-error").textContent = error.message;
   } finally {

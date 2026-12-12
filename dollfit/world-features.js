@@ -1,4 +1,4 @@
-/* Cozy room editing and reviewed doll-derived characters; no rendering framework. */
+/* Local room editing. Character selection lives on the home page. */
 (function (root) {
   root.DollTownFeatures = {
     mount(U) {
@@ -7,10 +7,7 @@
         clone = (v) => JSON.parse(JSON.stringify(v));
       let draft = null,
         selected = "",
-        revision = 0,
-        drag = null,
-        avatarRequest = null,
-        pollTimer = 0;
+        revision = 0;
       const panel = U.node("section", undefined, "room-editor");
       panel.hidden = true;
       panel.setAttribute("aria-label", "小屋家具编辑");
@@ -18,7 +15,6 @@
       const occupied = () => DollTown.occupied(U.getState().players);
       function cancel() {
         draft = null;
-        drag = null;
         selected = "";
         panel.hidden = true;
         $("#game").classList.remove("editing");
@@ -42,22 +38,13 @@
         render();
       }
       function addItem(type) {
-        if (draft.items.length >= 40) throw Error("房间最多摆放40件家具。");
-        const item = R.place(
-          draft,
-          {
-            type,
-            id: "item-" + Date.now().toString(36),
-            rotation: 0,
-            tone: "cream",
-          },
-          occupied(),
-        );
-        if (!item)
-          throw Error("暂时放不下，请先收纳一些家具；挂画和挂钟需要完整墙边。");
+        if(draft.items.length>=40) throw Error("房间最多摆放40件家具。");
+        const item=R.landing({...U.getState(), visiting:{room_layout:draft}},
+          {type,id:"item-"+Date.now().toString(36),rotation:0,tone:"cream"}, occupied());
+        if (!item) throw Error("身边空间不足。请先走到空地，挂画需靠墙。");
         draft.items.push(item);
-        selected = item.id;
-        DollTown.configure(U.getState().room, draft);
+        selected=item.id;
+        DollTown.configure(U.getState().room,draft);
         render();
       }
       function library(category = "all", page = 0) {
@@ -131,19 +118,6 @@
         heading.append(
           U.node("strong", "布置我的小家"),
           U.button("家具小集", () => library()),
-          U.button("森间样板", async () => {
-            U.useState(
-              await U.worldCall("enter", {
-                room: "home:" + U.getAccount().user.id,
-              }),
-              true,
-            );
-            draft = R.initial();
-            selected = "";
-            DollTown.configure(U.getState().room, draft);
-            render();
-            U.toast("已放入森间样板草稿；保存后生效，取消可还原。");
-          }),
           U.button("取消", cancel),
           U.button(
             "保存",
@@ -161,31 +135,13 @@
         row.setAttribute("aria-label", "添加家具");
         for (const [type, spec] of Object.entries(R.catalog))
           row.append(
-            U.button("+ " + spec.name, () => {
-              if (draft.items.length >= 40)
-                throw Error("房间最多摆放40件家具。");
-              const p = R.place(
-                draft,
-                {
-                  type,
-                  id: "item-" + Date.now().toString(36),
-                  rotation: 0,
-                  tone: "cream",
-                },
-                occupied(),
-              );
-              if (!p) throw Error("房间暂时放不下，请先收纳一些家具。");
-              draft.items.push(p);
-              selected = p.id;
-              DollTown.configure(U.getState().room, draft);
-              render();
-            }),
+            U.button("+ " + spec.name, () => addItem(type)),
           );
         panel.append(row);
         const tools = U.node("div", undefined, "editor-tools"),
           i = draft.items.find((i) => i.id === selected);
         tools.append(
-          U.node("span", i ? R.catalog[i.type].name : "点击家具选中，拖动摆放"),
+          U.node("span", i ? R.catalog[i.type].name : "走近后再添置或收纳"),
         );
         function chooser(label, choices, value, fn) {
           const l = U.node("label", label),
@@ -233,25 +189,6 @@
           draft.floor = v;
         });
         panel.append(tools);
-        panel.append(
-          U.node(
-            "small",
-            "拖动或用方向按钮微调。门口和人物不能被家具挡住；关闭编辑前记得保存。",
-          ),
-        );
-        if (i) {
-          const arrows = U.node("div", undefined, "editor-arrows");
-          for (const [t, dx, dy] of [
-            ["←", -1, 0],
-            ["↑", 0, -1],
-            ["↓", 0, 1],
-            ["→", 1, 0],
-          ])
-            arrows.append(
-              U.button(t, () => updateItem({ x: i.x + dx, y: i.y + dy })),
-            );
-          tools.append(arrows);
-        }
       }
       async function decorate() {
         return U.ensure(async () => {
@@ -259,10 +196,12 @@
             await U.enter("home:" + U.getAccount().user.id);
             if (U.getState().room !== "home:" + U.getAccount().user.id) return;
           }
+          if (U.getState().players.find(p=>p.user.id===U.getAccount().user.id)?.carrying)
+            throw Error("请先放下手里的家具。");
           $("#world-dialog").close();
           draft = clone(U.getState().visiting?.room_layout || R.initial());
           revision = U.getState().visiting?.layout_revision || 0;
-          selected = "";
+          selected = U.nearbyItem()?.id || "";
           U.pause();
           $("#game").classList.add("editing");
           panel.hidden = false;
@@ -270,200 +209,8 @@
           window.dispatchEvent(new Event("resize"));
         });
       }
-      function pointer(e, hit, at) {
-        if (!draft || !hit?.itemId) return false;
-        selected = hit.itemId;
-        const i = draft.items.find((i) => i.id === selected);
-        if (i) {
-          drag = { id: i.id, dx: at[0] - i.x, dy: at[1] - i.y };
-          U.canvas.setPointerCapture?.(e.pointerId);
-        }
-        render();
-        return true;
-      }
-      function movePointer(e) {
-        if (!draft || !drag) return;
-        const r = U.canvas.getBoundingClientRect(),
-          at = U.getGeometry().at(e.clientX - r.left, e.clientY - r.top),
-          i = draft.items.find((i) => i.id === drag.id),
-          next = { ...i, x: at[0] - drag.dx, y: at[1] - drag.dy };
-        if (R.fits(draft, next, occupied())) Object.assign(i, next);
-      }
-      function endPointer() {
-        drag = null;
-      }
-      async function avatarDetail(jid) {
-        const job = await U.read("world/avatar/" + jid),
-          box = U.open(
-            "我的娃娃角色",
-            "由自己的四视图生成 · 确认后才会用于小镇",
-          );
-        box.append(
-          U.node(
-            "p",
-            job.profile_name +
-              " · " +
-              ({
-                queued: "等待生成",
-                running: "正在生成",
-                review: "请确认四个方向",
-                failed: "生成未完成",
-              }[job.status] || job.status),
-          ),
-        );
-        if (job.error) box.append(U.node("p", job.error, "dialog-error"));
-        if (job.status === "review") {
-          const grid = U.node("div", undefined, "avatar-review");
-          for (const [v, label] of [
-            ["front", "正面"],
-            ["left", "左侧"],
-            ["back", "背面"],
-            ["right", "右侧"],
-          ]) {
-            const f = U.node("figure");
-            f.append(
-              U.image(job.images[v], job.profile_name + "的Q版" + label),
-              U.node("figcaption", label),
-            );
-            grid.append(f);
-          }
-          box.append(
-            grid,
-            U.node(
-              "p",
-              "请核对五官、发型、服装和方向。AI 可能简化细节；这里只生成四方向站姿，本地用轻微起伏表现行走。",
-              "muted",
-            ),
-          );
-          U.controls(box, [
-            [
-              "确认，设为我的角色",
-              async () => {
-                await U.write("world/avatar-use", {
-                  job_id: jid,
-                  confirmed: true,
-                });
-                U.useState(await U.worldCall("heartbeat"));
-                $("#world-dialog").close();
-                U.toast("角色已绑定；仅生成后的外观对小镇玩家可见。");
-              },
-              true,
-            ],
-          ]);
-        } else if (["queued", "running"].includes(job.status)) {
-          box.append(
-            U.node(
-              "p",
-              "可以关闭窗口，稍后在“我的娃娃角色”查看。不会自动重复调用生图。",
-              "muted",
-            ),
-          );
-          clearTimeout(pollTimer);
-          pollTimer = setTimeout(() => {
-            if (
-              $("#world-dialog").open &&
-              $("#dialog-title").textContent === "我的娃娃角色"
-            )
-              U.run(null, () => avatarDetail(jid));
-          }, 4500);
-        }
-        U.controls(box, [["返回角色列表", avatars]]);
-      }
-      async function avatars() {
-        return U.ensure(async () => {
-          cancel();
-          clearTimeout(pollTimer);
-          const a = await U.api("bootstrap"),
-            data = await U.read("world/avatars"),
-            box = U.open(
-              "娃娃角色工坊",
-              "原图与尺寸保持私密，确认后的Q版外观才用于小镇",
-            );
-          const profiles = a.profiles || [];
-          box.append(
-            U.node(
-              "p",
-              "用同一娃娃的正、左、背、右四张图，一次生成一致的 Q 版四方向角色。使用已配置的生图 API、精细画质，会消耗一次生成额度；无需本地 GPU。",
-              "muted",
-            ),
-          );
-          if (profiles.length) {
-            const l = U.node("label", "选择已补齐四视图的娃娃档案"),
-              select = U.node("select");
-            for (const p of profiles) {
-              const o = U.node("option", p.name);
-              o.value = p.id;
-              select.append(o);
-            }
-            l.append(select);
-            box.append(l);
-            U.controls(box, [
-              [
-                "用四视图生成Q版人物",
-                async () => {
-                  if (!avatarRequest || avatarRequest.profile !== select.value)
-                    avatarRequest = {
-                      profile: select.value,
-                      key:
-                        "avatar_" +
-                        Array.from(
-                          crypto.getRandomValues(new Uint8Array(16)),
-                          (v) => v.toString(16).padStart(2, "0"),
-                        ).join(""),
-                    };
-                  const job = await U.write(
-                    "world/avatar-create",
-                    { profile_id: select.value },
-                    avatarRequest.key,
-                  );
-                  avatarRequest = null;
-                  await avatarDetail(job.id);
-                },
-                true,
-              ],
-            ]);
-          } else
-            U.controls(box, [
-              [
-                "先建立娃娃四视图档案",
-                () => {
-                  $("#world-dialog").close();
-                  document.querySelector("#my-wardrobe").click();
-                },
-              ],
-            ]);
-          for (const j of data.jobs)
-            box.append(
-              U.button(
-                j.profile_name +
-                  " · " +
-                  ({
-                    queued: "等待",
-                    running: "生成中",
-                    review: "查看四方向",
-                    failed: "查看未完成原因",
-                  }[j.status] || j.status),
-                () => avatarDetail(j.id),
-              ),
-            );
-          U.controls(box, [
-            [
-              "使用默认旅行者",
-              async () => {
-                await U.write("world/avatar-use", { job_id: "" });
-                U.useState(await U.worldCall("heartbeat"));
-                U.toast("已切回默认旅行者。");
-              },
-            ],
-          ]);
-        });
-      }
       return {
         decorate,
-        avatars,
-        pointer,
-        movePointer,
-        endPointer,
         cancel,
         editing: () => !!draft,
         draft: () => draft,

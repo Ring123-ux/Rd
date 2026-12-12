@@ -1,3 +1,5 @@
+const entry = require("../../services/world-entry");
+const Room = require("../../services/world-room");
 const map = require("../../services/world-map");
 const Motion = require("../../services/world-motion");
 const Camera = require("../../services/world-camera");
@@ -14,7 +16,7 @@ function preview() {
     home = {
       owner: user,
       mine: true,
-      title: "示意小家",
+      title: "体验小家", room_layout:Room.initial(),
       can_visit: true,
       access: "private",
       show_wardrobe: false,
@@ -63,23 +65,18 @@ Page({
     ownerName: "",
     settings: {},
     decorTab: false,
-    accessLabels: ["仅好友", "所有登录玩家", "仅自己"],
+    accessLabels: ["好友可拜访和搬家具", "仅自己"],
     colorLabels: ["莓果粉", "鼠尾草绿", "晴空蓝", "蜂蜜棕"],
     hairLabels: ["栗棕", "墨黑", "奶金"],
     skinLabels: ["暖桃", "麦棕", "可可"],
     access: 0,
     palette: 0,
-    outfit: 0,
-    hair: 0,
-    skin: 0,
     posts: [],
     more: null,
-    ephemeral: false,
     nickname: "",
     testEntry: true,
     signed: false,
     editing: false,
-    cameraZoom: "100%",
     stickX: 0,
     stickY: 0,
     stickActive: false,
@@ -89,6 +86,7 @@ Page({
     this.api = social.forMode(this.local);
     this.setData({ local: this.local });
     this.scene = preview();
+    this.liftTimes = new Map();
     this.motion = Motion.create(this.scene);
     this.companions = Pets.create();
     this.camera = Camera.create();
@@ -138,7 +136,7 @@ Page({
             this.canvasRetry = setTimeout(() => this.resizeCanvas(attempt + 1), 120);
             return;
           }
-          this.setData({ error: "当前微信版本不支持像素画布，请更新微信。" });
+          this.setData({ error: "当前微信版本不支持小镇画布，请更新微信。" });
           return;
         }
         if (this.canvas && this.frame) this.canvas.cancelAnimationFrame(this.frame);
@@ -187,7 +185,6 @@ Page({
   stop() {
     this.stopJoystick();
     this.cancelTouch();
-    clearTimeout(this.avatarTimer);
     clearTimeout(this.canvasRetry);
     if (this.data.editing) this.cancelDecor();
     this.visible = false;
@@ -203,7 +200,8 @@ Page({
     try {
       const account = await this.api.bootstrap();
       if (!this.visible || epoch !== this.epoch) return;
-      if (this.account?.user?.id !== account.user?.id) {
+      const changed=this.account?.user?.id !== account.user?.id;
+      if (changed) {
         this.spriteImages.clear();
         this.spritePending.clear();
         this.visuals.clear();
@@ -214,24 +212,29 @@ Page({
       }
       this.account = account;
       this.setData({
-        ephemeral: account.ephemeral_storage,
         testEntry: account.test_entry,
         signed: !!account.user,
       });
       if (!account.user) {
         this.live = false;
-        this.scene = preview();
-        this.motion.reset(this.scene);
+        if(changed || !this.scene){
+          this.scene=preview();
+          this.camera.reset(this.scene);
+          this.motion.reset(this.scene);
+        }
         this.netOffline = false;
-        this.setData({ live: false, intro: true });
+        this.setData({ live: false, intro: false });
         this.update();
         return;
       }
       if (this.returnFromHouse) {
         await this.returnToStreet(epoch);
-      } else if (this.pendingJoin) {
+      } else if (this.pendingJoin || !this.live) {
         this.pendingJoin = false;
         await this.join();
+      } else if (wx.getStorageSync(entry.key(account.user.id))) {
+        const state = await this.selectedRole(this.scene);
+        if (this.visible && epoch===this.epoch) this.apply(state,true);
       }
     } catch (e) {
       if (this.visible && epoch === this.epoch) {
@@ -248,12 +251,21 @@ Page({
     this.command = task;
     return task;
   },
+  async selectedRole(state){
+    const key=entry.key(this.account.user.id), role=wx.getStorageSync(key);
+    if(!role)return state;
+    if(role==="default")await this.api.worldWrite("avatar-style",{style:"dress"});
+    else if(/^[a-f0-9]{32}$/.test(role))await this.api.worldWrite("avatar-use",{job_id:role,confirmed:true});
+    wx.removeStorageSync(key);
+    return this.world("heartbeat");
+  },
   async join() {
     if (this.data.busy) return;
     this.setData({ busy: true, error: "" });
     const epoch = this.epoch;
     try {
       if (!this.account?.user) {
+        if (this.account?.test_entry && !this.data.intro){this.setData({intro:true});return;}
         if (this.account?.test_entry) {
           const nickname = this.data.nickname.trim();
           if (!nickname) throw Error("先输入一个喜欢的昵称吧。");
@@ -265,7 +277,7 @@ Page({
           return;
         }
       }
-      if (this.account.features?.town_map_version !== map.town.version) {
+      if (!this.account.features?.town_places || this.account.features.town_map_version !== map.town.version) {
         this.startPreview();
         this.setData({ error: "新版住宅服务尚未上线，可以先试逛示意小镇。" });
         return;
@@ -277,6 +289,8 @@ Page({
       this.motionSequence = 0;
       this.netOffline = false;
       let state = await this.world("join", { room: "city" });
+      if (!this.visible || epoch!==this.epoch)return;
+      state=await this.selectedRole(state);
       if (state.room !== "city") state = await this.world("enter", { room: "city", neighborhood: state.neighborhood });
       if (!this.visible || epoch !== this.epoch) return;
       this.live = true;
@@ -365,22 +379,21 @@ Page({
   },
   startPreview() {
     this.camera.reset(this.scene);
-    this.cameraLabel();
     this.setData({ intro: false, error: "" });
     this.update();
     if (!this.canvas) this.resizeCanvas();
   },
   update() {
-    this.cameraLabel();
     const s = this.scene,
       me = this.live ? this.account.user.id : "preview",
-      near = map.nearest(s);
+      near = map.nearest(s), place = map.places.get(s.room),
+      {held, item, choices} = this.furnitureState();
+    this.landing = held && Room.landing(s,held,map.occupied(s.players));
     this.setData({
       scene:
         s.room === "city"
           ? "小衣镇 · 第 " + (s.neighborhood + 1) + " 街区"
-          : s.visiting?.title || "我的小家",
-      weather: Object.values(map.atmosphere()).join("  ·  "),
+          : place?.name || s.visiting?.title || "我的小家",
       presence: this.netOffline
         ? "离线走动 · 未同步"
         : this.live
@@ -388,14 +401,16 @@ Page({
             s.players.filter((p) => p.user.id !== me).length +
             " 位娃友"
           : "示意游览 · 未联网",
-      near: near?.title || "",
-      inHome: s.room !== "city",
-      canLeaveNote: this.live && s.room !== "city" && s.visiting?.owner.id !== me && !!s.visiting?.allow_guestbook,
+      venueLabel:entry.stops[place?.id]?.label || "",
+      near: held ? "" : place ? "与"+place.host.name+"交谈" : near?.title || "",
+      atlas:s.room === "city", carrying:!!held, switchable:choices.length>1,
+      carryLabel: item ? (held?"放下 · ":"搬起 · ")+Room.catalog[item.type].name : "",
+      inHome: s.room.startsWith("home:"),
+      canLeaveNote: this.live && s.room.startsWith("home:") && s.visiting?.owner.id !== me && !!s.visiting?.allow_guestbook,
       houses: s.houses.map((h) => ({
         ...h,
         key: h.owner.id,
         accessLabel: {
-          public: "开放拜访",
           friends: "好友可进",
           private: "暂不接待",
         }[h.access],
@@ -437,6 +452,10 @@ Page({
       this.path = [];
       this.point = null;
       this.visuals.clear();
+      this.preferredItem = "";
+      this.reaction = null;
+      if (next.room!=="city") this.camera.reset(next);
+      if (next.room.startsWith("home:")) this.camera.locate(next);
     }
     if (
       hard ||
@@ -454,11 +473,16 @@ Page({
       this.visuals.set(p.user.id, Motion.peerSample(this.visuals.get(p.user.id), p, now));
     }
     const ids = new Set(next.players.map((p) => p.user.id));
+    for (const p of next.players) {
+      if (!p.carrying) this.liftTimes.delete(p.user.id);
+      else if (!this.liftTimes.has(p.user.id)) this.liftTimes.set(p.user.id,this.frameTime||0);
+    }
+    for(const id of this.liftTimes.keys()) if(!ids.has(id)) this.liftTimes.delete(id);
     for (const id of this.visuals.keys())
       if (!ids.has(id)) this.visuals.delete(id);
     this.scene = { ...next };
     if (next.room === "city" && !this.returnFromHouse) this.streetView = this.scene;
-    if (next.room !== "city" && this.camera.get(next).zoom === 1) {
+    if (next.room.startsWith("home:") && this.camera.get(next).zoom === 1) {
       const [width, height] = this.cameraSize();
       if (width > 0 && height > 0) this.camera.zoomAt(next, width, height, 1.10);
     }
@@ -479,6 +503,7 @@ Page({
     );
   },
   advanceLocal(now) {
+    if (this.scene.room==="city" || this.carryBusy) return;
     if (
       !this.visible ||
       this.data.intro ||
@@ -497,7 +522,7 @@ Page({
     this.applyLocal(now);
     if (
       (oldX !== this.scene.x || oldY !== this.scene.y) &&
-      now - (this.motionUiAt || 0) >= 150
+      (this.motion.idle() || now - (this.motionUiAt || 0) >= 150)
     ) {
       this.motionUiAt = now;
       this.update();
@@ -515,6 +540,7 @@ Page({
     }
   },
   paint(time) {
+    this.frameTime=time;
     this.advanceLocal(Date.now());
     if (!this.ctx) return;
     const now = Date.now(),
@@ -535,13 +561,15 @@ Page({
             drawX: at.x, drawY: at.y, moving: at.moving,
           };
         });
+    this.camera.prepare(this.scene,this.width,this.height);
+    if (!this.draggingView) this.camera.keepVisible(this.scene,this.width,this.height,players.find(p=>p.user.id===(this.live?this.account.user.id:"preview")));
     this.geometry = map.draw(
       this.ctx,
       { ...this.scene, players },
       this.width,
       this.height,
       {
-        camera: this.camera.get(this.scene),
+        camera: this.camera.get(this.scene), reaction:this.reaction, landing:this.landing, liftTimes:this.liftTimes,
         myId: this.live ? this.account.user.id : "preview",
         tile: 29,
         time,
@@ -590,76 +618,25 @@ Page({
       this.motion.pause();
       this.point = null;
     }
-    if (this.data.editing && this.geometry && e.touches.length === 1) {
-      const t = e.touches[0],
-        hit = this.geometry.hit(t.x, t.y),
-        at = this.geometry.at(t.x, t.y);
-      if (hit?.itemId) {
-        this.setData({ selected: hit.itemId });
-        const i = this.draft.items.find((i) => i.id === hit.itemId);
-        this.drag = { dx: at[0] - i.x, dy: at[1] - i.y };
-        this.cameraGesture.cancel();
-        return;
-      }
-    }
-    this.drag = null;
+    this.draggingView = true;
     this.cameraGesture.start(this.scene, e.touches);
   },
   cameraSize() {
     return [this.width, this.height - (this.data.editing ? 190 : 0)];
   },
-  cameraLabel() {
-    const cameraZoom = Math.round(this.camera.get(this.scene).zoom * 100) + "%";
-    if (cameraZoom !== this.data.cameraZoom) this.setData({ cameraZoom });
-  },
-  zoomCamera(e) {
-    this.camera.zoomAt(
-      this.scene,
-      ...this.cameraSize(),
-      Number(e.currentTarget.dataset.factor),
-    );
-    this.cameraLabel();
-  },
-  resetCamera() {
-    this.cancelTouch();
-    this.camera.reset(this.scene);
-    this.cameraLabel();
-  },
   locateCamera() {
     this.cancelTouch();
     this.camera.locate(this.scene);
-    this.cameraLabel();
-  },
-  async locateHome() {
-    const home = this.scene.home;
-    if (!home) return;
-    if (this.scene.room !== "city") await this.goCity();
-    if (this.scene.room !== "city") return;
-    if (this.scene.neighborhood !== home.neighborhood)
-      await this.enter("city",home.neighborhood);
-    const lot = map.lots[home.lot];
-    if (!lot || this.scene.neighborhood !== home.neighborhood) return;
-    const [x,y] = lot;
-    this.camera.frame(this.scene,...this.cameraSize(),[x-7,y-7,20,18]);
-    this.cameraLabel();
   },
   touchMove(e) {
     e = this.mapTouches(e);
     if (this.data.intro || this.data.sheet || !this.geometry) return;
-    if (this.data.editing && this.drag && e.touches.length === 1)
-      return this.touchDecor(e);
-    if (e.touches.length > 1) this.drag = null;
     this.cameraGesture.move(this.scene, ...this.cameraSize(), e.touches);
-    this.cameraLabel();
   },
   touchEnd(e) {
     e = this.mapTouches(e);
-    if (this.drag) {
-      this.drag = null;
-      this.cameraGesture.cancel();
-      return;
-    }
     const remaining = e.touches || [];
+    this.draggingView = !!remaining.length;
     if (!remaining.length && e.changedTouches?.length === 1)
       this.cameraGesture.move(
         this.scene,
@@ -667,23 +644,29 @@ Page({
         e.changedTouches,
       );
     const tap = this.cameraGesture.end(remaining);
-    this.cameraLabel();
     if (tap) this.tapMap(e);
   },
   cancelTouch() {
-    this.drag = null;
+    this.draggingView = false;
     this.cameraGesture?.cancel();
   },
   tapMap(e) {
-    if (this.data.editing) {
-      this.drag = null;
-      return;
-    }
+    if (this.data.editing || this.carryBusy) return;
     if (this.data.intro || this.data.sheet || !this.geometry) return;
     const t = e.changedTouches[0];
     const [x, y] = this.geometry.at(t.x, t.y),
       me = this.live ? this.account.user.id : "preview";
     const hit = this.geometry.hit?.(t.x, t.y);
+    if (this.scene.room==="city") {
+      if(hit?.point?.placeId) return this.enter("place:"+hit.point.placeId);
+      if(hit?.point?.kind==="house") {
+        if(hit.point.home) return this.interact(hit.point);
+        return this.enter("place:garden-street");
+      }
+      return wx.showToast({title:"点建筑、桥或地名进入",icon:"none"});
+    }
+    if (hit?.point?.placeId) return this.interact(hit.point);
+    if (hit?.itemId) {this.preferredItem = hit.itemId; this.update();}
     if (hit?.pet) {
       if (hit.pet.ownerId === me) this.openPet();
       else
@@ -704,6 +687,7 @@ Page({
       this.player(peer.user);
       return;
     }
+    if (this.data.carrying) return this.route([x,y]);
     const point =
       hit?.point ||
       (hit?.itemId
@@ -718,7 +702,7 @@ Page({
             x < p.rect[0] + p.rect[2] &&
             y < p.rect[1] + p.rect[3],
         );
-    this.route(point ? [point.x, point.y] : this.scene.room === "city" ? map.closestStreet(x,y) : [x, y], point);
+    this.route(point ? [point.x, point.y] : [x,y], point);
   },
   route(target, point) {
     this.stopJoystick();
@@ -807,7 +791,8 @@ Page({
       stickY = Math.round(value.y * 10) / 10;
     if (stickX !== this.data.stickX || stickY !== this.data.stickY)
       this.setData({ stickX, stickY });
-    this.motion.steer(value.vx, value.vy, value.strength, Date.now());
+    const flat=map.places.has(this.scene.room);
+    this.motion.steer(flat?value.x:value.vx,flat?value.y:value.vy,value.strength,Date.now());
     this.advanceLocal(Date.now());
   },
   joystickMove(e) {
@@ -861,7 +846,7 @@ Page({
     const epoch = this.epoch,
       packet = this.motion.packet();
     try {
-      const next = await this.world("sync", {
+      const next = this.scene.room==="city" ? await this.world("heartbeat") : await this.world("sync", {
         motion_mode: "continuous-v1",
         origin: packet.origin,
         trail: packet.trail,
@@ -914,6 +899,7 @@ Page({
     }
   },
   async enter(room, neighborhood = this.scene.neighborhood) {
+    if (this.carryBusy) return;
     if (this.returnFromHouse) return this.reconnect();
     if (this.transitioning || (this.scene.room === room && this.scene.neighborhood === neighborhood)) return;
     if (this.scene.room === "city" && room !== "city") this.streetView = { ...this.scene };
@@ -938,16 +924,16 @@ Page({
     const epoch = this.epoch;
     try {
       if (!this.live) {
-        const [x,y]=room === "city" ? map.town.spawn : [11,14];
+        const [x,y]=room === "city" ? map.town.spawn : map.places.has(room) ? [14,5] : Room.entry;
         const next = {
           ...this.scene,
           room,
           neighborhood: 0,
           x,
           y,
-          visiting: room === "city" ? null : this.scene.home,
+          visiting: room.startsWith("home:") ? this.scene.home : null,
         };
-        next.players = [{ ...next.players[0], x: next.x, y: next.y }];
+        next.players = [{ ...next.players[0], carrying:"", x: next.x, y: next.y }];
         this.apply(next, true);
         return;
       }
@@ -963,6 +949,7 @@ Page({
     return cozy.decorate.call(this);
   },
   goHome() {
+    this.setData({intro:false});
     if (!this.live) return this.enter("home:preview");
     return this.enter("home:" + this.account.user.id);
   },
@@ -975,24 +962,8 @@ Page({
   },
   async interact(p) {
     if (!p) return;
-    if (p.kind === "place") {
-      this.stopJoystick();
-      this.motion.pause();
-      if (p.placeId === "housing") return this.openHousing();
-      wx.showModal({
-        title: p.title,
-        content: p.description,
-        showCancel: ["furniture-shop","photo-studio"].includes(p.placeId),
-        confirmText: p.placeId === "furniture-shop" ? "回家布置" : p.placeId === "photo-studio" ? "去社区" : "继续逛逛",
-        success: result => {
-          if (!result.confirm) return;
-          if (p.placeId === "furniture-shop") this.decorate();
-          if (p.placeId === "photo-studio") wx.switchTab({url:"/pages/community/index",
-            fail:()=>wx.navigateTo({url:"/pages/community/index"})});
-        },
-      });
-      return;
-    }
+    if (p.kind==="furniture") { this.preferredItem=p.itemId; this.update(); return; }
+    if (p.kind==="host" || p.kind==="animal") return this.talk(p);
     if (this.live && this.netOffline) {
       wx.showToast({ title: "当前离线，互动需要联网", icon: "none" });
       return;
@@ -1019,15 +990,11 @@ Page({
           return this.wardrobe();
         return await this.visitWardrobe();
       }
-      if (p.kind === "album") return this.profiles();
+      if (p.kind === "album") return wx.switchTab({url:"/pages/home/index"});
       if (p.kind === "design") return this.wardrobe();
       if (p.kind === "mail") return this.inbox();
       if (p.kind === "inspiration" || p.kind === "tailor")
-        return wx.navigateTo({
-          url:
-            "/pages/discover/index?section=" +
-            (p.kind === "tailor" ? "makers" : "looks"),
-        });
+        return this.enter(p.kind==="tailor"?"place:tailor":"place:greenhouse");
       this.help();
     } catch (e) {
       this.fail(e);
@@ -1043,19 +1010,19 @@ Page({
     wx.navigateTo({url:"/pages/town-housing/index?district="+this.scene.neighborhood+
       "&local="+Number(this.local)+(lot===null?"":"&lot="+lot)});
   },
-  chooseAvatarStyle() {
-    if (!this.live) return this.join();
-    const styles = ["dress","overalls","custom"];
-    wx.showActionSheet({
-      itemList:["莓果裙装","苔绿背带裤","使用现有配色"],
-      success:async result => {
-        try {
-          await this.api.worldWrite("avatar-style",{ style:styles[result.tapIndex] });
-          this.apply(await this.world("heartbeat"));
-          wx.showToast({title:"出场造型已更新",icon:"none"});
-        } catch (error) { this.fail(error); }
-      },
-    });
+  showCommunity(){
+    wx.navigateTo({url:"/pages/community/index"});
+  },
+  showFriends(){
+    if(!this.account?.user)return this.profiles();
+    wx.navigateTo({url:"/pages/contacts/index"});
+  },
+  openVenue(){
+    const service=entry.stops[map.places.get(this.scene.room)?.id];
+    if(!service)return;
+    this.stopJoystick();
+    this.motion.pause();
+    wx.navigateTo({url:service.shop?"/pages/shop/index":"/pages/discover/index?section="+service.section});
   },
   profiles() {
     if (this.live && this.netOffline) {
@@ -1071,7 +1038,7 @@ Page({
     }
     if (this.live && this.netOffline) return this.profiles();
     const current = active.selectedDoll(this.account);
-    if (!current) return this.profiles();
+    if (!current) return wx.switchTab({url:"/pages/home/index"});
     wx.navigateTo({ url: active.profileRoute("wardrobe", current.id) });
   },
   inbox() {
@@ -1106,7 +1073,6 @@ Page({
     this.setData({ sheet: "neighbors" });
   },
   closeSheet() {
-    clearTimeout(this.avatarTimer);
     this.setData({ sheet: "", posts: [] });
   },
   visitHouse(e) {
@@ -1134,7 +1100,7 @@ Page({
       return;
     }
     wx.showActionSheet({
-      itemList: ["发消息", "好友 / 头像 / 屏蔽", "拜访小家"],
+      itemList: ["发消息", "好友 / 头像 / 屏蔽", "拜访好友小家"],
       success: async (r) => {
         if (r.tapIndex === 0) social.navigate(social.chatUrl(user.id, false));
         if (r.tapIndex === 1) social.navigate(social.memberUrl(user.id, false));
@@ -1183,11 +1149,8 @@ Page({
       decorTab: false,
       settings: h,
       accountNickname: this.account.user.display_name || this.account.user.name,
-      access: ["friends", "public", "private"].indexOf(h.access),
+      access: ["friends", "private"].indexOf(h.access),
       palette: colors.indexOf(h.palette),
-      outfit: colors.indexOf(h.outfit),
-      hair: ["brown", "black", "cream"].indexOf(h.hair),
-      skin: ["peach", "tan", "cocoa"].indexOf(h.skin),
     });
   },
   openPlaces() {
@@ -1199,7 +1162,7 @@ Page({
   updatePlaces() {
     const page = this.data.placePage || 0;
     this.setData({
-      townPlaces: map.town.places.slice(page * 4, page * 4 + 4),
+      townPlaces: map.town.places.slice(page * 4, page * 4 + 4).map(p=>({...p,description:entry.stops[p.id]?.label || p.description})),
       placePages: Math.ceil(map.town.places.length / 4),
     });
   },
@@ -1210,33 +1173,89 @@ Page({
     this.updatePlaces();
   },
   async visitPlace(e) {
-    const place = map.town.places.find(
-      (p) => p.id === e.currentTarget.dataset.id,
-    );
+    const room = "place:"+e.currentTarget.dataset.id;
+    if (!map.places.has(room)) return;
+    this.closeSheet();
+    this.setData({ intro:false });
+    return this.enter(room);
+  },
+  talk(point) {
+    const place = map.places.get(this.scene.room);
     if (!place) return;
+    this.stopJoystick();
+    this.motion.pause();
+    this.point = null;
+    const animal = point.kind==="animal", info = animal ? place.animal : place.host;
+    const action = animal ? info.action : place.action;
+    wx.showModal({
+      title:info.name+(animal?"":" · "+info.role),
+      content:(animal?"轻轻靠近，和它打个招呼吧。":info.line)+"\n"+action,
+      confirmText:action.length<=4?action:"好呀", cancelText:"再见",
+      success: result=>{
+        if(!result.confirm || map.places.get(this.scene.room)!==place) return;
+        this.reaction = {kind:point.kind, at:this.frameTime};
+        if (!animal) {
+          const dest = {"middle-bridge":"cafe","stone-bridge":"library","pond-bridge":"park"}[place.id];
+          if(dest) return this.enter("place:"+dest);
+          if(place.id==="clinic") return wx.switchTab({url:"/pages/home/index"});
+          if(place.id==="post") return this.inbox();
+          if(place.id==="garden-street") return this.showNeighbors();
+          if(place.id==="housing") return this.openHousing();
+          if(place.id==="furniture-shop") return this.decorate();
+          if(place.id==="photo-studio") return wx.canvasToTempFilePath({
+            canvas:this.canvas,success:r=>wx.previewImage({urls:[r.tempFilePath]}),
+            fail:()=>wx.showToast({title:"拍照失败，请稍后重试",icon:"none"})
+          },this);
+          if(entry.stops[place.id])return this.openVenue();
+        }
+        wx.showToast({title:map.response(place,animal),icon:"none",duration:2600});
+      }
+    });
+  },
+  furnitureState() {
+    const s=this.scene;
+    if(!s.room.startsWith("home:")) return {choices:[]};
+    const me=s.players.find(p=>p.user.id===(this.live?this.account.user.id:"preview"));
+    const held=s.visiting?.room_layout?.items.find(i=>i.id===me?.carrying);
+    const choices=held?[]:Room.nearby(s,this.preferredItem);
+    return {held,choices,item:held||choices[0]};
+  },
+  switchFurniture() {
+    const choices=Room.nearby(this.scene);
+    if(!choices.length) return;
+    const index=choices.findIndex(i=>i.id===this.furnitureState().item?.id);
+    this.preferredItem=choices[(index+1)%choices.length].id;
+    this.update();
+  },
+  async carry(e) {
+    if(this.carryBusy||this.transitioning||this.data.editing) return;
+    const s=this.scene, {item,held}=this.furnitureState();
+    if(!item) return;
+    const cancel=!!e.currentTarget.dataset.cancel;
+    const action=cancel?"cancel":held?"drop":"lift";
+    const landing=held && Room.landing(s,item,map.occupied(s.players));
+    if(held && !cancel && !landing) return wx.showToast({title:"换一处空地放下吧",icon:"none"});
+    this.carryBusy=true;
+    this.point=this.target=null;
+    this.stopJoystick();
+    this.motion.pause();
     try {
-      if (this.scene.room !== "city") {
-        await this.enter("city");
-        if (this.scene.room !== "city") return;
+      if(this.live) {
+        await this.command.catch(()=>{});
+        await this.tick(true);
+        if(this.netOffline || !this.live || this.scene.room!==s.room || !this.visible) throw Error("请重新连接后操作");
+        const next=await this.world("furniture-"+action,{room:s.room,revision:s.visiting.layout_revision||0,
+          item_id:item.id,x:landing?.x,y:landing?.y});
+        if(this.visible && this.scene.room===s.room) this.apply(next,true);
+      } else {
+        if(held && !cancel) Object.assign(held,landing);
+        s.players[0].carrying=held?"":item.id;
+        this.apply(s,true);
       }
-      this.closeSheet();
-      this.setData({ intro: false });
-      if (place.view)
-        this.camera.frame(this.scene, ...this.cameraSize(), place.view);
-      else
-        this.camera.locate({
-          ...this.scene,
-          x: place.target[0],
-          y: place.target[1],
-        });
-      this.cameraLabel();
-      if (e.currentTarget.dataset.walk) {
-        const p = map.points(this.scene).find((p) => p.placeId === place.id);
-        this.route([p.x, p.y], p);
-      }
-    } catch (e) {
-      this.fail(e);
-    }
+      this.preferredItem=item.id;
+      this.update();
+    } catch(error) { wx.showToast({title:error.message,icon:"none"}); }
+    finally { this.carryBusy=false; }
   },
   changeSettingTab(e) {
     this.setData({ decorTab: e.currentTarget.dataset.tab === "style" });
@@ -1258,13 +1277,10 @@ Page({
       await this.api.worldWrite("settings", {
         title: this.scene.home.title,
         welcome: v.welcome,
-        access: ["friends", "public", "private"][d.access],
+        access: ["friends", "private"][d.access],
         show_wardrobe: (v.wardrobe || []).includes("open"),
         allow_guestbook: (v.guestbook || []).includes("open"),
         palette: colors[d.palette],
-        outfit: colors[d.outfit],
-        hair: ["brown", "black", "cream"][d.hair],
-        skin: ["peach", "tan", "cocoa"][d.skin],
       });
       const next = await this.world("heartbeat");
       if (this.visible && epoch === this.epoch) {
@@ -1282,7 +1298,7 @@ Page({
     wx.showModal({
       title: "小镇生活指南",
       content:
-        "按住左下摇杆行走，轻推慢走、推远正常走，松手后不再继续迈步。地图单指拖动浏览、双指缩放、轻点行走；总览恢复完整场景，进小镇先定位自己，之后定位我只对准一次，走路不带动画面。装修时拖家具摆放。走路与视角在本地计算，当前场景断网可用；进门、聊天、保存和生成需要联网。",
+        "点地图地点进入，单指拖动，双指缩放。进入后点空地或拖摇杆行走。点角色或小动物互动。走近家具点搬起，走到空地再点放下。好友可以互访并协助搬家，选仅自己可以关闭家门。",
       showCancel: false,
     });
   },

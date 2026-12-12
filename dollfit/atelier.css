@@ -343,8 +343,7 @@ html {
   color: var(--action);
   font-size: 24px;
 }
-.feedback-card,
-.storage-note {
+.feedback-card {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -358,23 +357,6 @@ html {
 }
 .feedback-card #studio-notice-text {
   flex: 1;
-}
-.storage-note {
-  background: #f7efdf;
-  border-color: #d7c9aa;
-  color: #685330;
-}
-.storage-note svg {
-  flex: none;
-}
-.storage-note p {
-  margin: 0;
-  flex: 1;
-}
-.storage-note a {
-  white-space: nowrap;
-  text-decoration: underline;
-  color: #685330;
 }
 .login-card {
   display: flex;
@@ -1188,16 +1170,6 @@ body:has(dialog[open]) {
   .section-heading h2 {
     font-size: 24px;
   }
-  .storage-note {
-    align-items: start;
-    flex-wrap: wrap;
-  }
-  .storage-note p {
-    flex-basis: calc(100% - 34px);
-  }
-  .storage-note a {
-    margin-left: 32px;
-  }
   .atelier-page dialog {
     padding: 18px;
   }
@@ -1622,17 +1594,6 @@ body[data-filters-open="false"] .view-options .compact-check {
   outline-offset: -4px;
 }
 @media (max-width: 650px) {
-  .storage-note {
-    flex-wrap: nowrap;
-    align-items: start;
-  }
-  .storage-note p {
-    flex-basis: auto;
-  }
-  .storage-note a {
-    margin: 0;
-    white-space: normal;
-  }
   .account-button {
     max-width: 110px;
   }

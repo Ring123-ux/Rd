@@ -36,11 +36,18 @@
     "backgroundColor": "#fffaf7",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/home/index", "text": "首页", "iconPath": "assets/nav/home.png", "selectedIconPath": "assets/nav/home-on.png" },
-      { "pagePath": "pages/shop/index", "text": "逛娃衣", "iconPath": "assets/nav/shop.png", "selectedIconPath": "assets/nav/shop-on.png" },
-      { "pagePath": "pages/community/index", "text": "社区", "iconPath": "assets/nav/community.png", "selectedIconPath": "assets/nav/community-on.png" },
-      { "pagePath": "pages/world/index", "text": "小衣镇", "iconPath": "assets/nav/world.png", "selectedIconPath": "assets/nav/world-on.png" },
-      { "pagePath": "pages/me/index", "text": "我的", "iconPath": "assets/nav/me.png", "selectedIconPath": "assets/nav/me-on.png" }
+      {
+        "pagePath": "pages/home/index",
+        "text": "我的娃娃",
+        "iconPath": "assets/nav/home.png",
+        "selectedIconPath": "assets/nav/home-on.png"
+      },
+      {
+        "pagePath": "pages/world/index",
+        "text": "小衣镇",
+        "iconPath": "assets/nav/world.png",
+        "selectedIconPath": "assets/nav/world-on.png"
+      }
     ]
   },
   "window": {

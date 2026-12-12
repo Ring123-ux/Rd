@@ -88,7 +88,7 @@
           result.match_mode === 'model';
         $('#catalog-empty').hidden = false;
         $('#empty-title').textContent = filtered ? '没有符合条件的娃衣' : '暂时没有上架的娃衣';
-        $('#empty-copy').textContent = filtered ? '试试调整娃体、价格或现货条件。' : '可以先去灵感馆逛逛娃友的穿搭。';
+        $('#empty-copy').textContent = filtered ? '试试调整娃体、价格或现货条件。' : '可以先去花房看看娃友的穿搭。';
         $('#empty-link').hidden = filtered;
       }
     } catch (error) {

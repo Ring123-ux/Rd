@@ -14,7 +14,7 @@
   const menuRoot = document.getElementById("explore-nav");
   const menu = document.getElementById("explore-menu");
   const toggle = document.getElementById("explore-toggle");
-  if (!header || !topButton || !menuRoot) return;
+  if (!header || !topButton) return;
   const enabled = () => fine.matches && !reduced.matches;
   const seen = new Set();
   let observer,
@@ -28,6 +28,7 @@
   let open = false,
     destroyed = false;
 
+  if (menuRoot && menu && toggle) {
   function setMenu(value) {
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
@@ -86,6 +87,7 @@
     if (!menuRoot.contains(event.target)) setMenu(false);
   });
   document.addEventListener("studio:close-menu", () => setMenu(false));
+  }
 
   function resetTilt() {
     if (!tilted) return;
@@ -358,7 +360,7 @@
     observer?.disconnect();
     observer = null;
     observeCards();
-    setMenu(false);
+    document.dispatchEvent(new CustomEvent("studio:close-menu"));
   }
   reduced.addEventListener?.("change", settingsChanged);
   fine.addEventListener?.("change", settingsChanged);

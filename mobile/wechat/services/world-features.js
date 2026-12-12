@@ -1,6 +1,5 @@
 const R = require("./world-room"),
   map = require("./world-map");
-const active = require("./active-doll");
 
 // The web renderer still uses its WebP URLs as keys. Decode JPEG/PNG copies
 // from the WeChat code package on both iOS and Android.
@@ -15,20 +14,6 @@ const packagedArtwork = {
 };
 
 module.exports = {
-  async applyMossTemplate() {
-    try {
-      this.apply(
-        await this.world("enter", { room: "home:" + this.account.user.id }),
-        true,
-      );
-      this.draft = R.initial();
-      this.setData({ selected: "", wall: 0, floor: 0 });
-      map.configure(this.scene.room, this.draft);
-      wx.showToast({ title: "样板已放入草稿，保存后生效", icon: "none" });
-    } catch (e) {
-      this.fail(e);
-    }
-  },
   openFurniture() {
     this.setData({
       sheet: "furniture",
@@ -180,7 +165,9 @@ module.exports = {
         await this.enter("home:" + this.account.user.id);
         if (this.scene.room !== "home:" + this.account.user.id) return;
       }
+      if(this.data.carrying) return wx.showToast({title:"请先放下手里的家具",icon:"none"});
       this.motion.pause();
+      await this.tick(true);
       this.draft = JSON.parse(
         JSON.stringify(this.scene.visiting?.room_layout || R.initial()),
       );
@@ -188,7 +175,7 @@ module.exports = {
       this.setData({
         sheet: "",
         editing: true,
-        selected: "",
+        selected: this.furnitureState().item?.id || "",
         catalog: Object.entries(R.catalog).map(([type, s]) => ({
           type,
           name: s.name,
@@ -222,8 +209,8 @@ module.exports = {
     if (this.draft.items.length >= 40)
       return this.fail(Error("房间最多40件家具。"));
     const type = e.currentTarget.dataset.type,
-      p = R.place(
-        this.draft,
+      p = R.landing(
+        {...this.scene,visiting:{room_layout:this.draft}},
         {
           id: "item-" + Date.now().toString(36),
           type,
@@ -232,29 +219,14 @@ module.exports = {
         },
         map.occupied(this.scene.players),
       );
-    if (!p) return this.fail(Error("请先收纳一些家具。"));
+    if (!p) return this.fail(Error("请走到空地附近再添置家具。"));
     this.draft.items.push(p);
     this.setData({ selected: p.id });
     map.configure(this.scene.room, this.draft);
   },
-  touchDecor(e) {
-    if (!this.data.editing || !this.drag) return;
-    const t = e.touches[0],
-      [x, y] = this.geometry.at(t.x, t.y),
-      i = this.draft.items.find((i) => i.id === this.data.selected),
-      next = { ...i, x: x - this.drag.dx, y: y - this.drag.dy };
-    if (
-      R.fits(
-        this.draft,
-        next,
-        map.occupied(this.scene.players),
-      )
-    )
-      Object.assign(i, next);
-  },
   editFurniture(e) {
     const i = this.draft.items.find((i) => i.id === this.data.selected);
-    if (!i) return this.fail(Error("先点击房间里的家具。"));
+    if (!i) return this.fail(Error("走近家具后再打开布置。"));
     const action = e.currentTarget.dataset.action;
     if (action === "store") {
       this.draft.items = this.draft.items.filter((n) => n.id !== i.id);
@@ -265,11 +237,6 @@ module.exports = {
     if (action === "rotate") next.rotation = (next.rotation + 1) % 4;
     if (action === "tone")
       next.tone = R.tones[(R.tones.indexOf(next.tone) + 1) % R.tones.length];
-    const moves = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-    if (moves[action]) {
-      next.x += moves[action][0];
-      next.y += moves[action][1];
-    }
     if (
       !R.fits(
         this.draft,
@@ -301,68 +268,6 @@ module.exports = {
       this.fail(e);
     } finally {
       this.setData({ busy: false });
-    }
-  },
-  async openAvatars() {
-    if (!this.live) return this.join();
-    try {
-      const a = await this.api.bootstrap(),
-        j = await this.api.worldRead("avatars");
-      this.avatarProfiles = a.profiles || [];
-      const current = active.selectedDoll(a);
-      this.setData({
-        sheet: "avatars",
-        avatarJobs: j.jobs,
-        avatarJob: null,
-        avatarProfile: Math.max(0, this.avatarProfiles.findIndex(
-          (profile) => profile.id === current?.id,
-        )),
-        avatarProfileNames: this.avatarProfiles.map((p) => p.name),
-      });
-    } catch (e) {
-      this.fail(e);
-    }
-  },
-  changeAvatarProfile(e) {
-    this.setData({ avatarProfile: Number(e.detail.value) });
-  },
-  async avatarDetail(e) {
-    try {
-      const id = e.currentTarget.dataset.id,
-        j = await this.api.worldRead("avatar/" + id);
-      const images = [];
-      for (const [v, label] of [
-        ["front", "正面"],
-        ["left", "左侧"],
-        ["back", "背面"],
-        ["right", "右侧"],
-      ])
-        if (j.images?.[v])
-          images.push({
-            view: v,
-            label,
-            src: await this.api.photo(j.images[v]),
-          });
-      this.setData({ sheet: "avatars", avatarJob: j, avatarPictures: images });
-      clearTimeout(this.avatarTimer);
-      if (["queued", "running"].includes(j.status))
-        this.avatarTimer = setTimeout(() => {
-          if (this.visible && this.data.sheet === "avatars")
-            this.avatarDetail(e);
-        }, 4500);
-    } catch (e) {
-      this.fail(e);
-    }
-  },
-  async useAvatar(e) {
-    try {
-      const id = e.currentTarget.dataset.id || "";
-      await this.api.worldWrite("avatar-use", { job_id: id, confirmed: !!id });
-      this.apply(await this.world("heartbeat"));
-      this.closeSheet();
-      wx.showToast({ title: "角色已更新" });
-    } catch (e) {
-      this.fail(e);
     }
   },
 };

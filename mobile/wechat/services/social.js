@@ -10,7 +10,7 @@ function forMode() {
     worldWrite: (path, body, key) => write('world/' + path, body, key),
     bootstrap: client.bootstrap,
     enterTest: client.enterTest,
-    artwork(path){if(!/^\/assets\/mosslight\/[A-Za-z0-9_-]+\.(webp|png)(\?v=[a-f0-9]{10})?$/.test(path))return Promise.reject(new Error('小屋素材地址无效。'));return client.download(path);},
+    artwork(path){if(!/^\/assets\/(?:mosslight|places)\/[A-Za-z0-9_-]+\.(webp|png)(\?v=[a-f0-9]{10})?$/.test(path))return Promise.reject(new Error('小屋素材地址无效。'));return client.download(path);},
     studioRead: (path) => read('studio/' + path),
     studioWrite: (path, body, key) => write('studio/' + path, body, key),
     filteredFeed: (params) => read('feed?' + params),

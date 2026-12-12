@@ -86,8 +86,10 @@ def test_only_published_looks_appear_in_visiting_wardrobe(client):
     post = send(client, 'social/post', {'text': '公开小裙子', 'photos': [picture()], 'look': {'source': 'real', 'style': '森系'}}).json()['id']
     send(client, 'social/post', {'text': '普通文字动态'})
     with TestClient(cloud.app) as other:
-        account(other)
+        bob = account(other)
         bt, _ = join(other)
+        assert command(other, bt, 'enter', room='home:' + owner['id']).status_code == 403
+        make_friends(client, owner, other, bob)
         assert command(other, bt, 'enter', room='home:' + owner['id']).status_code == 200
         response = other.get('/api/social/world/wardrobe/' + owner['id'])
         assert response.status_code == 200
@@ -104,6 +106,7 @@ def test_blocking_removes_presence_and_revokes_visits(client):
     with TestClient(cloud.app) as other:
         bob = account(other)
         bt, _ = join(other)
+        make_friends(client, alice, other, bob)
         command(other, bt, 'enter', room='home:' + alice['id'])
         assert bob['id'] in {p['user']['id'] for p in command(client, at, 'heartbeat').json()['players']}
         assert send(client, 'social/block', {'peer_id': bob['id'], 'blocked': True}).status_code == 200
@@ -223,8 +226,9 @@ def test_reconnecting_sync_rechecks_house_permissions(client):
     join(client)
     settings(client, access='public', show_wardrobe=True)
     with TestClient(cloud.app) as other:
-        account(other)
+        bob = account(other)
         bt, _ = join(other)
+        make_friends(client, alice, other, bob)
         state = command(other, bt, 'enter', room='home:'+alice['id']).json()
         settings(client, access='private')
         reconnect = sync(other, bt, state, 1, [11, 13]).json()

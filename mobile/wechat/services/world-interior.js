@@ -52,7 +52,7 @@
   const floors = {walnut:"#4e2c2350",ivory:"#fff4d157",honey:"#f2bb4650",tile:"#dcd5b969",terracotta:"#b2574050"};
   function hasOriginal(item, g) {
     const original = g.reference.items.find(entry => entry.id === item.id);
-    return original && ["type","x","y","rotation","tone"].every(key => original[key] === item[key]);
+    return original && !g.redraw?.has(item.id) && ["type","x","y","rotation","tone"].every(key => original[key] === item[key]);
   }
   function artwork(g) {
     const scale = g.u / g.reference.unit;
@@ -89,7 +89,18 @@
     if (!original) return false;
     const art = artwork(g), {items,outlines} = g.reference;
     imageAt(ctx,original,art);
+    // Some painted objects overlap, e.g. the table is visible inside the rug.
+    // Switch that group to separate sprites when any of its parts is moved.
+    g.redraw = new Set();
     if (clean) {
+      const changed = new Set(items.filter(base => {
+        const saved = layout.items.find(item=>item.id===base.id);
+        return !saved || !hasOriginal(saved,g);
+      }).map(base=>base.id));
+      for (const group of [["default-5","default-6","reference-table"],
+        ["default-3","reference-stool"],["default-0","default-15","default-17"]]) {
+        if (group.some(id=>changed.has(id))) for (const id of group) g.redraw.add(id);
+      }
       for (const base of items) {
         const saved = layout.items.find(item => item.id === base.id);
         if (!saved || !hasOriginal(saved,g)) imageAt(ctx,clean,art,outlines[base.id]);
@@ -101,14 +112,19 @@
     return true;
   }
   function originalFurniture(ctx,item,g,images) {
-    if (!hasOriginal(item,g)) return null;
+    const original = g.reference.items.find(entry => entry.id === item.id);
+    if (!original || !["type","x","y","rotation","tone"].every(k=>original[k]===item[k])) return null;
     const image=images?.get(url("room-original"));
     if (!image) return null;
     const outline=g.reference.outlines[item.id], art=artwork(g);
-    imageAt(ctx,image,art,outline);
     const xs=outline.map(point=>point[0]), ys=outline.map(point=>point[1]);
-    return {left:art.left+Math.min(...xs)*art.scale, top:art.top+Math.min(...ys)*art.scale,
+    const box = {left:art.left+Math.min(...xs)*art.scale, top:art.top+Math.min(...ys)*art.scale,
       right:art.left+Math.max(...xs)*art.scale, bottom:art.top+Math.max(...ys)*art.scale};
+    if (g.redraw?.has(item.id)) {
+      // Keep the dimensions of the surrounding furniture as it switches layers.
+      drawSprite(ctx,images,item.type,box.left,box.top,box.right-box.left,box.bottom-box.top);
+    } else imageAt(ctx,image,art,outline);
+    return box;
   }
   function foreground(ctx,g,images) {
     const image = images?.get(url("room-original"));
@@ -116,5 +132,12 @@
     const art = artwork(g);
     for (const outline of g.reference.foreground) imageAt(ctx,image,art,outline);
   }
-  return { required, shell, furniture, originalFurniture, foreground, thumbnail };
+  function held(ctx, item, images, x, y, size) {
+    const f = Atlas.frames[item.type];
+    if (!f) return;
+    const scale = size*.58/Math.max(f[3],f[4]);
+    const w=f[3]*scale, h=f[4]*scale;
+    drawSprite(ctx,images,item.type,x-w/2,y-h,w,h);
+  }
+  return { required, shell, furniture, originalFurniture, foreground, thumbnail, held };
 });

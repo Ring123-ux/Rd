@@ -219,7 +219,7 @@ function createConnection(baseUrl, timeout = 60000, rememberLogin = false) {
 
   async function download(path, filePath) {
     const key = (cookies.dollfit_session || '') + ':' + path;
-    const cacheable = /^\/assets\/mosslight\//.test(path) || /^\/api\/catalog\/photo\//.test(path) || /^\/api\/social\/studio\/.*photo\//.test(path) || /^\/api\/social\/world\/avatar-media\//.test(path) || /^\/media\//.test(path) || /^\/api\/social\/(photo|member-media|message-photo|group-photo)\//.test(path);
+    const cacheable = /^\/assets\/(?:mosslight|places)\//.test(path) || /^\/api\/catalog\/photo\//.test(path) || /^\/api\/social\/studio\/.*photo\//.test(path) || /^\/api\/social\/world\/avatar-media\//.test(path) || /^\/media\//.test(path) || /^\/api\/social\/(photo|member-media|message-photo|group-photo)\//.test(path);
     const cached = cacheable && mediaCache.get(key);
     if (cached) {
       const exists = await new Promise(resolve => wx.getFileSystemManager().access({

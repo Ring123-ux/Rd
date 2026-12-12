@@ -1,5 +1,5 @@
 <view class="market">
-  <view class="market-hero"><text class="market-kicker">逛娃衣</text><text class="market-title">商家后台</text><text class="market-muted">管理实物图、规格、现货和上架状态。</text></view>
+  <view class="market-hero"><text class="market-kicker">河畔衣铺</text><text class="market-title">商家后台</text><text class="market-muted">管理实物图、规格、现货和上架状态。</text></view>
   <view wx:if="{{error}}" class="market-alert">{{error}}</view>
   <view wx:if="{{!access}}" class="market-card market-row"><button class="market-btn" loading="{{busy}}" bindtap="refresh">重新连接</button><button class="market-btn neutral" bindtap="login">登录账号</button></view>
   <view wx:if="{{access && !access.seller && !form}}" class="market-card"><text class="market-muted">{{access.signed_in ? '商家权限由管理员开通。' : '请先使用网站账号登录。'}}</text><button wx:if="{{!access.signed_in}}" class="market-btn" bindtap="login">去登录</button></view>

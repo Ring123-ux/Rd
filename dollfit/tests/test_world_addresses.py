@@ -95,8 +95,16 @@ def test_old_addresses_are_migrated_once_and_all_doors_connect_to_main_paths(cli
         # Model a home from the fixed twelve-lot release and an already completed move.
         conn.execute('INSERT INTO world_homes(owner_id,title) VALUES(?,?)',(alice['id'],'迁移测试住宅'))
         row = conn.execute('SELECT id FROM world_homes WHERE owner_id=?',(alice['id'],)).fetchone()
+        expected = divmod(row['id']-1, 12)
+        query = 'SELECT owner_id FROM world_addresses WHERE neighborhood=? AND lot=?'
+        previous = conn.execute(query,expected).fetchone()
         addresses.init(conn)
-        assert addresses.address(conn,alice['id']) == {'neighborhood':(row['id']-1)//12,'lot':(row['id']-1)%12}
+        actual = addresses.address(conn,alice['id'])
+        if previous:
+            assert conn.execute(query,expected).fetchone()[0] == previous[0]
+            assert conn.execute(query,(actual['neighborhood'],actual['lot'])).fetchone()[0] == alice['id']
+        else:
+            assert actual == {'neighborhood':expected[0], 'lot':expected[1]}
         addresses.assign(conn,alice['id'],99,17)
         addresses.init(conn)
         assert addresses.address(conn,alice['id']) == {'neighborhood':99,'lot':17}

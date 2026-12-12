@@ -334,8 +334,9 @@ async def security(request, call_next):
     response = await call_next(request)
     mobile_gateway.response_credentials(request, response)
     response.headers['X-Content-Type-Options'] = 'nosniff'
-    # The homepage opens the real workbench in a same-origin dialog.
-    if request.url.path in ('/workbench.html','/cottage.html'):
+    # First-party dialogs in the doll picker and the town.
+    if request.url.path in ('/workbench.html', '/cottage.html', '/community.html', '/atelier.html',
+                            '/shop.html', '/shopping.html', '/catalog-seller.html', '/viewer.html'):
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
     else:
@@ -381,7 +382,7 @@ def bootstrap(request: Request):
         'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
         'features': {'ai_generation': capabilities.generation_enabled(), 'ai_measurement': capabilities.measurement_enabled(), 'social': True, 'social_connections': True, 'social_member_edit': True,
                      'social_member_details': True, 'social_comment_moderation': True,
-                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'walkable_homes':True, 'personal_library': True,
+                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'town_places': True, 'walkable_homes':True, 'personal_library': True,
                      'town_map_version': community_world.town.DATA['version']}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)

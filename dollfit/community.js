@@ -102,7 +102,7 @@ async function showMember(person, source) {
     await openChat({ id: user.id, title: user.display_name });
   }));
   if (relationship === 'friend') box.append(button('发消息', () => openChat({ id: user.id, title: user.display_name })));
-  if (relationship !== 'blocked') box.append(button('拜访小家', () => visitMember(user.id)));
+  if (relationship === 'friend') box.append(button('拜访小家', () => visitMember(user.id)));
   const list = $('#member-posts');
   renderPosts(list, posts);
   let cursor = next;
@@ -119,6 +119,10 @@ async function showMember(person, source) {
 
 async function visitMember(id) {
   await read('world/visit/' + id);
+  if (window.parent !== window) {
+    window.parent.postMessage({type:'dollfit:visit', owner:id}, location.origin);
+    return;
+  }
   location.href = 'world.html?home=' + encodeURIComponent(id);
 }
 
@@ -350,7 +354,14 @@ function renderPosts(container, posts, append = false) {
 
 async function loadFeed(append = false) {
   const result = await read('feed' + (append && feedCursor ? '?before=' + feedCursor : ''));
-  renderPosts($('#posts'), result.posts, append);
+  const feed=$('#posts');
+  renderPosts(feed, result.posts, append);
+  if(!feed.children.length) {
+    const empty=element('div',undefined,'card empty-town-feed');
+    empty.append(element('h2','这里还没有动态'),element('p','晒一张娃娃的日常，和街坊打个招呼。'),
+      button('发布第一条动态',()=>$('#publisher').showModal()));
+    feed.append(empty);
+  }
   feedCursor = result.next; $('#more-posts').hidden = !feedCursor;
 }
 

@@ -1,107 +1,33 @@
-<view class="home-shell">
-  <view class="masthead" style="padding-top:{{top}}px">
-    <view class="mast-line" style="height:{{titleHeight}}px">
-      <view class="wordmark"><image src="/assets/nav/world-on.png" /><text>娃衣小筑</text></view>
-      <view class="mast-tools" style="right:{{toolsRight}}px">
-        <button aria-label="搜索" bindtap="showSearch"><image src="/assets/nav/search.png" /></button>
-        <button aria-label="消息" bindtap="openInbox"><image src="/assets/nav/bell.png" /><view wx:if="{{unread}}" class="unread-dot" /></button>
-      </view>
-    </view>
-    <text class="tagline">娃娃爱好者的生活与购物平台</text>
-    <view wx:if="{{searchOpen}}" class="search-box">
-      <view class="search-input"><input focus value="{{search}}" bindinput="searchInput" bindconfirm="submitSearch" confirm-type="search" placeholder="搜首页的商品、穿搭和动态" /><button bindtap="submitSearch">搜索</button></view>
-      <button wx:for="{{results}}" wx:key="key" class="search-result" data-index="{{index}}" bindtap="openResult"><text>{{item.name}}</text><text>{{item.kind}} ›</text></button>
-      <view wx:if="{{searched && !results.length}}" class="soft-copy">首页暂无匹配内容。<text data-key="shop" bindtap="openLink">去逛娃衣 ›</text></view>
-    </view>
-    <view class="home-categories" aria-label="内容分类">
-      <button wx:for="{{categories}}" wx:key="key" class="{{item.key === category ? 'selected' : ''}}" data-key="{{item.key}}" bindtap="openLink">{{item.label}}</button>
-    </view>
+<view class="lobby">
+  <view class="mast" style="margin-top:{{top}}px;height:{{titleHeight}}px;padding-right:{{toolsRight}}px">
+    <image src="/assets/nav/world-on.png" mode="aspectFit"/><text>娃衣小筑</text>
+    <button bindtap="account">{{accountLabel}}</button>
   </view>
-
-  <view class="home-content">
-    <view wx:if="{{category === 'same'}}" class="home-body-filter">
-      <view class="search-input"><input maxlength="80" value="{{bodyInput}}" bindinput="inputBody" bindconfirm="applyBody" placeholder="手动输入娃体型号" /><button bindtap="applyBody">筛选</button></view>
-      <text class="soft-copy">{{bodyNote}}</text>
-    </view>
-    <view class="winter-hero">
-      <image class="hero-image" src="/assets/home/winter-hero.jpg" mode="aspectFill" />
-      <view class="hero-shade" />
-      <view class="winter-copy">
-        <text class="winter-title">冬日娃衣灵感</text>
-        <text class="winter-subtitle">用温暖穿搭，定格娃娃的冬日故事</text>
-        <button data-key="discover" bindtap="openLink">看看穿搭 <text>›</text></button>
+  <view class="lobby-card">
+    <view class="stage">
+      <image class="studio" src="/assets/home/atelier.jpg" mode="aspectFill"/>
+      <view wx:if="{{!current}}" class="stand"><image src="/assets/town-felt/actors.png" mode="scaleToFill"/></view>
+      <image wx:elif="{{photo}}" class="portrait {{views.length?'':'framed'}}" src="{{photo}}" mode="aspectFit"/>
+      <view class="name">
+        <button wx:if="{{profiles.length>1}}" bindtap="step" data-step="-1" aria-label="上一个娃娃">‹</button>
+        <text>{{current.name || '默认角色'}}</text>
+        <button wx:if="{{profiles.length>1}}" bindtap="step" data-step="1" aria-label="下一个娃娃">›</button>
       </view>
     </view>
-
-    <view class="quick-grid" aria-label="常用入口">
-      <button wx:for="{{shortcuts}}" wx:key="key" class="quick-tile" data-key="{{item.key}}" bindtap="openLink">
-        <view class="quick-icon {{item.tone}}"><image src="/assets/nav/{{item.icon}}-on.png" /></view>
-        <text class="quick-name">{{item.title}}</text><text class="quick-hint">{{item.hint}}</text>
-      </button>
-    </view>
-
-    <view wx:if="{{current}}" class="home-doll">
-      <image wx:if="{{current.photo}}" src="{{current.photo}}" mode="aspectFill" />
-      <view wx:else class="doll-placeholder"><image src="/assets/nav/me-on.png" /></view>
-      <view class="doll-text"><text>{{current.name}}</text><text class="soft-copy">{{current.height ? current.height + ' cm' : '当前娃娃'}}</text></view>
-      <picker wx:if="{{profiles.length > 1}}" range="{{profileNames}}" value="{{profileIndex}}" bindchange="switchDoll"><view class="doll-action">切换 ▾</view></picker>
-      <button bindtap="openWardrobe" class="doll-action">衣柜 ›</button>
-    </view>
-    <view wx:elif="{{account}}" class="home-doll">
-      <text class="soft-copy">还没有娃娃档案</text><button bindtap="openArchive" class="doll-action">建立档案 ›</button>
-    </view>
-
-    <view wx:if="{{category !== 'following' && (category === 'home' || products.length || looks.length)}}" class="home-section">
-      <view class="section-head"><text class="section-name"><text class="section-symbol">♡</text>{{products.length && matchMode === 'model' ? '适合你的娃娃' : products.length ? '现货娃衣' : '穿搭灵感'}}</text>
-        <button wx:if="{{products.length}}" data-key="shop" bindtap="openLink">更多 ›</button><button wx:else bindtap="openLook">更多 ›</button>
+    <view class="body">
+      <view class="heading">我的娃娃<button wx:if="{{current}}" bindtap="newDoll">＋ 新建档案</button></view>
+      <view class="choice">
+        <text class="blossom">✿</text>
+        <picker mode="selector" range="{{names}}" value="{{index}}" disabled="{{profiles.length<2}}" bindchange="selectDoll">
+          <text class="label">出场人物</text><view>{{current.name || '默认角色'}}{{profiles.length>1?' ﹀':''}}</view>
+        </picker>
+        <button bindtap="details">{{current ? '档案设置' : '新建档案'}}</button>
       </view>
-      <view wx:if="{{products.length}}" class="product-grid">
-        <button wx:for="{{products}}" wx:key="id" class="mini-card" data-id="{{item.id}}" data-variant="{{item.variant_id}}" bindtap="openProduct">
-          <image class="card-photo" src="{{item.image}}" mode="aspectFill" lazy-load />
-          <view class="mini-copy"><text class="card-title">{{item.title}}</text><text class="home-price">{{item.price}}</text><text wx:if="{{item.fitNote}}" class="fit-copy">{{item.fitNote}}</text></view>
-        </button>
+      <view wx:if="{{views.length}}" class="views">
+        <image wx:for="{{views}}" wx:key="*this" src="{{item}}" data-src="{{item}}" bindtap="showView" mode="aspectFit"/>
       </view>
-      <view wx:else class="product-grid">
-        <block wx:if="{{looks.length}}">
-        <button wx:for="{{looks}}" wx:key="id" class="mini-card" data-id="{{item.id}}" bindtap="openLook">
-          <image wx:if="{{item.image}}" class="card-photo" src="{{item.image}}" mode="aspectFill" lazy-load />
-          <view wx:else class="card-photo photo-empty">娃友穿搭</view>
-          <view class="mini-copy"><text class="card-title">{{item.title}}</text><text class="fit-copy">娃友分享</text></view>
-        </button>
-        </block>
-        <block wx:if="{{!looks.length && category === 'home'}}">
-          <button wx:for="{{examples}}" wx:key="id" class="mini-card" bindtap="openLook">
-            <image class="card-photo" src="{{item.image}}" mode="aspectFill" />
-            <view class="mini-copy"><text class="card-title">{{item.title}}</text><text class="fit-copy">穿搭示例</text></view>
-          </button>
-        </block>
-      </view>
-    </view>
-
-    <view class="home-section">
-      <view class="section-head">
-        <text class="section-name"><text class="section-symbol">☏</text>{{category === 'following' ? '关注动态' : category === 'same' ? '同娃体动态' : '今日娃友动态'}}</text>
-        <view wx:if="{{posts.length}}" class="feed-toggle">
-          <button class="{{feedOrder === 'popular' ? 'on' : ''}}" data-order="popular" bindtap="setFeedOrder">热门</button>
-          <button class="{{feedOrder === 'latest' ? 'on' : ''}}" data-order="latest" bindtap="setFeedOrder">最新</button>
-          <button data-key="community" bindtap="openLink">更多 ›</button>
-        </view>
-      </view>
-      <view wx:if="{{posts.length}}" class="feed-grid">
-        <button wx:for="{{posts}}" wx:key="id" class="mini-card post-card" data-id="{{item.id}}" data-author="{{item.author.id}}" bindtap="openPost">
-          <view wx:if="{{item.photos.length}}" class="post-figure">
-            <image wx:if="{{item.photos[0].src}}" src="{{item.photos[0].src}}" mode="aspectFill" lazy-load />
-            <text wx:if="{{item.photos.length > 1}}">1/{{item.photos.length}}</text>
-          </view>
-          <view class="post-copy"><text class="post-title">{{item.text || '娃友照片'}}</text>
-            <view class="post-meta"><image wx:if="{{item.avatarSrc}}" src="{{item.avatarSrc}}" mode="aspectFill"/><text class="post-author">{{item.author.label}}</text><text wx:if="{{item.likes >= 0}}" class="post-likes">♡ {{item.likes}}</text></view>
-          </view>
-        </button>
-      </view>
-      <view wx:elif="{{busy}}" class="empty-feed">正在加载娃友动态…</view>
-      <view wx:elif="{{error || feedError}}" class="empty-feed"><text>{{error || feedError}}</text><button bindtap="refresh">重新加载 ›</button></view>
-      <view wx:elif="{{!account}}" class="empty-feed"><text>登录后看娃友的穿搭和分享。</text><button bindtap="openArchive">登录 ›</button></view>
-      <view wx:else class="empty-feed"><text>{{category === 'home' ? '还没有娃友动态。' : '这个筛选下暂无动态。'}}</text><button data-key="community" bindtap="openLink">去社区 ›</button></view>
+      <text class="hint">{{error || (current ? views.length ? '同场玩家可以看到这个角色。' : '档案照片仅自己可见，进镇使用默认角色。' : '还没建档也能用默认角色逛小镇。')}}</text>
+      <button class="depart" bindtap="enter" loading="{{busy}}">进入小衣镇　→</button>
     </view>
   </view>
 </view>

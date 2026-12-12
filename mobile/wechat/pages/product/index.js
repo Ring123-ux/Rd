@@ -100,6 +100,6 @@ Page({
     } finally { this.commerceBusy = false; }
   },
   back() {
-    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/shop/index' }) });
+    wx.navigateBack({ fail: () => wx.navigateTo({ url: '/pages/shop/index' }) });
   },
 });

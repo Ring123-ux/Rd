@@ -86,7 +86,7 @@
 }
 .fit .wardrobe-pages button { padding: 6px 13px; font-size: 13px; }
 
-.fit #notice, .fit #storage-note {
+.fit #notice {
   position: static;
   margin: 10px 0 0;
   padding: 7px 11px;

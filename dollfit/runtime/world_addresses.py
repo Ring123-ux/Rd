@@ -32,9 +32,17 @@ def init(conn):
         );
     ''')
     # The previous scheme had exactly twelve sequential lots per neighborhood.
-    conn.execute('''INSERT INTO world_addresses(owner_id,neighborhood,lot)
+    conn.execute('''INSERT OR IGNORE INTO world_addresses(owner_id,neighborhood,lot)
                     SELECT h.owner_id,(h.id-1)/12,(h.id-1)%12 FROM world_homes h
                     WHERE NOT EXISTS(SELECT 1 FROM world_addresses a WHERE a.owner_id=h.owner_id)''')
+
+
+    # A resident who already moved can occupy an old address. Keep their
+    # assignment and give only the unassigned home the next available lot.
+    missing = conn.execute("""SELECT h.owner_id FROM world_homes h WHERE NOT EXISTS
+        (SELECT 1 FROM world_addresses a WHERE a.owner_id=h.owner_id) ORDER BY h.id""").fetchall()
+    for row in missing:
+        enroll(conn, row['owner_id'])
 
 
 def address(conn, owner):

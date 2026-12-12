@@ -7,16 +7,18 @@
   const MIN_ZOOM = 0.5,
     MAX_ZOOM = 8;
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-  const key = (s) =>
-    s.room + (s.room === "city" ? ":" + (s.neighborhood || 0) : "");
+  const place = s => s.room.startsWith("place:");
+  const key = s => s.room + (s.room.startsWith("home:") ? "" : ":" + (s.neighborhood || 0));
   const roomArt = Town.room.reference;
   function worldPoint(s, x, y) {
+    if (place(s)) return [x + 3.5, y + 12.5];
     if (s.room === "city" || !roomArt) return [x-y,(x+y)*.5];
     const { axisX, axisY, unit } = roomArt;
     return [((x-1)*axisX[0]+(y-1)*axisY[0])/unit,
             ((x-1)*axisX[1]+(y-1)*axisY[1])/unit];
   }
   function bounds(s) {
+    if (place(s)) return {left:0,top:0,right:36,bottom:24};
     return s.room === "city"
       ? {
           left: -Town.illustration.origin[0] / Town.illustration.unit,
@@ -58,6 +60,7 @@
       at(px, py) {
         const a = (px - ox) / u,
           b = (py - oy) / v;
+        if (place(s)) return [Math.floor(a - 3.5), Math.floor(b / 2 - 12.5)];
         if (s.room !== "city") {
           const { axisX:[ax,ay], axisY:[bx,by], unit } = roomArt;
           const determinant = ax*by-ay*bx, sx = a*unit, sy = b*unit/2;
@@ -74,10 +77,44 @@
       if (!views.has(key(s))) views.set(key(s), initial(s));
       return views.get(key(s));
     }
+    // Remember each viewport independently. Manual panning never changes coordinates.
+    function prepare(s, width, height) {
+      const view = get(s);
+      if (!width || !height || s.room.startsWith("home:")) return view;
+      const first = !view.ready;
+      if (first || view.width !== width || view.height !== height) {
+        const unit = projection(s, width, height, initial(s)).u;
+        const scene = place(s);
+        const fit = Math.min(width / (scene ? 36 : 192), height / (scene ? 24 : 128));
+        const start = scene ? Math.max(fit, Math.min(height/24, width/12))
+                            : Math.max(width/192, height/128) * 1.2;
+        Object.assign(view, { ready:true, width, height, min:fit/unit });
+        if (first) {
+          view.zoom = clamp(start / unit, view.min, MAX_ZOOM);
+          if (scene) {
+            view.cx = s.x + 4;
+            view.cy = s.y + 10;
+          } else {
+            view.cx = -1;
+            view.cy = 113;
+          }
+        }
+        constrain(s, view);
+      }
+      return view;
+    }
     function constrain(s, view) {
       const b = bounds(s),
         w = b.right - b.left,
         h = b.bottom - b.top;
+      if (view.ready) {
+        view.zoom = clamp(view.zoom, view.min, MAX_ZOOM);
+        const {u} = projection(s,view.width,view.height,view);
+        const dx = Math.min(w/2,view.width/(2*u)), dy = Math.min(h/2,view.height/(2*u));
+        view.cx = clamp(view.cx,b.left+dx,b.right-dx);
+        view.cy = clamp(view.cy,b.top+dy,b.bottom-dy);
+        return view;
+      }
       view.cx = clamp(view.cx, b.left - w / 2, b.right + w / 2);
       view.cy = clamp(view.cy, b.top - h / 2, b.bottom + h / 2);
       return view;
@@ -96,14 +133,25 @@
         old = projection(s, width, height, view);
       const wx = (x - old.ox) / old.u,
         wy = (y - old.oy) / old.u;
-      view.zoom = clamp(view.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+      view.zoom = clamp(view.zoom * factor, view.min || MIN_ZOOM, MAX_ZOOM);
       const next = projection(s, width, height, view);
       view.cx = wx - (x - width / 2) / next.u;
       view.cy = wy - (y - height / 2) / next.u;
       constrain(s, view);
     }
     return {
-      get,
+      get, prepare,
+      // Only nudge at the edge during movement. A stationary player can inspect anywhere.
+      keepVisible(s, width, height, actor) {
+        if (!actor || !actor.moving || s.room === "city") return;
+        const g = projection(s,width,height,get(s));
+        const [x,y] = g.project(actor.x+.5,actor.y+.5);
+        const margin = Math.min(width*.22,Math.max(48,g.u*2.7));
+        const top = Math.min(height*.57,Math.max(108,g.u*(place(s)?5.5:7.8)+25));
+        const dx = x - clamp(x,margin,width-margin);
+        const dy = y - clamp(y,top,height-Math.min(46,height*.15));
+        if (dx || dy) pan(s,width,height,-dx,-dy);
+      },
       pan,
       zoomAt,
       frame(s, width, height, r) {
@@ -124,6 +172,11 @@
       },
       locate(s) {
         const view = get(s);
+        if (place(s)) {
+          [view.cx,view.cy] = worldPoint(s,s.x+.5,s.y-2);
+          constrain(s, view);
+          return;
+        }
         [view.cx,view.cy] = worldPoint(s,s.x,s.y);
         view.zoom = Math.max(view.zoom, s.room === "city" ? 2.4 : 1.6);
         constrain(s, view);

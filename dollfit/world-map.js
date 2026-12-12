@@ -22,6 +22,24 @@
     "use strict";
     const lots = Terrain.data.lots,
       shops = Terrain.data.shops;
+    const places = new Map(Terrain.data.places.map(p=>["place:"+p.id,p]));
+    const asset = id => "/assets/places/"+id+".webp";
+    function assets(s, layout) {
+      const p=places.get(s.room);
+      const files=Art?.required(s, layout) || [];
+      return p ? [asset(p.id),asset(p.host.art),...(p.animal?[asset(p.animal.art)]:[]),...files] : files;
+    }
+    function resident(s, animal=false) {
+      const p = places.get(s.room);
+      if (!p || (animal && !p.animal)) return null;
+      return {kind:animal?"animal":"host",placeId:p.id,title:animal?p.animal.action:p.action,
+        x:animal?18:10,y:animal?7:2,rect:animal?[18,7,1,1]:[10,2,1,1]};
+    }
+    function response(p, animal=false) {
+      if (animal) return p.animal.reply;
+      const choices = p.host.reply.split("|");
+      return choices.length > 1 ? "今天为你选了"+choices[Math.floor(Math.random()*choices.length)]+"。" : choices[0];
+    }
     const colors = {
         rose: ["#ac7288", "#eed5d8", "#795366"],
         sage: ["#809780", "#dce5cc", "#596e59"],
@@ -33,7 +51,7 @@
     const inside = (x, y, r) =>
       x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
     function configure(room, value) {
-      if (room !== "city") layouts.set(room, Room.withReference(value) || Room.initial());
+      if (room.startsWith("home:")) layouts.set(room, Room.withReference(value) || Room.initial());
     }
     function layout(room) {
       return layouts.get(room) || Room.initial();
@@ -41,6 +59,11 @@
     function walkable(room, x, y) {
       const city = room === "city";
       if (city) return Terrain.walkable(x, y);
+      const venue=places.get(room);
+      if (venue) {
+        const [first,last,edge] = venue.floor;
+        return Number.isInteger(x) && Number.isInteger(y) && x>=edge && x<=28-edge && y>=first && y<=last;
+      }
       return (
         Number.isInteger(x) &&
         Number.isInteger(y) &&
@@ -54,7 +77,7 @@
     function path(room, from, to) {
       from = from.map((v) => Math.floor(v + 0.5));
       if (!walkable(room, ...to)) return [];
-      const city = room === "city", width = city ? Terrain.data.width : Room.width,
+      const city = room === "city", width = city ? Terrain.data.width : places.has(room) ? 29 : Room.width,
         height = city ? Terrain.data.height : Room.height;
       if (from[0]<0 || from[0]>=width || from[1]<0 || from[1]>=height) return [];
       const start = from[1]*width+from[0], target = to[1]*width+to[0];
@@ -97,6 +120,7 @@
       return {kind:"exit",title:"出门逛逛",x,y,rect:[doorX-1,doorY,3,1]};
     }
     function points(s) {
+      if (places.has(s.room)) return [resident(s),resident(s,true)].filter(Boolean);
       if (s.room === "city") {
         const houses = Terrain.data.homes.map(({target, box}, lot) => {
           const home = (s.houses || []).find(entry => entry.lot === lot);
@@ -112,7 +136,7 @@
         return houses.concat(places);
       }
       return layout(s.room)
-        .items.filter((i) => Room.catalog[i.type].action)
+        .items.filter(i => !s.players?.some(p=>p.carrying===i.id))
         .map((i) => {
           const [w, h] = Room.dimensions(i),
             edges = [];
@@ -128,7 +152,7 @@
                 (p[0] === s.x && p[1] === s.y),
             ) || [i.x, i.y + h];
           return {
-            kind: Room.catalog[i.type].action,
+            kind: Room.catalog[i.type].action || "furniture",
             title: Room.catalog[i.type].name,
             x: stand[0],
             y: stand[1],
@@ -139,7 +163,9 @@
         .concat(roomExit(s));
     }
     function nearest(s) {
-      return points(s)
+      if (s.room === "city") return null;
+      if (places.has(s.room)) return resident(s);
+      return points(s).filter(p=>p.kind!=="furniture")
         .filter((p) => Math.abs(p.x - s.x) + Math.abs(p.y - s.y) <= 2)
         .sort(
           (a, b) =>
@@ -152,29 +178,26 @@
     function projection(s, width, height, view) {
       return Camera.projection(s, width, height, view);
     }
-    function atmosphere(date = new Date()) {
-      const hour = date.getHours();
-      return {
-        light: hour < 6 || hour > 20 ? "夜晚" : hour < 11 ? "晨光" : hour < 17 ? "午后" : "黄昏",
-        sky: ["晴好", "微云", "清风"][date.getDate() % 3],
-        season: ["冬日", "春日", "夏日", "秋日", "冬日"][Math.floor((date.getMonth() + 1) / 3)],
-      };
-    }
     function draw(ctx, s, width, height, opt = {}) {
       const g = projection(s, width, height, opt.camera),
         { u, v } = g,
         city = s.room === "city",
-        room = Room.withReference(
+        place = places.get(s.room),
+        home = !city && !place,
+        source = home && Room.withReference(
           opt.layout ||
           s.visiting?.room_layout ||
           s.home?.room_layout ||
           layout(s.room)),
+        lifted = (s.players||[]).filter(p=>p.carrying).map(p=>p.carrying),
+        room = home && lifted.length ? {...source,items:source.items.filter(i=>!lifted.includes(i.id))} : source,
         hits = [],
         entities = [];
-      if (!city) configure(s.room, room);
+      if (home) configure(s.room, source);
       ctx.imageSmoothingEnabled = true;
       ctx.fillStyle = city ? "#f4eddb" : "#f9efe2";
-      ctx.fillRect(0, 0, width, height);
+      if (place && opt.transparentEdges) ctx.clearRect(0, 0, width, height);
+      else ctx.fillRect(0, 0, width, height);
       function poly(ps, color, stroke) {
         if (
           Math.max(...ps.map((p) => p[0])) < 0 ||
@@ -220,14 +243,14 @@
           stroke,
         );
       }
-      function label(text, x, y) {
+      function label(text, x, y, background="#fffdf4ed", color="#514039") {
         ctx.font = Math.max(10, Math.min(13, u * 0.65)) + "px sans-serif";
         ctx.textAlign = "center";
         const t = Array.from(text || "")
             .slice(0, 14)
             .join(""),
           w = ctx.measureText(t).width;
-        ctx.fillStyle = "#fffdf4ed";
+        ctx.fillStyle = background;
         const left=x-w/2-6,top=y-12,right=left+w+12,bottom=top+17,r=6;
         ctx.beginPath();
         ctx.moveTo(left+r,top);
@@ -236,7 +259,7 @@
         ctx.arcTo(left,bottom,left,top,r);
         ctx.arcTo(left,top,right,top,r);
         ctx.fill();
-        ctx.fillStyle = "#60554d";
+        ctx.fillStyle = color;
         ctx.fillText(t, x, y);
       }
       function furnishing(item) {
@@ -245,7 +268,33 @@
         if (opt.selected === item.id)
           plane(item.x,item.y,...Room.dimensions(item),.03,"#a6668344","#a66683");
       }
-      if (city) {
+      if (place) {
+        const picture = opt.artImages?.get(asset(place.id));
+        if (picture) ctx.drawImage(picture,g.ox,g.oy,36*u,24*u);
+        else label("正在布置"+place.name+"…",width/2,height*.4);
+        for (const point of points(s)) {
+          const animal=point.kind==="animal", info=animal?place.animal:place.host;
+          const sprite=opt.artImages?.get(asset(info.art));
+          const time=opt.time||0, live=opt.reaction?.kind===point.kind && time>0;
+          const age = live ? (time-opt.reaction.at)/1000 : 10;
+          const wave = age>=0 && age<1.25 ? Math.sin(Math.PI*age/1.25) : 0;
+          const flutter=info.art==="butterfly";
+          const [cx,cy]=g.project(point.x+.5,point.y+.5);
+          const bob = flutter? .7*Math.sin(time/520)-1.4 : 0;
+          const x=cx+(animal? Math.sin(time/1710)*u*.32:0);
+          const y=cy+u*(bob-wave*(animal ? .55 : .15)*Math.abs(Math.sin(age*8)));
+          const h=animal?Math.max(39,Math.min(height*.20,u*(flutter?1.5:2.35))):Math.max(70,Math.min(height*.35,u*5.3));
+          const w=h*(sprite?.width||.7)/(sprite?.height||1);
+          entities.push({depth:point.y,paint() {
+            disc(x,cy,w*.38,h*.053,"#5f382534");
+            if(sprite) ctx.drawImage(sprite,x-w/2,y-h,w,h);
+            label(animal?info.name:info.role+" · "+info.name,x,y-h-9,
+              animal?"#fcf6e4f5":"#554134eb",animal?"#65452d":"#fffaf2");
+            if(wave) label("♥",x,y-h-34-wave*12,"#fff9f1","#993750");
+            hits.push({left:x-Math.max(w/2,32),right:x+Math.max(w/2,32),top:y-h-27,bottom:y+6,point});
+          }});
+        }
+      } else if (city) {
         const { origin, unit, size, foreground } = Terrain.data.illustration;
         const ratio = u / unit;
         const left = g.ox - origin[0] * ratio, top = g.oy - origin[1] * ratio;
@@ -272,15 +321,27 @@
           const [x1,y1,x2,y2] = point.box;
           const [lx,ty] = screen(x1,y1), [rx,by] = screen(x2,y2);
           hits.push({ left:lx, top:ty, right:rx, bottom:by, point });
+          if (["tailor","post","board","stone-bridge","middle-bridge","pond-bridge"].includes(point.placeId) && ratio>.72) {
+            const labelY=point.placeId==="board"?ty:by-12;
+            label(point.title,(lx+rx)/2,labelY,"#fff3dce8","#604333");
+            hits.push({left:(lx+rx)/2-38,right:(lx+rx)/2+38,top:labelY-15,bottom:labelY+9,point});
+          }
           if (point.kind !== "house") continue;
           const [cx,cy] = g.project(point.x+.5,point.y+.5);
-          if (point.home?.mine || (ratio >= .85 && (point.home || point.vacant))) {
+          if (point.home?.mine || (ratio >= 1.25 && point.home?.can_visit)) {
             const name = point.home?.mine ? "我的家" : point.home ? point.home.owner.display_name + "的小家" : "待入住";
-            entities.push({depth:Infinity, paint:()=>label(name,cx,cy+10)});
+            entities.push({depth:Infinity, paint:()=>label(name,(lx+rx)/2,by-6)});
           }
         }
       } else {
         if (!Art.shell(ctx,room,g,opt.artImages)) label("正在载入房间…",width/2,height/2);
+        for (const item of source.items) {
+          if (lifted.includes(item.id)) plane(item.x,item.y,...Room.dimensions(item),.02,"#93644826","#876c4e88");
+        }
+        if (opt.landing) {
+          const p=opt.landing;
+          plane(p.x,p.y,...Room.dimensions(p),.03,"#a0e2ae96","#315b40");
+        }
         const exit=roomExit(s), [x,y]=g.project(...Room.door);
         hits.push({left:x-u*3,top:y-u*.3,right:x+u*1.8,bottom:y+u*4.3,point:exit});
         for (const i of room.items) {
@@ -302,12 +363,12 @@
           }
         }
       }
-      for (const pet of opt.pets || [])
+      for (const pet of city ? [] : opt.pets || [])
         entities.push({
-          depth: pet.drawX + pet.drawY + 1.4,
+          depth: place ? pet.drawY+.2 : pet.drawX + pet.drawY + 1.4,
           paint() {
             const [a, b] = g.project(pet.drawX + 0.5, pet.drawY + 0.5),
-            size = u * (city ? 1.85 : 2.3);
+            size = Math.max(34,u * 2.3);
             const coat = {
               honey: ["#d0a570", "#f0d7b4"],
               cream: ["#eadcc7", "#fff6e8"],
@@ -372,21 +433,22 @@
             });
           },
         });
-      for (const p of s.players || [])
+      for (const p of city ? [] : s.players || [])
         entities.push({
-          depth: (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
+          depth: place ? (p.drawY ?? p.y) + .1 : (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
           paint() {
             const [a, b] = g.project(
                 (p.drawX ?? p.x) + 0.5,
                 (p.drawY ?? p.y) + 0.5,
               ),
               mine = p.user?.id === opt.myId,
-              size = u * (city ? 3.25 : 7.6),
+              size = Math.max(76, Math.min(height*.38,u * (place ? 5.6 : 7.6))),
               bob =
                 p.moving && opt.time
                   ? Math.sin(opt.time / 85) * size * 0.035
                   : 0;
-            disc(a, b, u * 0.45, v * 0.4, "#4d62522b");
+            disc(a,b,size*.27,size*.053,"#613e2c3d");
+            const inHand = home && p.carrying && source.items.find(i=>i.id===p.carrying);
             const view = {
                 down: "front",
                 up: "back",
@@ -444,8 +506,18 @@
               bottom: b,
               player: p,
             });
-            if (mine || city)
-              label(p.user?.display_name || "旅行者", a, b - size - 8);
+            if (inHand) {
+              // Both hands support the object at chest height, matching the walking stride.
+              const elapsed = (opt.time || 0) - (opt.liftTimes?.get(p.user.id) ?? -500);
+              const raised = opt.time ? 1-Math.pow(1-Math.min(1,Math.max(0,elapsed/320)),3) : 1;
+              const lift = b - size*(.01 + raised*.14) + bob - Math.abs(Math.sin((opt.time||0)/180))*size*.018;
+              const skin={peach:"#f8d7b7",tan:"#cf936b",cocoa:"#9b6146"}[p.skin]||"#f8d7b7";
+              for (const side of [-1,1]) disc(a+side*.215*size,lift-.16*size,.072*size,.106*size,"#fff1da");
+              Art.held(ctx,inHand,opt.artImages,a,lift,size*.76);
+              for (const side of [-1,1]) disc(a+side*.18*size,lift-.095*size,.067*size,.058*size,skin);
+            }
+            label((p.user?.display_name || "旅行者")+(mine?" · 我":""), a, b - size - 8,
+              mine?"#fff9ee":"#36544feb",mine?"#783b4a":"#fff");
           },
         });
       const self = (s.players || []).find((p) => p.user?.id === opt.myId);
@@ -483,15 +555,11 @@
           e.paint();
           if (behind) ctx.restore();
         });
-      if (!city) Art.foreground(ctx,g,opt.artImages);
+      if (home) Art.foreground(ctx,g,opt.artImages);
 
       if (opt.target) {
         const [a, b] = g.project(opt.target[0] + 0.5, opt.target[1] + 0.5);
         disc(a, b, u * 0.3, v * 0.4, "#a6668388");
-      }
-      if (opt.night) {
-        ctx.fillStyle = "#45496a28";
-        ctx.fillRect(0, 0, width, height);
       }
       return {
         ...g,
@@ -509,7 +577,6 @@
       };
     }
     return {
-      atmosphere,
       lots,
       shops,
       town: Terrain.data,
@@ -517,7 +584,7 @@
         .items.filter((i) => Room.catalog[i.type].solid)
         .map((i) => [i.x, i.y, ...Room.dimensions(i)]),
       colors,
-      requiredAssets: (s, l) => Art?.required(s, l) || [],
+      places, asset, resident, response, requiredAssets: assets,
       configure,
       layout,
       walkable,

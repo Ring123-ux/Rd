@@ -411,7 +411,34 @@
       }
     return null;
   }
+  // Distances use grid cells at the feet, identical to the server check.
+  function distance(item, x, y) {
+    const [w,h] = dimensions(item);
+    return Math.hypot(Math.max(0,item.x-x,x-item.x-w+1), Math.max(0,item.y-y,y-item.y-h+1));
+  }
+  function nearby(s, preferred) {
+    if (!s.room.startsWith("home:")) return [];
+    const items = s.visiting?.room_layout?.items || initial().items;
+    return items.filter(i => distance(i,s.x,s.y) <= 2.25 && !s.players.some(p=>p.carrying===i.id))
+      .sort((a,b) => Number(b.id===preferred)-Number(a.id===preferred) ||
+        Number(!catalog[a.type].height)-Number(!catalog[b.type].height) ||
+        distance(a,s.x,s.y)-distance(b,s.x,s.y));
+  }
+  function landing(s, item, occupied) {
+    const layout = s.visiting?.room_layout || initial();
+    const [w,h] = dimensions(item), x=Math.round(s.x), y=Math.round(s.y);
+    let best=null, score=Infinity;
+    for(let a=x-w-1;a<=x+2;a++) for(let b=y-h-1;b<=y+2;b++) {
+      const test = {...item,x:a,y:b};
+      if (distance(test,s.x,s.y)>2.25 || !fits(layout,test,occupied)) continue;
+      const dx=a+(w-1)/2-s.x, dy=b+(h-1)/2-s.y;
+      const d=Math.hypot(dx,dy) + (a===item.x && b===item.y ? 5:0);
+      if(d<score) { best=test; score=d; }
+    }
+    return best;
+  }
   return {
+    distance, nearby, landing,
     width,
     height,
     entry,

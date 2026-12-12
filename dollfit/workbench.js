@@ -237,6 +237,10 @@ $('#saved-profiles').onchange=()=>{
 };
 $('#new-profile').onclick=()=>{fillProfileForm(null);$('#name').focus()};
 function openProfile({create=false}={}){
+ if(window.parent!==window && workbenchQuery.get('from')==='town'){
+  window.parent.location.assign('index.html?profile=1');
+  return;
+ }
  if(create&&(!dirty||profileDraftId))fillProfileForm(null);
  else if(!dirty&&current)fillProfileForm(current);
  else if(profileDraftId===current?.id&&current)measurement(current);
@@ -318,6 +322,7 @@ $('#import-form').onsubmit=e=>{e.preventDefault();action(async()=>{
 
 const workbenchQuery=new URLSearchParams(location.search);
 let entryMode=workbenchQuery.get('entry');
+if(workbenchQuery.get('from')==='town')$('#profile-open').textContent='回首页管理档案';
 if(window.parent!==window){
  document.body.classList.add('embedded-workbench');
  window.addEventListener('message',event=>{
@@ -348,4 +353,16 @@ if(window.parent!==window){
    window.parent.postMessage({type:'dollfit:close'},location.origin);
   }
  });
+}
+
+// Closing a profile opened from the picker returns directly to that picker.
+if(window.parent!==window && workbenchQuery.get("from")==="home"){
+  profileDialog.addEventListener("close",()=>{
+    if(entryMode==="profile" || entryMode==="details")
+      window.parent.postMessage({type:"dollfit:close"},location.origin);
+  });
+  document.getElementById("account-dialog").addEventListener("close",()=>{
+    if(entryMode==="account" && !cloudUser)
+      window.parent.postMessage({type:"dollfit:close"},location.origin);
+  });
 }

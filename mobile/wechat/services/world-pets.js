@@ -21,7 +21,7 @@
       }
       const self = s.players.find((p) => p.user.id === myId) || s;
       const players = s.players
-        .filter((p) => p.pet?.enabled && (s.room !== "city" || p.pet.follow))
+        .filter((p) => p.pet?.enabled && (s.room.startsWith("home:") || p.pet.follow))
         .filter(
           (p) =>
             p.user.id === myId || Math.hypot(p.x - self.x, p.y - self.y) < 12,

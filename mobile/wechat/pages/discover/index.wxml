@@ -1,7 +1,7 @@
 <view class="page studio">
   <view wx:if="{{!detail}}">
     <view class="hero"
-      ><text class="eyebrow">娃衣小筑 · 娃友灵感馆</text
+      ><text class="eyebrow">娃衣小筑 · 小镇手作与穿搭</text
       ><text class="hero-title">让喜欢，慢慢变成日常。</text
       ><text class="muted">认识同好，收藏穿搭，为它做一件新衣。</text></view
     >

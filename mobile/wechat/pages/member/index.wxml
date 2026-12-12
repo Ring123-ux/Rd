@@ -33,7 +33,7 @@
       </view>
       <view wx:elif="{{relationship !== 'self'}}" class="member-actions">
         <button class="head-button" bindtap="openChat" disabled="{{busy}}">私聊</button>
-        <button class="head-button outline" bindtap="visitHome" disabled="{{busy}}">拜访小家</button>
+        <button wx:if="{{relationship === 'friend'}}" class="head-button outline" bindtap="visitHome" disabled="{{busy}}">拜访小家</button>
         <button wx:if="{{relationship === 'none'}}" class="head-button outline" bindtap="openFriendForm" disabled="{{busy}}">加好友</button>
         <button wx:if="{{relationship === 'outgoing'}}" class="head-button outline" bindtap="changeFriend" data-action="cancel" disabled="{{busy}}">撤回申请</button>
         <block wx:if="{{relationship === 'incoming'}}">

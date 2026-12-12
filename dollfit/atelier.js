@@ -124,8 +124,8 @@ function setAuthMode(mode) {
   $("#auth-password").maxLength = registering ? 10 : 128;
   $("#auth-password").placeholder = registering ? "6至10个字符" : "输入密码";
   $("#auth-submit").textContent = registering
-    ? "注册并返回灵感馆"
-    : "登录并返回灵感馆";
+    ? "注册并返回小镇"
+    : "登录并返回小镇";
   if (play) {
     $("#auth-title").textContent = "欢迎加入娃衣小筑";
     $("#auth-submit").textContent = "输入昵称，直接进入";
@@ -309,7 +309,6 @@ function updateAccount() {
   $("#hero-action-hint").textContent = account.user
     ? "为它记录一套新穿搭。"
     : "随时浏览，登录后分享与收藏。";
-  $("#storage-note").hidden = !account.ephemeral_storage;
   $("#content-source").textContent = account.user
     ? "来自娃友的真实发布；AI 设计稿与实物穿搭分别标注。"
     : "功能与风格示例，非玩家发布与站内统计。";

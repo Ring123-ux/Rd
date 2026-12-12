@@ -12,7 +12,6 @@
       <text>我的主页</text><text aria-hidden="true">›</text>
     </button>
   </view>
-  <button wx:if="{{account}}" class="secondary" bindtap="openDiscover">灵感馆 · 收藏穿搭 · 定制 · 活动</button>
   <button wx:if="{{account}}" class="secondary" bindtap="openBodyPeers">同娃体找娃友 ›</button>
   <view wx:if="{{local && available && !contactsAvailable}}" class="card muted">重启社区联调窗口后即可测试主页、好友和拉黑。</view>
   <view wx:if="{{error}}" class="error">{{error}}</view>

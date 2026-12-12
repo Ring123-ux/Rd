@@ -93,7 +93,7 @@
       line.append(controls);
       shops.get(row.seller.id).append(line);
     }
-    if (!shops.size) list.append(node('p', '购物车还是空的。', 'card'), link('逛娃衣', 'shop.html'));
+    if (!shops.size) list.append(node('p', '购物车还是空的。', 'card'), link('河畔衣铺', 'shop.html'));
   }
 
   function renderMessage(item) {

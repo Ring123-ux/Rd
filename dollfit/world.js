@@ -37,12 +37,10 @@
     chatRows = [],
     chatMore = false,
     chatLoading = false,
-    sendAttempt,
-    night = false;
+    sendAttempt;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)") || {
     matches: false,
   };
-  const storageAcknowledged = new Set();
   const spriteImages = new Map(),
     spritePending = new Set();
   const artImages = new Map(),
@@ -51,9 +49,16 @@
     if (artImages.has(url) || artPending.has(url)) return;
     artPending.add(url);
     const img = new Image();
-    img.onload = () => artImages.set(url, img);
+    img.onload = () => { artImages.set(url,img); artPending.delete(url); };
+    img.onerror = () => {
+      if (map.requiredAssets(state).includes(url)) $("#art-retry").hidden=false;
+    };
     img.src = url;
   }
+  $("#art-retry").onclick=()=>{
+    $("#art-retry").hidden=true;
+    for(const url of map.requiredAssets(state)) if(!artImages.has(url)) artPending.delete(url);
+  };
   let previousStreet = null, returningToStreet = false;
   let extras;
   const motion = DollTownMotion.create(state);
@@ -64,7 +69,6 @@
   const camera = DollTownCamera.create(),
     cameraGesture = DollTownCamera.gesture(camera),
     pointers = new Map();
-  let furniturePointer = null;
   let motionSequence = 0,
     netOffline = false,
     retryAt = 0,
@@ -200,7 +204,6 @@
     $("#chat-messages").replaceChildren();
     $("#dialog-body").replaceChildren();
     $("#intro").hidden = false;
-    $("#storage-warning").hidden = true;
     $("#join").textContent = "登录并领取小家";
     $("#account").textContent = "登录 / 注册";
     updateScene();
@@ -241,7 +244,7 @@
         owner: user,
         mine: true,
         can_visit: true,
-        title: "示意小家",
+        title: "体验小家", room_layout: DollRoom.initial(),
         access: "private",
         show_wardrobe: false,
         palette: "rose",
@@ -294,6 +297,12 @@
       destination = null;
       pendingPoint = null;
       if (changed) {
+        preferredItem="";
+        reaction=null;
+        geometry=null;
+        $("#art-retry").hidden=true;
+        if (next.room!=="city") camera.reset(next);
+        if (next.room.startsWith("home:")) camera.locate(next);
         stopJoystick();
         cancelCameraGesture();
         visuals.clear();
@@ -307,6 +316,11 @@
       visuals.set(p.user.id, DollTownMotion.peerSample(visuals.get(p.user.id),p,now));
     }
     const ids = new Set(next.players.map((p) => p.user.id));
+    for (const p of next.players) {
+      if (!p.carrying) liftTimes.delete(p.user.id);
+      else if (!liftTimes.has(p.user.id)) liftTimes.set(p.user.id, now);
+    }
+    for (const id of liftTimes.keys()) if (!ids.has(id)) liftTimes.delete(id);
     for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
     state = { ...next };
     for (const p of next.players)
@@ -339,8 +353,9 @@
     );
   }
   function advanceLocal(now) {
+    if (state.room==="city") return;
     if (
-      !active ||
+      !active || moveBusy ||
       transitioning ||
       extras?.editing() ||
       document.querySelector("dialog[open]")
@@ -355,7 +370,7 @@
     applyLocal(now);
     if (
       (oldX !== state.x || oldY !== state.y) &&
-      now - (advanceLocal.uiAt || 0) >= 150
+      (motion.idle() || now - (advanceLocal.uiAt || 0) >= 150)
     ) {
       advanceLocal.uiAt = now;
       updateScene();
@@ -375,54 +390,103 @@
   function interpolate(p, now) {
     return DollTownMotion.peerPosition(p,now,reduced.matches);
   }
+  const liftTimes = new Map();
+  let reaction, preferredItem = "", moveBusy = false, landingPreview;
+  function furnitureState() {
+    if (!state.room.startsWith("home:")) return {};
+    const self = state.players.find(p=>p.user.id===myId());
+    const held = state.visiting?.room_layout?.items.find(i=>i.id===self?.carrying);
+    const choices = held ? [] : DollRoom.nearby(state,preferredItem);
+    const landing = held && DollRoom.landing(state,held,map.occupied(state.players));
+    return {held,choices,item:held||choices[0],landing};
+  }
+  function refreshCarry() {
+    const {held,item,choices,landing} = furnitureState();
+    landingPreview=landing;
+    $(".carry-controls").hidden = !active || !item || extras?.editing();
+    if (!item) return;
+    $("#carry").textContent = (held?"放下":"搬起")+" · "+DollRoom.catalog[item.type].name;
+    $("#carry-cancel").hidden = !held;
+    $("#carry-next").hidden = !!held || choices.length<2;
+  }
+  async function carry(cancel=false) {
+    if (!state.room.startsWith("home:") || transitioning || moveBusy || extras.editing()) return;
+    const {held,item,landing} = furnitureState();
+    if (!item) return;
+    if (held && !cancel && !landing) return toast("身边没有合适的空位，换个位置试试。");
+    stopJoystick();
+    motion.pause();
+    pendingPoint = destination = null;
+    const room = state.room, revision = state.visiting.layout_revision || 0;
+    const action = cancel?"cancel":held?"drop":"lift";
+    moveBusy = true;
+    try {
+      if(mode==="live"){
+        await command.catch(()=>{});
+        await tick(true);
+        if(room!==state.room || netOffline || !active) throw Error("请重新连接后再搬动家具。");
+        const next=await worldCall("furniture-"+action, {room, revision, item_id:item.id,
+          x:landing?.x, y:landing?.y});
+        if (state.room===room) useState(next,true);
+      } else {
+        if (held && !cancel) {
+          Object.assign(held,landing);
+          state.home.room_layout=state.visiting.room_layout;
+        }
+        state.players[0].carrying=held?"":item.id;
+        useState(state,true);
+      }
+      preferredItem=item.id;
+      toast(cancel?"已放回原处":held?"家具已放下":"搬好啦，走到空地后再按放下。");
+    } finally { moveBusy=false; refreshCarry(); }
+  }
+  $("#carry").onclick=()=>run($("#carry"),()=>carry());
+  $("#carry-cancel").onclick=()=>run($("#carry-cancel"),()=>carry(true));
+  $("#carry-next").onclick=()=>{
+    const {choices}=furnitureState();
+    if(choices?.length) {
+      const index=choices[0].id;
+      const nearby=DollRoom.nearby(state);
+      preferredItem=nearby[(nearby.findIndex(i=>i.id===index)+1)%nearby.length].id;
+      refreshCarry();
+    }
+  };
   function updateScene() {
-    stick.hidden = !active;
-    cameraLabel();
-    const own = state.room === "home:" + myId();
-    $("#leave-guest-note").hidden = !(mode === "live" && state.room !== "city" && !own && state.visiting?.allow_guestbook);
-    const sky = map.atmosphere();
-    $("#town-weather").textContent = [sky.light, sky.sky, sky.season].join("  ·  ");
-    $("#town-weather").hidden = !active;
-    $("#scene-name").textContent =
-      state.room === "city"
-        ? "小衣镇 · 第 " + (state.neighborhood + 1) + " 街区"
-        : state.visiting?.title || "我的小家";
-    $("#scene-detail").textContent =
-      state.room === "city"
-        ? "点击门牌拜访，也可以在街坊列表里找到朋友。"
-        : state.visiting?.welcome ||
-          (own
-            ? "走近衣柜和书桌可以互动。"
-            : "欢迎做客 · 仅展示主人开放的内容");
-    const others = state.players.filter((p) => p.user.id !== myId()).length;
-    $("#presence").textContent = netOffline
-      ? "离线走动 · 位置未同步"
-      : mode === "live"
-        ? others
-          ? "附近 " + others + " 位娃友"
-          : "附近暂时只有你"
-        : "示意游览 · 未联网";
-    $("#map-caption").textContent =
-      mode === "live"
-        ? "拖动浏览 · 滚轮 / 双指缩放 · 轻点行走"
-        : "示意地图 · 拖动浏览 · 滚轮 / 双指缩放";
-    const near = active ? map.nearest(state) : null;
-    $("#interact").hidden = !near;
-    $("#interact span").textContent = near ? near.title : "互动";
+    const city=state.room==="city", place=map.places.get(state.room), own=state.room==="home:"+myId();
+    const game=$("#game");
+    game.dataset.view=city?"atlas":place?"place":"home";
+    game.classList.toggle("welcome",!active);
+    const backdrop = place ? 'url("'+map.asset(place.id)+'")' : 'none';
+    if (game.style.getPropertyValue("--scene-art")!==backdrop) game.style.setProperty("--scene-art",backdrop);
+    stick.hidden = !active || city;
+    $(".move-pad").hidden=stick.hidden;
+    $("#camera-locate").hidden=stick.hidden;
+    $("#leave-guest-note").hidden=!(mode==="live" && state.room.startsWith("home:") && !own && state.visiting?.allow_guestbook);
+    $("#scene-name").textContent=city?"小衣镇 · 第 "+(state.neighborhood+1)+" 街区":place?.name || state.visiting?.title || "我的小家";
+    $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"走近家具就能搬动它":"好友小家 · 可以帮忙搬家具");
+    const others=state.players.filter(p=>p.user.id!==myId()).length;
+    $("#presence").textContent=netOffline?"离线 · 等待连接":mode!=="live"?"访客预览":city?"已连接":others?"同场 "+others+" 位娃友":"暂时只有你";
+    $("#presence").hidden = city && !netOffline;
+    $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"走近家具搬动  ·  点门出发";
+    const venue = TownEntry.stops[place?.id];
+    $("#venue-action").hidden = !venue || !active;
+    $("#venue-action").textContent = venue?.label || "";
+    const near = active && !city ? map.nearest(state) : null;
+    $("#interact").hidden=!near || !!furnitureState().held;
+    $("#interact span").textContent=near ? near.kind==="host" ? "与"+place.host.name+"交谈" : near.title : "互动";
+    $("#go-city").setAttribute("aria-pressed",String(city));
+    $("#go-home").setAttribute("aria-pressed",String(own));
+    refreshCarry();
   }
   async function bootstrap() {
     account = await api("bootstrap");
     $("#account").textContent =
-      account.user?.display_name || account.user?.name || "昵称进入";
+      account.user?.display_name || account.user?.name || (account.test_entry?"昵称进入":"登录 / 注册");
     $("[data-auth='play']").hidden = !account.test_entry;
-    $("#storage-warning").hidden =
-      !account.ephemeral_storage ||
-      mode !== "live" ||
-      storageAcknowledged.has(account.user?.id);
     if (account.user) {
       const result = await read("world/bootstrap");
       enrolled = result.enrolled;
-      $("#join").textContent = enrolled ? "回到我的小家" : "领取我的小家";
+      $("#join").textContent = enrolled ? "进入小衣镇" : "领取我的小家";
     }
     connection("");
     return account;
@@ -459,6 +523,15 @@
     let next;
     try {
       next = await worldCall("join", { room: "city" });
+      const selectionKey=TownEntry.key(account.user.id);
+      let role;
+      try { role = sessionStorage.getItem(selectionKey); } catch (_) {}
+      if (role==="default" || /^[a-f0-9]{32}$/.test(role || "")) {
+        if (role==="default") await write("world/avatar-style",{style:"dress"});
+        else await write("world/avatar-use",{job_id:role,confirmed:true});
+        sessionStorage.removeItem(selectionKey);
+        next=await worldCall("heartbeat");
+      }
       if (next.room !== "city") next = await worldCall("enter", { room: "city", neighborhood: next.neighborhood });
     } finally {
       transitioning = false;
@@ -471,8 +544,6 @@
     active = true;
     enrolled = true;
     $("#intro").hidden = true;
-    $("#storage-warning").hidden =
-      !account.ephemeral_storage || storageAcknowledged.has(account.user?.id);
     useState(next, true);
     connection("");
     lastSync = Date.now();
@@ -577,19 +648,80 @@
     box.append(actions);
     return actions;
   }
+  function openVenue() {
+    const place = map.places.get(state.room), service = TownEntry.stops[place?.id];
+    if (!service) return;
+    openPanel(service.shop ? "shop.html" : "atelier.html?section="+service.section, place.name);
+  }
+  const panel = $("#town-panel"), panelFrame = $("#panel-frame");
+  function openPanel(path, title) {
+    const url = new URL(path,location.href);
+    if (url.origin !== location.origin || !/^\/(community|atelier|shop|shopping|catalog-seller|viewer)\.html$/.test(url.pathname)) return;
+    stopJoystick();
+    motion.stop();
+    pathReset();
+    for (const d of document.querySelectorAll("dialog[open]")) if(d!==panel) d.close();
+    $("#panel-title").textContent = panelFrame.title = title;
+    panelFrame.src = url.href;
+    if (!panel.open) panel.showModal();
+  }
+  function pathReset() {
+    held = "";
+    path = [];
+    destination = pendingPoint = null;
+  }
+  function visitFromPanel(owner) {
+    if (!/^[a-f0-9]{32}$/.test(owner||"")) return;
+    panel.close();
+    run(null,()=>ensure(()=>enter("home:"+owner)));
+  }
+  window.addEventListener("message", e=>{
+    if (panel.open && e.source===panelFrame.contentWindow && e.origin===location.origin &&
+        e.data?.type==="dollfit:visit") visitFromPanel(e.data.owner);
+  });
+  panelFrame.addEventListener("load",()=>{
+    const doc = panelFrame.contentDocument;
+    if (!panel.open || !doc) return;
+    doc.documentElement.classList.add("town-embedded");
+    doc.addEventListener("keydown",e=>{
+      if (e.key==="Escape" && !doc.querySelector("dialog[open]")) panel.close();
+    });
+    doc.addEventListener("click",e=>{
+      const a = e.target.closest("a[href]");
+      if (!a || a.origin!==location.origin) return;
+      if (a.pathname==="/world.html") {
+        e.preventDefault();
+        const owner = new URL(a.href).searchParams.get("home");
+        if (owner) visitFromPanel(owner);
+        else panel.close();
+      }
+      if (a.pathname==="/index.html" || a.pathname==="/") a.target="_top";
+    },true);
+  });
+  panel.addEventListener("close",()=>{
+    panelFrame.removeAttribute("src");
+    if (mode==="live" && account.user) run(null,verifyIdentity);
+  });
+  $("#world-dialog").addEventListener("click",e=>{
+    const a=e.target.closest("a[href]");
+    if (a && a.origin===location.origin && /^\/(community|atelier|shop)\.html$/.test(a.pathname)) {
+      e.preventDefault();
+      openPanel(a.href,a.textContent);
+    }
+  });
   function tools(entry = "studio") {
+    if (entry === "profile") return location.assign("index.html?profile=1");
     return ensure(async () => {
       held = "";
       path = [];
       const frame = $("#tools-frame");
-      $("#tools-title").textContent =
-        entry === "profile" ? "娃娃档案与尺寸" : "我的娃娃衣柜 · 设计与 3D";
+      $("#tools-title").textContent = "我的衣柜";
       if (frame.getAttribute("src"))
         frame.contentWindow.postMessage(
           { type: "dollfit:entry", entry },
           location.origin,
         );
-      else frame.src = "workbench.html?entry=" + entry;
+      else frame.src = "workbench.html?from=town&entry=" + entry;
 
       $("#world-tools").showModal();
     });
@@ -613,7 +745,8 @@
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
-    if (room === "city" && state.room !== "city" && previousStreet) neighborhood = previousStreet.neighborhood;
+    if (moveBusy) return;
+    if (room === "city" && state.room !== "city" && previousStreet && arguments.length<2) neighborhood = previousStreet.neighborhood;
     if (transitioning || (state.room === room && state.neighborhood === neighborhood && !returningToStreet)) return;
 
     stopJoystick();
@@ -621,21 +754,18 @@
     pendingPoint = null;
     destination = null;
     if (mode === "preview") {
-      const [x,y]=room === "city" ? map.town.spawn : DollRoom.entry;
+      const [x,y]=room === "city" ? map.town.spawn : map.places.has(room) ? [14,5] : DollRoom.entry;
       const next = {
         ...state,
         room,
         neighborhood: 0,
         x,
         y,
-        visiting: room === "city" ? null : state.home,
+        visiting: room.startsWith("home:") ? state.home : null,
       };
-      next.players = [{ ...state.players[0], x: next.x, y: next.y }];
+      next.players = [{ ...state.players[0], carrying:"", x: next.x, y: next.y }];
       useState(next, true);
-      if (room === "city") {
-        camera.locate(state);
-        cameraLabel();
-      }
+
       return;
     }
     if (netOffline && room !== "city")
@@ -650,18 +780,14 @@
       const player = state.players.find(p => p.user?.id === myId());
       const players = player ? [{ ...player, x: street.x, y: street.y }] : [];
       useState({ ...street, neighborhood, players, visiting: null }, true);
-      camera.locate(state);
-      cameraLabel();
-      connection("正在恢复街区连接…");
+
+      connection("正在返回地图…");
     }
     try {
       const next = await worldCall("enter", { room, neighborhood });
       if (returning) returningToStreet = false;
       useState(next, true);
-      if (room === "city") {
-        camera.locate(state);
-        cameraLabel();
-      }
+
       lastSent = "";
       netOffline = false;
       retryAt = 0;
@@ -675,16 +801,16 @@
       netOffline = true;
       retryAt = Date.now() + retryDelay;
       retryDelay = Math.min(15000, retryDelay * 2);
-      connection("街区暂时离线，可以继续行走，正在等待重连。");
+      connection("连接中断，正在等待重连。");
     } finally {
       transitioning = false;
     }
   }
   function route(to, point) {
     stopJoystick();
-    if (transitioning) return;
+    if (transitioning || state.room==="city" || moveBusy) return;
     if (!motion.route(to, Date.now())) {
-      toast("那里走不过去，请选择空地或使用街坊列表。");
+      toast("请点脚下的空地，或点角色互动。");
       return;
     }
     destination = to;
@@ -798,33 +924,16 @@
       ]);
     });
   }
-  async function avatarStyles() {
-    return ensure(async () => {
-      const box = open("我的娃娃角色","选择出场造型");
-      const items = [["dress","莓果裙装"],["overalls","苔绿背带裤"],["custom","使用现有配色"]];
-      controls(box,items.map(([style,label])=>[label,async () => {
-        await write("world/avatar-style",{style});
-        useState(await worldCall("heartbeat"));
-        toast("出场造型已更新。");
-      }]));
-      controls(box,[["使用我的娃娃档案",()=>extras.avatars()]]);
-    });
-  }
   async function interact(point) {
     if (!point) return;
     motion.stop();
-    if (point.kind === "place") {
-      if (point.placeId === "housing") return openHousing();
-      const box = open(point.title, "小镇漫游");
-      box.append(node("p", point.description, "muted"));
-      controls(box, [
-        ["继续逛逛", () => $("#world-dialog").close()],
-        ["小镇导览", () => openPlaces()],
-        ...(point.placeId === "furniture-shop" ? [["回家布置", () => extras.decorate()]] : []),
-        ...(point.placeId === "photo-studio" ? [["打开娃友社区", () => { location.href = "community.html#feed"; }]] : []),
-      ]);
+    if(point.kind==="animal" || point.kind==="host") return talk(point);
+    if(point.kind==="furniture") {
+      preferredItem=point.itemId;
+      refreshCarry();
       return;
     }
+    if (point.placeId) return visitPlace(map.places.get("place:"+point.placeId));
     if (mode === "live" && netOffline)
       throw Error("当前离线，可以继续走动；衣柜、聊天与进门需要联网。");
     path = [];
@@ -867,81 +976,76 @@
       await mail();
       return;
     }
-    if (point.kind === "inspiration") {
-      const box = open("灵感花房", "看看今天的小衣裳");
-      box.append(
-        node(
-          "p",
-          "这里通往娃友灵感馆：穿搭、娃娃名片和手作活动都在那里。",
-          "muted",
-        ),
-      );
-      const link = node("a", "进入灵感馆");
-      link.href = "atelier.html";
-      box.append(link);
-      return;
-    }
-    if (point.kind === "tailor") {
-      const box = open("裁缝小铺", "带着尺寸和喜欢的样子来");
-      box.append(
-        node(
-          "p",
-          "在家里整理娃娃档案、生成试穿图，再到手作工作室和作者确认松量、材料、报价与制作进度。",
-          "muted",
-        ),
-      );
-      const link = node("a", "查看手作工作室");
-      link.href = "atelier.html?section=makers";
-      box.append(link);
-      controls(box, [["打开我的设计书桌", () => tools(), true]]);
-      return;
-    }
+    if (point.kind === "inspiration") return visitPlace(map.places.get("place:greenhouse"));
+    if (point.kind === "tailor") return visitPlace(map.places.get("place:tailor"));
     help();
   }
-  function openPlaces(page = 0) {
-    const box = open("小镇导览", "花溪河畔 · 公园、生活街和自己的小家"),
-      places = map.town.places;
-    $("#world-dialog").classList.add("town-guide");
-    for (const p of places.slice(page * 4, page * 4 + 4)) {
-      const row = node("article", undefined, "town-place-row"),
-        copy = node("div");
-      copy.append(node("strong", p.name), node("small", p.description));
-      row.append(copy);
-      const actions = node("div", undefined, "town-place-actions");
-      actions.append(
-        button("查看", () => visitPlace(p, false)),
-        button("步行前往", () => visitPlace(p, true), true),
-      );
-      row.append(actions);
-      box.append(row);
-    }
-    const nav = node("div", undefined, "pagination"),
-      prev = button("上一页", () => openPlaces(page - 1)),
-      next = button("下一页", () => openPlaces(page + 1));
-    prev.disabled = page === 0;
-    next.disabled = (page + 1) * 4 >= places.length;
-    nav.append(
-      prev,
-      node("span", page + 1 + " / " + Math.ceil(places.length / 4)),
-      next,
-    );
-    box.append(nav);
+  function chime(){
+    const Audio=window.AudioContext || window.webkitAudioContext;
+    if(!Audio || reduced.matches) return;
+    const audio = new Audio();
+    [784,1175,1568].forEach((freq,i)=>{
+      const note=audio.createOscillator(), gain=audio.createGain(), start=audio.currentTime+i*.18;
+      note.frequency.value=freq; gain.gain.setValueAtTime(.045,start);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+1.1);
+      note.connect(gain).connect(audio.destination); note.start(start); note.stop(start+1.2);
+    });
+    setTimeout(()=>audio.close(),1800);
   }
-  async function visitPlace(place, walk) {
-    if (!active) {
-      $("#intro").hidden = true;
-      active = true;
+  function talk(point) {
+    const p=map.places.get(state.room);
+    if(!p) return;
+    const animal=point.kind==="animal", info=animal?p.animal:p.host;
+    const box=open(info.name,animal?p.name+" · 小动物":p.name+" · "+info.role);
+    const row=node("div",undefined,"resident-card");
+    row.append(image(map.asset(info.art),info.name),node("p",animal?"轻轻靠近，和"+info.name+"打个招呼吧。":info.line));
+    box.append(row);
+    controls(box,[[animal?info.action:p.action, async()=>{
+      $("#world-dialog").close();
+      if(map.places.get(state.room)!==p) return;
+      reaction={kind:point.kind,at:performance.now()};
+      if(animal) return toast(map.response(p,true));
+      if(TownEntry.stops[p.id]) return openVenue();
+      const dest={"stone-bridge":"library","middle-bridge":"cafe","pond-bridge":"park"}[p.id];
+      if(dest) return visitPlace(map.places.get("place:"+dest));
+      if(p.id==="housing") return openHousing();
+      if(p.id==="clinic") return tools("profile");
+      if(p.id==="post") return mail();
+      if(p.id==="garden-street") return neighbors();
+      if(p.id==="furniture-shop") return extras.decorate();
+      if(p.id==="photo-studio"){
+        if(!artImages.has(map.asset(p.id))) return toast("请等画面加载好再拍。");
+        const link=node("a","保存照片");
+        link.download="小衣镇-纪念照.png";
+        link.href=canvas.toDataURL("image/png");
+        link.click();
+        return;
+      }
+      if(p.id==="park") chime();
+      toast(map.response(p));
+    },true],["再见",()=>$("#world-dialog").close()]]);
+  }
+  function openPlaces() {
+    const box = open("地点簿", "小衣镇 · "+map.town.places.length+" 处风景");
+    $("#world-dialog").classList.add("town-guide");
+    const grid=node("div",undefined,"place-grid");
+    for (const p of map.town.places) {
+      const card=button("",()=>visitPlace(p));
+      card.dataset.place=p.id;
+      const cover=image(map.asset(p.id),p.name);
+      cover.loading="lazy";
+      card.append(cover,node("strong",p.name));
+      if (TownEntry.stops[p.id]) card.append(node("small",TownEntry.stops[p.id].label));
+      grid.append(card);
     }
-    if (state.room !== "city") await enter("city");
+    box.append(grid);
+  }
+  async function visitPlace(place) {
+    if (!place || transitioning) return;
+    $("#intro").hidden=true;
+    active = true;
     $("#world-dialog").close();
-    if (place.view) camera.frame(state, ...cameraSize(), place.view);
-    else camera.locate({ ...state, x: place.target[0], y: place.target[1] });
-    cameraLabel();
-    if (walk) {
-      const p = map.points(state).find((p) => p.placeId === place.id);
-      route([p.x, p.y], p);
-      toast("正在步行前往" + place.name + "，可用摇杆或方向键改变路线。");
-    } else toast("正在查看" + place.name + "；可点定位我找回自己。");
+    await enter("place:"+place.id);
     updateScene();
   }
   async function neighbors() {
@@ -1072,7 +1176,7 @@
             await person(id);
           },
         ]);
-      actions.push([
+      if (data.relationship==="friend") actions.push([
         "拜访小家",
         async () => {
           $("#world-dialog").close();
@@ -1143,11 +1247,11 @@
           read("conversations"),
           read("contacts"),
         ]),
-        box = open("小镇信箱", "私聊与好友 · 和原社区同步");
+        box = open("小镇信箱", "消息与好友申请");
       controls(box, [
         ["消息", () => mail("messages")],
         ["好友与申请", () => mail("friends")],
-        ["拜访留言", () => { location.href = "community.html?notice=visits#messages"; }],
+        ["拜访留言", () => { openPanel("community.html?notice=visits#messages","拜访留言"); }],
       ]);
       const rows =
         kind === "messages"
@@ -1188,6 +1292,10 @@
               : person(p.id),
           ),
         );
+        if (kind==="friends" && !p.incoming) row.append(button("拜访", async()=>{
+          await enter("home:"+p.id);
+          $("#world-dialog").close();
+        }));
         box.append(row);
       }
       const pages = Math.ceil(rows.length / 8);
@@ -1357,7 +1465,6 @@
       controls(box, [
         ["我的猫咪", openPet],
         ["布置家具", () => extras.decorate()],
-        ["我的娃娃角色", avatarStyles],
         ["街坊事务所", () => openHousing()],
       ]);
       $("#world-dialog").classList.add("house-settings");
@@ -1393,8 +1500,7 @@
         grid.append(l);
       }
       select("谁能进家", "access", h.access, [
-        ["friends", "仅好友"],
-        ["public", "所有登录玩家"],
+        ["friends", "好友可拜访并搬动家具"],
         ["private", "仅自己"],
       ]);
       const palettes = [
@@ -1404,17 +1510,6 @@
         ["honey", "蜂蜜棕"],
       ];
       select("屋顶与家具", "palette", h.palette, palettes);
-      select("人物服装", "outfit", h.outfit, palettes);
-      select("发色", "hair", h.hair, [
-        ["brown", "栗棕"],
-        ["black", "墨黑"],
-        ["cream", "奶金"],
-      ]);
-      select("肤色", "skin", h.skin, [
-        ["peach", "暖桃"],
-        ["tan", "麦棕"],
-        ["cocoa", "可可"],
-      ]);
       form.append(grid);
       const l = node("label", "允许访客打开我的展示衣柜", "check"),
         check = node("input");
@@ -1449,25 +1544,8 @@
         guestLabel,
         form.querySelector(".muted"),
       );
-      const tabs = node("div", undefined, "settings-tabs");
-      const homeTab = button("账户与家门", () => showPage(false)),
-        styleTab = button("人物与配色", () => showPage(true));
-      function showPage(style) {
-        homePage.hidden = style;
-        grid.hidden = !style;
-        homeTab.setAttribute("aria-pressed", String(!style));
-        styleTab.setAttribute("aria-pressed", String(style));
-      }
-      tabs.append(homeTab, styleTab);
-      tabs.setAttribute("role", "group");
-      tabs.setAttribute("aria-label", "小家设置内容");
-      form.replaceChildren(tabs, homePage, grid, save);
-      showPage(false);
-      form.addEventListener(
-        "invalid",
-        (event) => showPage(!homePage.contains(event.target)),
-        true,
-      );
+      homeGrid.append(grid.firstElementChild);
+      form.replaceChildren(homePage, save);
       form.onsubmit = (e) => {
         e.preventDefault();
         run(save, async () => {
@@ -1519,11 +1597,11 @@
     const tips = [
       [
         "走动与互动",
-        "手机按住左下摇杆拖动，轻推慢走、推远正常走，松手后不再继续迈步。点空地可自动绕开建筑和家具；点击门牌会走到门前。电脑方向键、WASD 或屏幕方向键走动，E 打开附近物品，Esc 停止行走。",
+        "地图只用来选地点。进场景后点空地行走，点人物或小动物互动。手机用摇杆，电脑可用方向键和 WASD。点镇地图离开。",
       ],
       [
-        "视角与总览",
-        "进入小镇先定位自己，之后走路时画面保持不动。电脑滚轮以鼠标位置缩放，拖动地图浏览；手机单指拖动、双指缩放。轻点才会行走或互动；总览恢复完整场景，定位我只把视角对准人物一次。装修时拖家具可摆放，拖空地可移动画面，电脑也可按住 Shift 拖动画面。",
+        "视角与搬家",
+        "拖动画面浏览，滚轮或双指缩放。在自己或好友家走近家具，点搬起，再走到空地，浅绿色表示落点。按放下完成，或放回原处。主人可在装扮里添置和收纳家具。",
       ],
       [
         "衣柜与书桌",
@@ -1546,13 +1624,6 @@
       box.append(node("h3", title), node("p", content, "muted"));
     }
     controls(box, [
-      [
-        "切换" + (night ? "白天" : "夜景"),
-        () => {
-          night = !night;
-          toast("已切换小镇光线。");
-        },
-      ],
       [
         "回到我家（解除卡住）",
         () =>
@@ -1584,11 +1655,9 @@
   }
   $("#join").onclick = () => run($("#join"), join);
   $("#preview").onclick = () => {
-    $("#intro").hidden = true;
+    $("#intro").hidden=true;
     active = true;
-    stick.hidden = false;
-    camera.locate(state);
-    cameraLabel();
+    updateScene();
     canvas.focus();
   };
   $("#account").onclick = () =>
@@ -1611,7 +1680,6 @@
         ["小家装扮", settings],
         ["我的猫咪", openPet],
         ["布置家具", () => extras.decorate()],
-        ["我的娃娃角色", avatarStyles],
         ["街坊事务所", () => openHousing()],
         [
           "退出登录",
@@ -1669,16 +1737,15 @@
         active = true;
       }
       await enter("city");
+      updateScene();
     });
   $("#my-wardrobe").onclick = () => run($("#my-wardrobe"), () => tools());
   $("#dock-mail").onclick = () => run($("#dock-mail"), mail);
   $("#settings").onclick = () => run($("#settings"), settings);
-  $("#storage-dismiss").onclick = () => {
-    storageAcknowledged.add(account.user?.id);
-    $("#storage-warning").hidden = true;
-  };
   $("#neighbors").onclick = () => run($("#neighbors"), neighbors);
-  $("#open-mail").onclick = () => run($("#open-mail"), mail);
+  $("#dock-community").onclick = () => run(null, () => ensure(()=>openPanel("community.html#feed","娃友社区")));
+  $("#dock-friends").onclick = () => run(null, () => mail("friends"));
+  $("#venue-action").onclick = () => run(null, openVenue);
   $("#help").onclick = help;
   $("#interact").onclick = () =>
     run($("#interact"), () => interact(map.nearest(state)));
@@ -1699,9 +1766,24 @@
     });
   function tapMap(px, py) {
     if (!active || document.querySelector("dialog[open]")) return;
-    if (extras?.editing() || !geometry) return;
+    if (extras?.editing() || !geometry || moveBusy) return;
     const [x, y] = geometry.at(px, py),
       hit = geometry.hit?.(px, py);
+    if (state.room==="city") {
+      if(hit?.point?.placeId) return run(null,()=>visitPlace(map.places.get("place:"+hit.point.placeId)));
+      if(hit?.point?.kind==="house") {
+        if (hit.point.home?.can_visit) return run(null,()=>interact(hit.point));
+        if (hit.point.home && mode==="live") return run(null,()=>person(hit.point.home.owner.id));
+        return run(null,()=>visitPlace(map.places.get("place:garden-street")));
+      }
+      toast("点建筑、桥或地名进入，也可以打开地点簿。");
+      return;
+    }
+    if (hit?.point?.placeId) return run(null,()=>interact(hit.point));
+    if (map.places.has(state.room) && !hit?.player && !hit?.pet) {
+      if(!map.walkable(state.room,x,y)) return toast("点空地走动，点角色互动。");
+      return route([x,y]);
+    }
     if (hit?.pet) {
       run(null, () =>
         hit.pet.ownerId === myId()
@@ -1724,6 +1806,8 @@
       run(null, () => person(player.user.id));
       return;
     }
+    if(furnitureState().held) return route([x,y]);
+    if(hit?.itemId) { preferredItem=hit.itemId; refreshCarry(); }
     const point =
       hit?.point ||
       (hit?.itemId
@@ -1738,22 +1822,20 @@
             x < p.rect[0] + p.rect[2] &&
             y < p.rect[1] + p.rect[3],
         );
-    route(point ? [point.x, point.y] : state.room === "city" ? map.closestStreet(x,y) : [x, y], point);
+    if (point?.kind==="furniture" && DollRoom.nearby(state).some(i=>i.id===point.itemId)) {
+      refreshCarry();
+      return;
+    }
+    route(point ? [point.x, point.y] : [x,y],point);
     canvas.focus({ preventScroll: true });
   }
   function cameraSize() {
     const r = canvas.getBoundingClientRect();
     return [r.width, r.height];
   }
-  function cameraLabel() {
-    $("#camera-zoom").textContent =
-      Math.round(camera.get(state).zoom * 100) + "%";
-  }
   function cancelCameraGesture() {
     pointers.clear();
     cameraGesture.cancel();
-    furniturePointer = null;
-    extras?.endPointer();
     canvas.classList.remove("panning");
   }
   function pointerPosition(e) {
@@ -1770,53 +1852,28 @@
     const p = pointerPosition(e);
     pointers.set(e.pointerId, p);
     canvas.setPointerCapture?.(e.pointerId);
-    if (
-      pointers.size === 1 &&
-      active &&
-      geometry &&
-      e.button !== 1 &&
-      !e.shiftKey &&
-      extras?.editing()
-    ) {
-      const hit = geometry.hit?.(p.x, p.y);
-      if (hit?.itemId && extras.pointer(e, hit, geometry.at(p.x, p.y))) {
-        furniturePointer = e.pointerId;
-        return;
-      }
-    }
-    extras?.endPointer();
-    furniturePointer = null;
     cameraGesture.start(state, [...pointers.values()]);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!pointers.has(e.pointerId)) return;
-    const p = pointerPosition(e);
-    pointers.set(e.pointerId, p);
-    if (furniturePointer === e.pointerId && pointers.size === 1) {
-      extras?.movePointer(e);
+    if (!pointers.has(e.pointerId)) {
+      const p=pointerPosition(e), hit=geometry?.hit(p.x,p.y);
+      canvas.style.cursor=hit && active?"pointer":state.room==="city"?"grab":"default";
       return;
     }
+    const p = pointerPosition(e);
+    pointers.set(e.pointerId, p);
     if (cameraGesture.move(state, ...cameraSize(), [...pointers.values()])) {
       canvas.classList.add("panning");
-      cameraLabel();
     }
   });
   canvas.addEventListener("pointerup", (e) => {
     if (!pointers.has(e.pointerId)) return;
     const p = pointerPosition(e);
-    if (furniturePointer === e.pointerId) {
-      extras?.endPointer();
-      furniturePointer = null;
-      pointers.delete(e.pointerId);
-      cameraGesture.cancel();
-      return;
-    }
     pointers.set(e.pointerId, p);
     cameraGesture.move(state, ...cameraSize(), [...pointers.values()]);
     pointers.delete(e.pointerId);
     const tap = cameraGesture.end([...pointers.values()]);
     if (!pointers.size) canvas.classList.remove("panning");
-    cameraLabel();
     if (tap && e.button !== 1) tapMap(p.x, p.y);
   });
   for (const event of ["pointercancel", "lostpointercapture"])
@@ -1840,39 +1897,13 @@
         p.x,
         p.y,
       );
-      extras?.endPointer();
-      furniturePointer = null;
-      cameraLabel();
     },
     { passive: false },
   );
-  $("#camera-in").onclick = () => {
-    camera.zoomAt(state, ...cameraSize(), 1.25);
-    cameraLabel();
-  };
-  $("#camera-out").onclick = () => {
-    camera.zoomAt(state, ...cameraSize(), 0.8);
-    cameraLabel();
-  };
-  $("#camera-reset").onclick = () => {
-    cancelCameraGesture();
-    camera.reset(state);
-    cameraLabel();
-  };
   $("#camera-locate").onclick = () => {
     cancelCameraGesture();
     camera.locate(state);
-    cameraLabel();
   };
-  $("#camera-my-home").onclick = () => run(null, async () => {
-    const home = state.home;
-    if (!home) throw Error("请先进入小镇。");
-    if (state.room !== "city") await enter("city");
-    if (state.neighborhood !== home.neighborhood) await enter("city",home.neighborhood);
-    const [x,y] = map.lots[home.lot];
-    camera.frame(state,canvas.clientWidth,canvas.clientHeight,[x-7,y-7,20,18]);
-    cameraLabel();
-  });
   $("#camera-places").onclick = () => openPlaces();
   const directions = {
     ArrowUp: "up",
@@ -1886,7 +1917,7 @@
   };
   function beginDirection(direction) {
     stopJoystick();
-    if (transitioning) return;
+    if (transitioning || state.room==="city" || moveBusy) return;
     pendingPoint = null;
     destination = null;
     motion.press(direction, Date.now());
@@ -1894,7 +1925,7 @@
   }
   window.addEventListener("keydown", (e) => {
     if (
-      !active ||
+      !active || state.room==="city" || moveBusy ||
       document.querySelector("dialog[open]") ||
       /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
     )
@@ -1962,13 +1993,14 @@
     );
     stick.style.setProperty("--stick-x", value.x.toFixed(2) + "px");
     stick.style.setProperty("--stick-y", value.y.toFixed(2) + "px");
-    motion.steer(value.vx, value.vy, value.strength, Date.now());
+    const flat=map.places.has(state.room);
+    motion.steer(flat?value.x:value.vx, flat?value.y:value.vy, value.strength, Date.now());
     advanceLocal(Date.now());
   }
   stick.addEventListener("pointerdown", (e) => {
     if (
       stickPointer !== null ||
-      !active ||
+      !active || state.room==="city" || moveBusy ||
       transitioning ||
       extras?.editing() ||
       document.querySelector("dialog[open]") ||
@@ -2015,7 +2047,7 @@
     if (now - lastFrame > 15) {
       lastFrame = now;
       const r = canvas.getBoundingClientRect(),
-        players = state.players
+        players = (state.room==="city"?[]:state.players)
           .filter((p) => !netOffline || p.user.id === myId())
           .map((p) => {
             if (p.user.id === myId())
@@ -2030,8 +2062,10 @@
               moving: at.moving,
             };
           });
+      camera.prepare(state,r.width,r.height);
+      if (!pointers.size) camera.keepVisible(state,r.width,r.height,players.find(p=>p.user.id===myId()));
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
-        camera: camera.get(state),
+        camera: camera.get(state), transparentEdges:true,
         artImages,
         images: spriteImages,
         pets: document.querySelector("dialog[open]")
@@ -2043,7 +2077,7 @@
         tile: r.width < 760 ? 29 : 35,
         time: reduced.matches ? 0 : now,
         target: destination,
-        night,
+        reaction, liftTimes, landing:landingPreview,
       });
       for (const url of map.requiredAssets(state, extras?.draft()))
         loadArtwork(url);
@@ -2075,7 +2109,7 @@
     const epoch = sceneEpoch,
       packet = motion.packet();
     try {
-      const next = await worldCall("sync", {
+      const next = state.room==="city" ? await worldCall("heartbeat") : await worldCall("sync", {
         motion_mode: "continuous-v1",
         origin: packet.origin,
         trail: packet.trail,
@@ -2086,7 +2120,7 @@
         sequence: ++motionSequence,
       });
       if (epoch !== sceneEpoch) return;
-      if (!next.motion_corrected) motion.ack(packet);
+      if (state.room!=="city" && !next.motion_corrected) motion.ack(packet);
       netOffline = false;
       retryAt = 0;
       retryDelay = 3000;
@@ -2177,6 +2211,7 @@
       }
     });
   extras = DollTownFeatures.mount({
+    nearbyItem: () => furnitureState().item,
     getState: () => state,
     getAccount: () => account,
     ensure,
@@ -2208,6 +2243,10 @@
     }
     await bootstrap();
     const owner = query.get("home");
+    if (!owner && query.get("start")==="1") {
+      if (account.user) await join();
+      else $("#preview").click();
+    }
     if (account.user && /^[a-f0-9]{32}$/.test(owner || "")) {
       await join();
       if (state.room !== "home:" + owner) await enter("home:" + owner);

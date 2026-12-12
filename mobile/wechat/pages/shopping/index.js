@@ -128,5 +128,5 @@ Page({
     finally { this.sending = false; }
   },
   login() { wx.navigateTo({ url: '/pages/profiles/index' }); },
-  shop() { wx.switchTab({ url: '/pages/shop/index' }); },
+  shop() { wx.navigateTo({ url: '/pages/shop/index' }); },
 });

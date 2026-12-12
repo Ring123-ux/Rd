@@ -383,25 +383,8 @@ kbd {
   min-height: 36px;
   white-space: nowrap;
 }
-.storage-warning {
-  position: absolute;
-  bottom: 130px;
-  right: 20px;
-  width: min(280px, calc(100% - 40px));
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: #fff4deeb;
-  font-size: 12px;
-  color: #69572f;
-  pointer-events: auto;
-}
-.storage-warning button {
-  float: right;
-  margin-top: 6px;
-  padding: 2px 10px;
-  min-height: 30px;
-  font-size: 12px;
-}
+
+
 dialog {
   max-width: calc(100% - 24px);
 }
@@ -885,13 +868,7 @@ dialog::backdrop {
     top: 77px;
     font-size: 12px;
   }
-  .storage-warning {
-    font-size: 10px;
-    width: 210px;
-    bottom: 115px;
-    right: 12px;
-    padding: 7px 10px;
-  }
+
   dialog {
     padding: 18px;
     border-radius: 23px;
@@ -1421,9 +1398,98 @@ dialog::backdrop {
 }
 .cottage-dialog{width:min(1500px,calc(100vw - 20px));height:calc(100dvh - 20px);max-width:none;max-height:none;padding:0;overflow:hidden;border:1px solid #e6d9cd;border-radius:26px;background:#fffdf9}.cottage-dialog[open]{display:flex;flex-direction:column}.cottage-dialog-head{height:42px;min-height:42px;display:flex;justify-content:space-between;align-items:center;padding:0 15px;border-bottom:1px solid #eadfd4}.cottage-dialog-head h2{font-size:14px;margin:0}.cottage-dialog-head button{width:29px;height:29px;padding:0;font-size:21px;border-radius:50%}#cottage-frame{border:0;width:100%;height:100%;flex:1;min-height:0;background:#f4efe4}@media(max-width:760px){.world-dock{gap:3px;padding-inline:5px}.world-dock button{padding-inline:6px;min-width:0;font-size:10px}.cottage-dialog{width:100vw;height:100dvh;border-radius:0;border:0;margin:0}.cottage-dialog-head{height:32px;min-height:32px}.cottage-dialog-head h2{font-size:11px}}
 /* The living home occupies the original game surface, sharing its door and account. */
-#game.home-live>.living-home{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;z-index:3;background:#e8e7da}#game.home-live>#town,#game.home-live>.camera-controls,#game.home-live>.scene-badge,#game.home-live>.presence-pill,#game.home-live>#interact,#game.home-live>.dpad,#game.home-live>#joystick,#game.home-live>#map-caption{display:none!important}.living-home[hidden]{display:none!important}#game.home-live>.storage-warning{z-index:5;pointer-events:auto;font-size:11px;max-width:430px}#game.home-live>.room-editor{display:none!important}
-.town-weather{position:absolute;z-index:3;right:18px;top:124px;padding:8px 13px;border-radius:24px;background:#fffaf0ec;color:#625641;font-size:13px;box-shadow:0 4px 18px #3e39251a}
-@media(max-width:760px){.town-weather{right:12px;top:132px;font-size:11px;padding:6px 10px}}
+#game.home-live>.living-home{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;z-index:3;background:#e8e7da}#game.home-live>#town,#game.home-live>.camera-controls,#game.home-live>.scene-badge,#game.home-live>.presence-pill,#game.home-live>#interact,#game.home-live>.dpad,#game.home-live>#joystick,#game.home-live>#map-caption{display:none!important}.living-home[hidden]{display:none!important}#game.home-live>.room-editor{display:none!important}
+
+
 .housing-field{display:grid;gap:.35rem;margin:.65rem 0}
 .housing-field select,.housing-field input:not([type=checkbox]){padding:.55rem .7rem;border:1px solid #ddcec2;border-radius:12px;background:#fffaf3;color:#5a453f;font:inherit}
 @media(max-width:760px){.camera-controls button{font-size:11px;padding-inline:5px}}
+
+/* Keep the stage uncluttered. The atlas has no movement controls. */
+:root {--top-bar:66px;--bottom-bar:calc(78px + env(safe-area-inset-bottom));--glass:#fffdf9f2}
+.world-header {height:var(--top-bar);padding-inline:clamp(12px,3vw,48px)}
+#game{inset:var(--top-bar) 0 var(--bottom-bar);isolation:isolate;background:#faf2e6}
+#game[data-view=place]::before{content:"";position:absolute;inset:-26px;background:var(--scene-art) center/cover;filter:blur(22px) brightness(.72);z-index:-1}
+#game.welcome>:is(.scene-badge,.camera-controls,#presence,.map-caption),#game .move-pad,
+#game.editing .carry-controls,#game [hidden]{display:none!important}
+#game .scene-badge,#game .camera-controls,#game .presence-pill,#game .carry-controls,#interact{
+  border-radius:18px;box-shadow:0 6px 22px #432a2023;border:1px solid #fffaf2;background:var(--glass);
+  backdrop-filter:blur(12px);color:#513b3d
+}
+#game .scene-badge{top:16px;left:18px;max-width:min(430px,48%);padding:9px 16px 9px 10px}
+.scene-badge small{font-size:13px;color:#735e55}
+#game .camera-controls{top:16px;right:18px;padding:4px;gap:1px}
+#game .camera-controls button{padding:5px 14px;font-weight:600}
+#game .presence-pill{top:75px;right:18px;padding:6px 14px}
+#game .carry-controls{display:flex;flex-wrap:wrap;gap:6px;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:5px;z-index:3}
+#game .carry-controls button {padding:8px 13px;min-height:42px;font-size:14px;white-space:nowrap}
+#game #art-retry {position:absolute;top:22%;left:50%;transform:translateX(-50%);z-index:6}
+#game:has(.carry-controls:not([hidden])) .map-caption {display:none}
+#game .map-caption {bottom:12px;padding:5px 14px;color:#51433b;background:#fffdf9ed;pointer-events:none}
+#game #intro{padding:clamp(22px,4vw,42px);background:linear-gradient(135deg,#fffcf9f7,#fffaf1f5);backdrop-filter:blur(18px);border-radius:30px}
+#intro h1{line-height:1.24;color:#50343b}
+#intro small{color:#715f5d}
+.world-dock{height:var(--bottom-bar);padding:6px 12px calc(6px + env(safe-area-inset-bottom));gap:8px}
+.world-dock button{border-radius:16px;justify-content:center;color:#674955;min-height:48px;padding:6px 16px}
+.world-dock button[aria-pressed=true]{background:#f7e8ec;color:#783b52}
+.world-dock button span{font-family:system-ui,sans-serif}
+#world-dialog.town-guide{width:min(925px,95vw);max-width:none;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
+#world-dialog:not([open]){display:none}
+#world-dialog.town-guide #dialog-body{overflow:auto;padding:2px 5px 6px;overscroll-behavior:contain}
+.place-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.place-grid button{display:grid;grid-template-rows:auto auto;gap:8px;border:1px solid #ecdfd6;background:#fffaf3;padding:5px 5px 9px;border-radius:16px;color:#50383d;font-size:15px;line-height:1.4}
+.place-grid button img{display:block;width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:12px}
+.place-grid button:hover{background:#f4e5df;border-color:#b26881}
+.resident-card{display:flex;align-items:center;gap:20px;padding:14px 20px;margin-bottom:16px;border-radius:20px;background:linear-gradient(115deg,#f6e4df,#f8f1df,#e7eee4)}
+.resident-card img{width:30%;max-height:165px;object-fit:contain}
+.resident-card p{line-height:1.8;color:#4f3939}
+@media(max-width:760px){
+ :root{--top-bar:54px;--bottom-bar:calc(68px + env(safe-area-inset-bottom))}
+ .world-header{padding:5px 10px}.world-header #open-mail{display:none}
+ .world-header nav button{padding:5px 8px;min-height:36px}
+ .world-dock{gap:2px;padding-inline:3px}
+ .world-dock button{flex:1;flex-direction:column;gap:2px;min-width:0;font-size:12px;padding:4px 1px}
+ .world-dock button span{height:28px;width:28px;font-size:20px}
+ #game .scene-badge{top:10px;left:8px;padding:5px 10px;min-height:42px;max-width:calc(100% - 166px);gap:6px}
+ #game .scene-badge small,#game .scene-flower,#game .map-caption{display:none}
+ #game .scene-badge strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
+ #game .camera-controls{top:10px;right:8px;padding:2px}
+ #game .camera-controls button{min-height:36px;padding-inline:8px;font-size:13px}
+ #game .presence-pill{top:59px;right:8px;font-size:11px;padding:4px 8px}
+ #game .carry-controls{left:auto;right:8px;transform:none;bottom:12px;flex-direction:column;max-width:53vw}
+ #game .carry-controls button{min-height:37px;font-size:13px;padding:6px 9px}
+ #game #interact{bottom:18px;right:10px;max-width:49vw;padding:9px}
+ #game:has(.carry-controls:not([hidden])) #interact{bottom:115px}
+ .place-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .resident-card{gap:10px;padding:12px}.resident-card p{font-size:14px}
+}
+@media(max-height:490px){
+ :root{--top-bar:46px;--bottom-bar:54px}
+ .world-dock button{flex-direction:row;gap:2px;min-height:38px}
+ #intro{max-height:94%;overflow:auto}
+ #game .scene-badge small,#game .map-caption{display:none}
+ #game .carry-controls{bottom:6px;flex-direction:row}
+}
+
+body:has(.carry-controls:not([hidden])) .toast{top:calc(var(--top-bar) + 104px);bottom:auto;width:max-content;max-width:86vw}
+
+.world-dock button {min-width:0;position:relative;gap:8px}
+.world-dock svg {width:23px;height:23px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.world-dock #mail-count:not(:empty) {position:absolute;top:0;right:2px;background:#883e58;color:white;font:600 11px/17px system-ui;border-radius:12px;min-width:17px}
+#venue-action, #leave-guest-note {position:absolute;right:22px;bottom:98px;z-index:3;box-shadow:0 5px 18px #41212b30}
+#leave-guest-note {position:fixed;z-index:6;bottom:calc(var(--bottom-bar) + 96px)}
+.place-grid small {display:block;color:#8b4357;font-size:12px}
+#town-panel {width:min(1180px,96vw);max-width:none;height:94dvh;max-height:none;overflow:hidden;padding:0;border:0;background:#fffaf6}
+#town-panel[open]{display:flex;flex-direction:column}
+#town-panel .dialog-head {padding:9px 18px;min-height:56px;margin:0;border-bottom:1px solid #ebded3}
+#town-panel h2 {font-size:18px;margin:0}
+#panel-frame {width:100%;flex:1;border:0;min-height:0}
+@media(max-width:760px){
+ .world-dock button{gap:3px;padding:3px 0;flex:1}
+ .world-dock svg {width:21px;height:21px}
+ #town-panel {width:100vw;height:100dvh;border-radius:0}
+ #town-panel .dialog-head{padding-top:max(8px,env(safe-area-inset-top))}
+ #venue-action{right:12px;bottom:80px;font-size:13px;padding:8px 13px}
+ .world-header #account {max-width:22vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+}
+@media(max-width:410px){.world-header #help{display:none}.world-header nav{gap:3px}.world-header nav button {padding-inline:6px;font-size:12px}}

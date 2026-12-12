@@ -9,7 +9,7 @@
       name="description"
       content="在娃衣小筑认识娃友、发现穿搭灵感，收藏喜欢的设计，为自己的娃娃定制一件小衣裳。"
     />
-    <title>娃友灵感馆 · 娃衣小筑</title>
+    <link rel="icon" href="assets/companion.svg"><title>小镇手作与穿搭 · 娃衣小筑</title>
     <link
       rel="preload"
       href="assets/fonts/atelier-ui.woff2"
@@ -18,12 +18,13 @@
       crossorigin
     />
     <link rel="stylesheet" href="community.css?v=20261127-studio" />
-    <link rel="stylesheet" href="atelier.css?v=20261203-sections" />
+    <link rel="stylesheet" href="atelier.css?v=20261212-hub" />
     <link rel="stylesheet" href="section-navigation.css?v=20261204-catalog" />
     <script defer src="studio-ui.js?v=20261127-studio"></script>
     <script defer src="atelier-preview.js?v=20261128-ux"></script>
-    <script defer src="atelier.js?v=20261203-sections"></script>
+    <script defer src="atelier.js?v=20261212-hub"></script>
     <script defer src="atelier-motion.js?v=20261128-ux"></script>
+    <link rel="stylesheet" href="maison.css?v=20261212-hub">
   </head>
   <body class="atelier-page" id="studio-top">
     <a class="skip-link" href="#studio-content">跳到灵感内容</a>
@@ -37,57 +38,9 @@
             alt=""
           />娃衣小筑</a
         >
-        <nav class="site-nav site-subpage-nav" aria-label="主导航">
-          <a href="index.html">首页</a>
-          <div class="nav-disclosure" id="explore-nav">
-            <div class="nav-current">
-              <a href="atelier.html" aria-current="page">灵感馆</a
-              ><button
-                id="explore-toggle"
-                aria-label="展开灵感馆板块"
-                aria-controls="explore-menu"
-                aria-expanded="false"
-                type="button"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="m2 4 4 4 4-4"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                </svg>
-              </button>
-            </div>
-            <div id="explore-menu" class="nav-menu" hidden>
-              <p>今天想逛哪里？</p>
-              <a href="#studio-content" data-section="dolls"
-                >娃娃名片<span>认识同娃体的朋友</span></a
-              >
-              <a href="#studio-content" data-section="looks"
-                >穿搭灵感<span>收藏一件心动小衣裳</span></a
-              >
-              <a href="#studio-content" data-section="makers"
-                >手作工作室<span>发现适合你的作者</span></a
-              >
-              <a href="#studio-content" data-section="requests"
-                >我的定制<span>看看小衣裳做到哪了</span></a
-              >
-              <a href="#studio-content" data-section="events"
-                >一起玩<span>晒娃、投票与手作交流</span></a
-              >
-            </div>
-          </div>
-          <a href="shop.html">逛娃衣</a>
-          <a href="community.html">娃友社区</a>
-          <a href="world.html">小衣镇</a>
-          <a href="workbench.html">我的衣柜</a>
-        </nav>
+        <nav class="site-subpage-nav" aria-label="主导航">
+        <a href="index.html">我的娃娃</a><a href="world.html?start=1">小衣镇</a>
+      </nav>
         <button id="header-account" class="account-button site-subpage-account" type="button">
           登录 / 注册
         </button>
@@ -149,25 +102,6 @@
         <span id="studio-notice-text"></span
         ><button id="studio-retry" type="button">重试</button>
       </div>
-      <aside id="storage-note" class="storage-note" hidden>
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          <circle
-            cx="12"
-            cy="12"
-            r="9"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-          />
-          <path d="M12 7v6m0 3v1" stroke="currentColor" stroke-width="1.8" />
-        </svg>
-        <p>
-          临时存储：重启或重新部署后数据可能丢失。重要作品请及时<a
-            href="workbench.html"
-            >下载保存</a
-          >。
-        </p>
-      </aside>
       <section id="studio-content" aria-labelledby="section-title">
         <div class="section-heading">
           <div>
@@ -176,7 +110,7 @@
           </div>
           <p id="section-description">从一张小名片，认识它的主人。</p>
         </div>
-        <nav class="tabs studio-tabs" aria-label="灵感馆导航">
+        <nav class="tabs studio-tabs" aria-label="小镇服务">
           <button type="button" data-section="dolls" aria-pressed="true">
             娃娃名片</button
           ><button type="button" data-section="looks" aria-pressed="false">
@@ -368,7 +302,7 @@
           目前采用邀请制注册。请向邀请你的站长或网站管理员索取邀请码；暂时没有邀请码，也可以先浏览风格示例。
         </p>
         <button id="auth-submit" class="primary" type="submit">
-          登录并返回灵感馆
+          登录并返回小镇
         </button>
         <p class="auth-help">
           使用原网站账号即可，登录成功会刷新状态并继续刚才的操作。

@@ -40,7 +40,7 @@ async function page(signed = false, settings = {}) {
     skin: "peach",
     lot: 0,
     neighborhood: 0,
-    welcome: "",
+    welcome: "", room_layout:require("../world-room").initial(), layout_revision:0,
   };
   let state = {
     room: "home:" + owner,
@@ -124,11 +124,15 @@ async function page(signed = false, settings = {}) {
       state = {
         ...state,
         room: body.room,
-        x: body.room === "city" ? 21 : 11,
-        y: body.room === "city" ? 32 : 14,
+        x: body.room === "city" ? map.town.spawn[0] : body.room.startsWith("place:") ? 14 : 11,
+        y: body.room === "city" ? map.town.spawn[1] : body.room.startsWith("place:") ? 5 : 14,
+        visiting: body.room.startsWith("home:") ? home : null,
       };
       state.players[0] = { ...state.players[0], x: state.x, y: state.y };
       result = state;
+    } else if (url.endsWith("/furniture-lift") || url.endsWith("/furniture-drop")) {
+      state.players[0].carrying = url.endsWith("/furniture-lift") ? body.item_id : "";
+      result=state;
     } else if (url === "/api/social/world/settings") {
       Object.assign(home, body);
       result = home;
@@ -149,12 +153,14 @@ async function page(signed = false, settings = {}) {
       json: async () => snapshot,
     };
   };
-  w.eval(fs.readFileSync(path.join(root, "world-room.js"), "utf8"));
-  w.eval(fs.readFileSync(path.join(root, "mosslight-art.js"), "utf8"));
-  w.eval(fs.readFileSync(path.join(root, "world-art.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-entry.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-town-data.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-room.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-illustration-data.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-interior.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-felt-actors.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-art.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-terrain.js"), "utf8"));
-  w.eval(fs.readFileSync(path.join(root, "world-landscape.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-collision.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
@@ -205,9 +211,9 @@ async function page(signed = false, settings = {}) {
   };
 }
 
-test("pathfinder routes around houses, furniture and fountain without diagonal teleporting", () => {
+test("pathfinder routes across a venue and around home furniture without diagonal teleporting", () => {
   for (const [room, start, end] of [
-    ["city", [21, 32], [8, 10]],
+    ["place:orchard", [14,5], [8,7]],
     ["home:x", [11, 14], [18, 5]],
   ]) {
     const result = map.path(room, start, end);
@@ -223,7 +229,7 @@ test("pathfinder routes around houses, furniture and fountain without diagonal t
     }
     assert.deepEqual(previous, end);
   }
-  assert.deepEqual(map.path("home:x", [11, 14], [18, 3]), []);
+  assert.deepEqual(map.path("home:x", [11, 14], [13, 12]), []);
   assert.equal(map.walkable("city", 37, 41), false);
 });
 
@@ -263,7 +269,7 @@ test("the real model library filters six preview cards and returns the chosen fu
     assert.ok(
       p.w.document
         .querySelectorAll(".furniture-thumb")[0]
-        .style.backgroundImage.includes("/assets/mosslight/"),
+        .style.backgroundImage.includes("/assets/town-illustration/"),
     );
     p.w.document.querySelector('[aria-label="添加窗边小雏菊"]').click();
     await p.settle();
@@ -291,13 +297,13 @@ test("guest preview never enrolls users or claims fabricated online players", as
     await p.settle();
     assert.equal(
       p.w.document.querySelector("#scene-name").textContent,
-      "示意小家",
+      "体验小家",
     );
     assert.match(
       p.w.document.querySelector("#presence").textContent,
-      /示意.*未联网/,
+      /访客预览/,
     );
-    assert.equal(p.w.document.querySelector("#storage-warning").hidden, true);
+    assert.equal(p.w.document.querySelector("#storage-warning"), null);
     assert.ok(!p.calls.some((c) => c.url.includes("/world/join")));
   } finally {
     p.close();
@@ -320,7 +326,7 @@ test("logging in from wardrobe resumes the same-origin embedded workbench", asyn
     assert.equal(p.w.document.querySelector("#world-tools").open, true);
     assert.equal(
       p.w.document.querySelector("#tools-frame").getAttribute("src"),
-      "workbench.html?entry=studio",
+      "workbench.html?from=town&entry=studio",
     );
     assert.equal(
       p.calls.filter((c) => c.url === "/api/social/world/join").length,
@@ -337,6 +343,7 @@ test("a held pointer moves fractionally and release stops before the next cell",
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-home"); await p.settle();
     const b = p.w.document.querySelector('[data-move="up"]');
     b.dispatchEvent(
       new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
@@ -392,6 +399,7 @@ test("expired sessions clear private frames and presence before asking for sign-
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-home"); await p.settle();
     p.click("#my-wardrobe");
     await p.settle();
     p.w.document.querySelector("#world-tools").close();
@@ -409,7 +417,7 @@ test("expired sessions clear private frames and presence before asking for sign-
       null,
     );
     assert.equal(p.w.document.querySelector("#world-auth").open, true);
-    assert.match(p.w.document.querySelector("#presence").textContent, /示意/);
+    assert.match(p.w.document.querySelector("#presence").textContent, /访客预览/);
   } finally {
     p.close();
   }
@@ -430,7 +438,7 @@ test("closing workbench after its logout clears the previous owners town state",
       null,
     );
     assert.equal(p.w.document.querySelector("#intro").hidden, false);
-    assert.match(p.w.document.querySelector("#presence").textContent, /示意/);
+    assert.match(p.w.document.querySelector("#presence").textContent, /访客预览/);
   } finally {
     p.close();
   }
@@ -456,6 +464,7 @@ test("a delayed server response cannot freeze or rewind locally predicted walkin
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-home"); await p.settle();
     const b = p.w.document.querySelector('[data-move="up"]');
     b.dispatchEvent(
       new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
@@ -485,6 +494,7 @@ test("network failure leaves local walking active and prevents offline room chan
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-home"); await p.settle();
     await p.poll();
     assert.match(p.w.document.querySelector("#presence").textContent, /离线/);
     const b = p.w.document.querySelector('[data-move="left"]');
@@ -494,9 +504,10 @@ test("network failure leaves local walking active and prevents offline room chan
     await p.advance(480);
     b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
     assert.ok(Math.abs(p.self().x - 8) < 1e-8);
-    p.click("#go-city");
-    await p.settle();
-    assert.ok(!p.calls.some((c) => c.url.endsWith("/enter")));
+    const before=p.calls.filter(c=>c.url.endsWith("/enter")).length;
+    p.click("#camera-places");
+    p.click('[data-place="park"]'); await p.settle();
+    assert.equal(p.calls.filter(c=>c.url.endsWith("/enter")).length,before);
     assert.equal(p.w.document.querySelector("#world-auth").open, false);
     p.click("#my-wardrobe");
     await p.settle();
@@ -631,7 +642,7 @@ test("web drag pans without walking or sending commands, including a drag back t
     p.close();
   }
 });
-test("web wheel, reset and locate controls change only the local camera", async () => {
+test("web wheel zoom stays local with no zoom controls in atlas mode", async () => {
   const p = await page(true);
   try {
     p.click("#join");
@@ -655,10 +666,8 @@ test("web wheel, reset and locate controls change only the local camera", async 
     await p.advance(32);
     assert.ok(e.defaultPrevented);
     assert.ok(p.camera().zoom > 1);
-    p.click("#camera-reset");
-    await p.advance(32);
-    assert.equal(p.camera().zoom, 1);
-    p.click("#camera-locate");
+    assert.equal(p.w.document.querySelector("#camera-reset"),null);
+    assert.ok(p.w.document.querySelector("#camera-locate").hidden);
     await p.advance(32);
     const view = { ...p.camera() };
     const up = p.w.document.querySelector("[data-move=up]");
@@ -697,12 +706,13 @@ test("web two-touch zoom and finger handoff never become a map action", async ()
       });
       canvas.dispatchEvent(e);
     };
+    const initialZoom=p.camera().zoom;
     finger("pointerdown", 300, 300, 1);
     finger("pointerdown", 400, 300, 2);
     finger("pointermove", 250, 300, 1);
     finger("pointermove", 450, 300, 2);
     await p.advance(32);
-    assert.equal(p.camera().zoom, 2);
+    assert.equal(p.camera().zoom, initialZoom*2);
     finger("pointerup", 450, 300, 2);
     finger("pointermove", 260, 320, 1);
     finger("pointerup", 260, 320, 1);
@@ -718,6 +728,7 @@ test("web joystick steers locally, clamps the thumb, and releases even outside i
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-home"); await p.settle();
     const s = p.w.document.querySelector("#joystick");
     s.getBoundingClientRect = () => ({
       left: 0,
@@ -748,6 +759,7 @@ test("web joystick ignores a second finger and cancels on interruption or openin
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-home"); await p.settle();
     const s = p.w.document.querySelector("#joystick");
     s.getBoundingClientRect = () => ({
       left: 0,
@@ -773,52 +785,54 @@ test("web joystick ignores a second finger and cancels on interruption or openin
     p.close();
   }
 });
-test("town guide pages stay compact and viewing a place does not teleport the player", async () => {
-  const p = await page(true);
+test("the atlas opens each venue as a shared room and a return restores the atlas",async()=>{
+  const p=await page(true);
   try {
     p.click("#join");
     await p.settle();
+    await p.advance(32);
+    assert.equal(p.self(),undefined);
+    assert.ok(p.w.document.querySelector("#joystick").hidden);
+    const canvas=p.w.document.querySelector("#town");
+    pointer(p.w,canvas,"pointerdown",400,300);
+    pointer(p.w,canvas,"pointermove",460,340);
+    pointer(p.w,canvas,"pointerup",460,340);
+    await p.advance(32);
+    const view={...p.camera()};
+    p.click("#camera-places");
+    assert.equal(p.w.document.querySelectorAll("[data-place]").length,21);
+    p.click('[data-place="park"]');
+    await p.settle();
+    await p.advance(32);
+    assert.ok(p.calls.some(c=>c.url.endsWith("/enter") && c.body.room==="place:park"));
+    assert.equal(p.w.document.querySelector("#scene-name").textContent,"风铃公园");
+    assert.equal(p.self().x,14);
+    assert.equal(p.w.document.querySelector("#joystick").hidden,false);
+    p.click("#interact");
+    await p.settle();
+    assert.match(p.w.document.querySelector("#dialog-subtitle").textContent,/公园管理员/);
+    p.w.document.querySelector("#world-dialog").close();
     p.click("#go-city");
     await p.settle();
     await p.advance(32);
-    const before = JSON.stringify(p.self());
-    p.click("#camera-places");
-    assert.equal(p.w.document.querySelectorAll(".town-place-row").length, 4);
-    const park = [...p.w.document.querySelectorAll(".town-place-row")].find(
-      (row) => row.textContent.includes("风铃公园"),
-    );
-    [...park.querySelectorAll("button")]
-      .find((b) => b.textContent === "查看")
-      .click();
-    await p.settle();
-    await p.advance(32);
-    assert.ok(p.camera().zoom > 1);
-    assert.equal(JSON.stringify(p.self()), before);
-    p.click("#camera-places");
-    [...p.w.document.querySelectorAll(".town-place-row")]
-      .find((row) => row.textContent.includes("风铃公园"))
-      .querySelector(".primary")
-      .click();
-    await p.settle();
-    await p.advance(160 * 140);
-    assert.equal(
-      p.w.document.querySelector("#dialog-title").textContent,
-      "风铃公园",
-    );
-  } finally {
-    p.close();
-  }
+    assert.deepEqual(p.camera(),view);
+    assert.equal(p.self(),undefined);
+  } finally { p.close(); }
 });
-test('entering town focuses self once, while subsequent walking and sync preserve a panned camera',async()=>{
- const p=await page(true);try{
-  p.click('#join');await p.settle();p.click('#go-city');await p.settle();await p.advance(32);
-  assert.ok(p.camera().zoom>=6);assert.equal(p.camera().cx,21-32);assert.equal(p.camera().cy,(21+32)/2);
-  const canvas=p.w.document.querySelector('#town');pointer(p.w,canvas,'pointerdown',400,300);pointer(p.w,canvas,'pointermove',460,340);pointer(p.w,canvas,'pointerup',460,340);await p.advance(16);
-  const view={...p.camera()};const b=p.w.document.querySelector('[data-move="left"]');b.dispatchEvent(new p.w.Event('pointerdown',{bubbles:true,cancelable:true}));await p.advance(160);b.dispatchEvent(new p.w.Event('pointerup',{bubbles:true}));await p.poll();await p.advance(16);assert.deepEqual(p.camera(),view);
-  p.click('#go-home');await p.settle();p.click('#go-city');await p.settle();await p.advance(16);assert.equal(p.camera().cx,-11);
- }finally{p.close();}
-});
-
-test('returning home uses the original game surface and decoration changes mode without creating a second room',async()=>{
- const p=await page(true,{living:true});try{p.click('#join');await p.settle();const frame=p.w.document.querySelector('#cottage-frame'),src=frame.getAttribute('src');assert.equal(frame.parentElement.id,'game');assert.match(src,/live=1&owner=/);assert.ok(p.w.document.querySelector('#game').classList.contains('home-live'));assert.equal(p.w.document.querySelector('#world-cottage'),null);const messages=[];frame.contentWindow.postMessage=m=>messages.push(m);p.w.dispatchEvent(new p.w.MessageEvent('message',{source:frame.contentWindow,origin:'https://local.invalid',data:{type:'dollfit:cottage-ready'}}));p.click('#my-cottage');await p.settle();assert.equal(frame.getAttribute('src'),src);assert.ok(messages.some(m=>m.type==='dollfit:house-command'&&m.command==='edit'));assert.equal(p.w.document.querySelector('dialog[open]'),null);}finally{p.close();}
+test("home uses one surface with a contextual carry control and no global placement",async()=>{
+  const p=await page(true,{living:true});
+  try {
+    p.click("#join"); await p.settle();
+    p.click("#go-home"); await p.settle(); await p.advance(32);
+    assert.equal(p.w.document.querySelector("#cottage-frame"),null);
+    assert.equal(p.w.document.querySelector(".carry-controls").hidden,false);
+    assert.match(p.w.document.querySelector("#carry").textContent,/搬起/);
+    p.click("#carry"); await p.settle();
+    assert.equal(p.calls.at(-1).body.item_id,"reference-table");
+    assert.match(p.w.document.querySelector("#carry").textContent,/放下/);
+    p.click("#carry"); await p.settle();
+    const drop=p.calls.find(c=>c.url.endsWith("/furniture-drop")).body;
+    assert.equal(drop.item_id,"reference-table");
+    assert.ok(Number.isInteger(drop.x)&&Number.isInteger(drop.y));
+  } finally { p.close(); }
 });

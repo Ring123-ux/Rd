@@ -35,7 +35,7 @@ def read(jid,user):
 
 
 def view(job):
-    return {k:job.get(k) for k in ('id','status','error','profile_name','created_at','notes')}|{
+    return {k:job.get(k) for k in ('id','status','error','profile_name','profile_id','created_at','notes')}|{
         'images':{v:f'/api/social/world/avatar-media/{job["owner_id"]}/{job["id"]}/{v}' for v in VIEWS} if job['status']=='review' else {}}
 
 
@@ -50,7 +50,7 @@ def create(user,body,request_id):
     load_key()
     jid=uuid.uuid4().hex
     auth.reserve(user['id'],'avatar',request_id,jid)
-    job={'id':jid,'owner_id':user['id'],'profile_name':profile['name'],'created_at':time.time(),'status':'queued','error':'',
+    job={'id':jid,'owner_id':user['id'],'profile_id':body['profile_id'],'profile_name':profile['name'],'created_at':time.time(),'status':'queued','error':'',
          'notes':'请确认四方向、五官、发型和服饰；确认使用前不会公开。一次调用生成四方向，精细画质。'}
     path=JOBS/jid;path.mkdir(parents=True)
     for source,v in zip(paths,VIEWS):

@@ -556,3 +556,15 @@ page {
 .town-dock-home .town-dock-icon { background:#efd2df; }
 .town-setting-tabs{flex-wrap:wrap}.town-setting-tabs button{min-width:40%;flex:1}
 .town-weather { position:absolute; z-index:3; right:120rpx; top:20rpx; padding:9rpx 13rpx; border-radius:28rpx; color:#655a41; background:#fffaf0ef; font-size:22rpx; box-shadow:0 6rpx 24rpx #51423817; }
+
+.town-screen .town-camera{top:100rpx;right:18rpx;left:auto;transform:none;width:auto;display:flex;background:#fffdf9ef;border-radius:30rpx}
+.town-screen .town-camera button{font-size:24rpx;padding:0 18rpx}
+.town-carry{position:absolute;z-index:6;right:18rpx;bottom:calc(154rpx + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8rpx;background:#fffdf9ee;border:2rpx solid #fffdf9;border-radius:30rpx;box-shadow:0 8rpx 28rpx #49313422;padding:8rpx}
+.town-carry button{margin:0;min-height:66rpx;line-height:66rpx;font-size:24rpx;border-radius:22rpx}
+.town-screen .town-interact{bottom:calc(334rpx + env(safe-area-inset-bottom))}
+
+.town-screen .town-badge{max-width:405rpx;left:16rpx}
+.town-screen .town-neighbors{display:flex;gap:8rpx;right:14rpx}
+.town-screen .town-neighbors button{font-size:24rpx;padding:0 18rpx}
+.town-screen .town-venue{position:absolute;bottom:calc(436rpx + env(safe-area-inset-bottom));right:24rpx;font-size:26rpx;box-shadow:0 10rpx 26rpx #3c1b262b}
+.town-screen .town-dock{gap:0;padding-inline:4rpx}
