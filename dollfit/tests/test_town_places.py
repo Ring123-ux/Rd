@@ -24,13 +24,15 @@ def test_destinations_isolate_players_and_separate_arrivals(client):
         assert command(client,a,'enter',room='home:'+bob['id']).status_code == 403
 
 
-def test_carry_authority_and_persistence(client):
+def test_home_is_visit_only_and_rejects_obsolete_transport_commands(client):
     alice = account(client)
     a, state = join(client)
     room = state['room']
     data = dict(room=room, revision=state['visiting']['layout_revision'], item_id='reference-table')
-    assert command(client,a,'furniture-lift',**dict(data,item_id='default-1')).status_code == 400
-    assert command(client,a,'furniture-drop',**data,x=15,y=10).status_code == 400
+    original=state["visiting"]["room_layout"]
+    for verb in ("lift","drop","cancel"):
+        assert command(client,a,"furniture-"+verb,**data,x=15,y=10).status_code == 404
+    assert all("carrying" not in p for p in state["players"])
     with TestClient(cloud.app) as other:
         bob = account(other)
         b, _ = join(other)
@@ -39,26 +41,13 @@ def test_carry_authority_and_persistence(client):
         make_friends(client,alice,other,bob)
         visit = command(other,b,'enter',room=room).json()
         assert len({(p['x'],p['y']) for p in visit['players']}) == 2
-        result = command(other,b,'furniture-lift',**data)
-        assert result.status_code == 200, result.text[:200]
-        assert any(p['carrying']==data['item_id'] for p in command(client,a,'heartbeat').json()['players'])
-        assert command(client,a,'furniture-lift',**data).status_code == 400
-        assert command(other,b,'furniture-drop',**data,x=20,y=10).status_code == 400
-        assert command(other,b,'furniture-drop',**data,x=11,y=14).status_code == 400
-        result = command(other,b,'furniture-drop',**data,x=15,y=10)
-        assert result.status_code == 200, result.text[:200]
-        assert command(other,b,'furniture-lift',**data).status_code == 400
-        data['revision'] += 1
-        assert command(other,b,'furniture-lift',**data).status_code == 200
-        assert command(other,b,'furniture-cancel',**data).status_code == 200
-        assert command(other,b,'furniture-lift',**data).status_code == 200
-        assert settings(client,access='private').status_code == 200
-        assert command(other,b,'furniture-drop',**data,x=13,y=12).status_code == 403
-        assert command(other,b,'heartbeat').json()['ejected']
-        new_token, new = join(client)
-        assert len(new['players']) == 1
-        layout = new['visiting']['room_layout']
-        item = next(i for i in layout['items'] if i['id']==data['item_id'])
-        assert (item['x'],item['y'])==(15,10)
-        item.update(x=13,y=12)
-        assert command(client,new_token,'room-save',layout=layout,revision=data['revision']).status_code==400
+        for verb in ("lift","drop","cancel"):
+            assert command(other,b,"furniture-"+verb,**data,x=15,y=10).status_code == 404
+        assert command(other,b,"room-save",layout=original,revision=data["revision"]).status_code == 403
+        assert settings(client,access="private").status_code == 200
+        assert command(other,b,"heartbeat").json()["ejected"]
+        new_token,new=join(client)
+        assert new["visiting"]["room_layout"]==original
+        table=next(i for i in original["items"] if i["id"]==data["item_id"])
+        table.update(x=15,y=10)
+        assert command(client,new_token,"room-save",layout=original,revision=data["revision"]).status_code==400

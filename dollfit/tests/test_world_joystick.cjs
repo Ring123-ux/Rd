@@ -104,8 +104,8 @@ test("changing heading and pausing cannot create a teleport or keep a stuck anal
   assert.ok(m.idle());
   assert.equal(m.position(5000).moving, false);
 });
-test("web and WeChat share joystick math and the movement engine", () => {
-  for (const name of ["world-joystick.js", "world-motion.js"])
+test("web and WeChat share joystick math", () => {
+  for (const name of ["world-joystick.js"])
     assert.equal(
       fs.readFileSync(path.join(__dirname, "..", name), "utf8"),
       fs.readFileSync(

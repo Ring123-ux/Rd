@@ -132,12 +132,5 @@
     const art = artwork(g);
     for (const outline of g.reference.foreground) imageAt(ctx,image,art,outline);
   }
-  function held(ctx, item, images, x, y, size) {
-    const f = Atlas.frames[item.type];
-    if (!f) return;
-    const scale = size*.58/Math.max(f[3],f[4]);
-    const w=f[3]*scale, h=f[4]*scale;
-    drawSprite(ctx,images,item.type,x-w/2,y-h,w,h);
-  }
-  return { required, shell, furniture, originalFurniture, foreground, thumbnail, held };
+  return { required, shell, furniture, originalFurniture, foreground, thumbnail };
 });

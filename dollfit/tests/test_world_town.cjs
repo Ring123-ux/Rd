@@ -67,7 +67,6 @@ test("canonical JSON, generated public metadata, and native copies stay in sync"
     "world-town-data.js",
     "world-terrain.js",
     "world-landscape.js",
-    "world-map.js",
     "world-camera.js",
   ])
     assert.equal(

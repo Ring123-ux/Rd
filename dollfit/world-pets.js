@@ -43,13 +43,10 @@
       for (const player of players) {
         const x = player.drawX ?? player.x,
           y = player.drawY ?? player.y;
-        const targets = [
-          [0, 1],
-          [1, 0],
-          [0, -1],
-          [-1, 0],
-          [0, 0],
-        ]
+        // Rest beside the owner, leaving both feet visible at the usual camera angle.
+        const flat = s.room.startsWith("place:");
+        const sides = flat ? [[3,0],[-3,0],[2,-1],[-2,-1]] : [[1,-1],[-1,1]];
+        const targets = [...sides, [0,-1],[-1,0],[1,0],[0,1],[0,0]]
           .map(([a, b]) => [Math.floor(x + 0.5) + a, Math.floor(y + 0.5) + b])
           .filter((p) => map.walkable(s.room, ...p));
         if (!targets.length) continue;
@@ -63,8 +60,11 @@
           actors.set(player.user.id, actor);
         }
         let at = actor.advance(now);
-        if (due && Math.hypot(at.x - x, at.y - y) > 1.5) {
-          const target = targets.sort(
+        if (due && (Math.hypot(at.x - x, at.y - y) > (flat ? 3.6 : 1.9) ||
+          Math.hypot(at.x - x, at.y - y) < 1.1)) {
+          const beside = targets.filter(([tx,ty]) => flat
+            ? Math.abs(tx - x) >= 1.8 : Math.abs(tx - x - (ty - y)) > 1.3);
+          const target = (beside.length ? beside : targets).sort(
             (a, b) =>
               Math.hypot(a[0] - at.x, a[1] - at.y) -
               Math.hypot(b[0] - at.x, b[1] - at.y),

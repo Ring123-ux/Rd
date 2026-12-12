@@ -36,7 +36,7 @@
     if (seconds > 1.7) return {fromX:next.x,fromY:next.y,x:next.x,y:next.y,at:now,duration};
     return {fromX:origin.x,fromY:origin.y,x:next.x,y:next.y,at:now,duration};
   }
-  function create(s) {
+  function create(s, pace = () => 1) {
     let room,
       x,
       y,
@@ -128,6 +128,7 @@
       const v = input();
       if (v) {
         face(v.vx, v.vy);
+        remaining *= pace(v.vx, v.vy, SPEED);
         const result = Collision.move(
           open,
           [x, y],
@@ -150,7 +151,8 @@
             continue;
           }
           face(dx, dy);
-          const amount = Math.min(d, remaining),
+          const rate = pace(dx / d, dy / d, SPEED),
+            amount = Math.min(d, remaining * rate),
             p =
               amount === d
                 ? to
@@ -162,7 +164,7 @@
           [x, y] = p;
           record(p);
           moving = true;
-          remaining -= amount;
+          remaining -= amount / rate;
           if (amount === d) queue.shift();
         }
       }

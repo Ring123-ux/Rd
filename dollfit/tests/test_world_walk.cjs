@@ -1,0 +1,94 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Walk = require("../world-walk");
+const Motion = require("../world-motion");
+const MapView = require("../world-map");
+
+const plain = (x,y) => [x*40, y*40];
+const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, a+" vs "+b);
+const player = {user:{id:"a"}, x:1,y:2,direction:"right",moving:true};
+
+test("the planted shoe is fixed on the ground in all directions, including diagonals", () => {
+  for (const [vx,vy,direction] of [[1,0,"right"],[-1,0,"left"],[0,1,"down"],[0,-1,"up"],[.7,.7,"down"],[-1,.38,"left"]]) {
+    const step=Walk.create();
+    let prior;
+    let planted=0;
+    const lifts = [0,0];
+    for(let i=0;i<130;i++){
+      const x = 1 + vx*i*.02, y = 2 + vy*i*.02;
+      const state = step({...player,x,y,direction},"park",plain,120,100+i*16);
+      const next = state.legs.map((l,j) => {
+        if(l.swing) { lifts[j]=Math.max(lifts[j],l.lift); return null; }
+        near(l.lift,0);near(l.pitch,0);
+        const point = [x*40+l.x/2,y*40+l.y/2];
+        if(prior?.[j] && state.weight===1 && i>8) {
+          near(point[0],prior[j][0]); near(point[1],prior[j][1]);planted++;
+        }
+        return point;
+      });
+      assert.ok(next.some(Boolean));prior=next;
+    }
+    assert.ok(planted>95);
+    assert.ok(lifts.every(l=>l>14));
+  }
+});
+
+test("phase follows distance at 30, 60 and 120 Hz, independent of camera pan and zoom", () => {
+  for(const hz of [30,60,120]){
+    const step=Walk.create();
+    let s;
+    for(let i=0;i<=hz;i++){
+      const zoom=1+i/hz;
+      s=step({...player,x:1+i/hz},"park",(x,y)=>[zoom*x*40+i,y*zoom*40-i],120*zoom,1000+i*1000/hz);
+    }
+    near(s.phase,(.25+80/Walk.cycle)%1);
+    const stopped=step({...player,x:2},"park",plain,120,2050);
+    near(stopped.phase,s.phase);
+  }
+});
+
+test("stop, teleport, reduced motion and scene changes return to an even stance",()=>{
+  const step=Walk.create();
+  const idle = s => {
+    near(s.weight,0);
+    for (const l of s.legs) {near(l.lift,0);near(l.travel,0);near(l.arm,0);}
+  };
+  idle(step(player,"room",plain,120,100));
+  const moving=step({...player,x:1.4},"room",plain,120,200);
+  assert.ok(moving.weight>0);
+  idle(step({...player,user:{id:"b"}},"room",plain,120,200));
+  idle(step({...player,x:1.4,moving:false},"room",plain,120,330));
+  idle(step({...player,x:13},"room",plain,120,360));
+  idle(step(player,"other",plain,120,380));
+  idle(step({...player,x:1.1},"other",plain,120,0));
+});
+
+test("knees bend, the advancing boot rolls to land and arms oppose each leg",()=>{
+  const start=Walk.pose("right",0,1), mid=Walk.pose("right",.25,1);
+  for(const l of start.legs) assert.ok(l.travel*l.arm < 0);
+  const foot=mid.legs[1];
+  assert.ok(foot.kneeX > Math.max(foot.x,foot.hipX)+5);
+  assert.ok(foot.lift>10);
+  assert.ok(Walk.pose("right",.125,1).legs[1].pitch > 0);
+  assert.ok(Walk.pose("right",.375,1).legs[1].pitch < 0);
+});
+
+test("zoom limits cadence on keyboard, joystick and routes without altering collision rules",()=>{
+  for(const project of [plain,(x,y)=>[190*x-200*y,90*x+126*y]]){
+    for(const [x,y] of [[0,1],[1,0],[.6,.8]]) {
+      const rate=Walk.pace(project,100,x,y,6.25);
+      const [a,b]=project(x,y);
+      assert.ok(rate>0 && rate<=1);
+      assert.ok(Math.hypot(a,b/Walk.depthScale)*rate*6.25*2.4/Walk.cycle<=1.851);
+    }
+  }
+  const room="home:gait";
+  MapView.configure(room,{items:[],wall:"cream",floor:"oak"});
+  for(const mode of ["keyboard","stick","tap"]){
+    const m=Motion.create({room,x:5,y:5},()=>.5);
+    if(mode==="keyboard")m.press("right",0);
+    if(mode==="stick")m.steer(1,0,1,0);
+    if(mode==="tap")assert.ok(m.route([7,5],0));
+    near(m.advance(80).x,5.25);
+  }
+});

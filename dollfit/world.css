@@ -1411,8 +1411,8 @@ dialog::backdrop {
 #game{inset:var(--top-bar) 0 var(--bottom-bar);isolation:isolate;background:#faf2e6}
 #game[data-view=place]::before{content:"";position:absolute;inset:-26px;background:var(--scene-art) center/cover;filter:blur(22px) brightness(.72);z-index:-1}
 #game.welcome>:is(.scene-badge,.camera-controls,#presence,.map-caption),#game .move-pad,
-#game.editing .carry-controls,#game [hidden]{display:none!important}
-#game .scene-badge,#game .camera-controls,#game .presence-pill,#game .carry-controls,#interact{
+#game [hidden]{display:none!important}
+#game .scene-badge,#game .camera-controls,#game .presence-pill,#interact{
   border-radius:18px;box-shadow:0 6px 22px #432a2023;border:1px solid #fffaf2;background:var(--glass);
   backdrop-filter:blur(12px);color:#513b3d
 }
@@ -1421,10 +1421,7 @@ dialog::backdrop {
 #game .camera-controls{top:16px;right:18px;padding:4px;gap:1px}
 #game .camera-controls button{padding:5px 14px;font-weight:600}
 #game .presence-pill{top:75px;right:18px;padding:6px 14px}
-#game .carry-controls{display:flex;flex-wrap:wrap;gap:6px;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:5px;z-index:3}
-#game .carry-controls button {padding:8px 13px;min-height:42px;font-size:14px;white-space:nowrap}
 #game #art-retry {position:absolute;top:22%;left:50%;transform:translateX(-50%);z-index:6}
-#game:has(.carry-controls:not([hidden])) .map-caption {display:none}
 #game .map-caption {bottom:12px;padding:5px 14px;color:#51433b;background:#fffdf9ed;pointer-events:none}
 #game #intro{padding:clamp(22px,4vw,42px);background:linear-gradient(135deg,#fffcf9f7,#fffaf1f5);backdrop-filter:blur(18px);border-radius:30px}
 #intro h1{line-height:1.24;color:#50343b}
@@ -1456,10 +1453,7 @@ dialog::backdrop {
  #game .camera-controls{top:10px;right:8px;padding:2px}
  #game .camera-controls button{min-height:36px;padding-inline:8px;font-size:13px}
  #game .presence-pill{top:59px;right:8px;font-size:11px;padding:4px 8px}
- #game .carry-controls{left:auto;right:8px;transform:none;bottom:12px;flex-direction:column;max-width:53vw}
- #game .carry-controls button{min-height:37px;font-size:13px;padding:6px 9px}
  #game #interact{bottom:18px;right:10px;max-width:49vw;padding:9px}
- #game:has(.carry-controls:not([hidden])) #interact{bottom:115px}
  .place-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .resident-card{gap:10px;padding:12px}.resident-card p{font-size:14px}
 }
@@ -1468,10 +1462,8 @@ dialog::backdrop {
  .world-dock button{flex-direction:row;gap:2px;min-height:38px}
  #intro{max-height:94%;overflow:auto}
  #game .scene-badge small,#game .map-caption{display:none}
- #game .carry-controls{bottom:6px;flex-direction:row}
 }
 
-body:has(.carry-controls:not([hidden])) .toast{top:calc(var(--top-bar) + 104px);bottom:auto;width:max-content;max-width:86vw}
 
 .world-dock button {min-width:0;position:relative;gap:8px}
 .world-dock svg {width:23px;height:23px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}

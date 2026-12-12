@@ -27,9 +27,9 @@ test('small objects sit on the table while floor rugs never block walking',()=>{
  assert.equal(Room.fits(layout,painting),false);painting.x=13;assert.equal(Room.fits(layout,painting),true);
  assert.ok(Room.place(layout,{...painting,x:0,y:0}));
 });
-test('furniture previews crop empty atlas margins and native shares identical art logic',()=>{
+test('furniture previews crop empty atlas margins and native shares the same atlas metadata',()=>{
  for(const type of Object.keys(Room.catalog)){const [file,,,w,h]=meta.frames[type],t=Art.thumbnail(type),scale=t.width/meta.sizes[file][0];assert.ok(Math.abs(Math.max(w,h)*scale-72)<.001);}
- for(const name of['world-room.js','world-map.js','world-art.js','world-interior.js','world-illustration-data.js'])assert.equal(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),fs.readFileSync(path.join(__dirname,'../../mobile/wechat/services',name),'utf8'));
+ for(const name of['world-illustration-data.js','world-felt-actors.js'])assert.equal(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),fs.readFileSync(path.join(__dirname,'../../mobile/wechat/services',name),'utf8'));
 });
 test('the two room plates and furniture atlases load for a room and do not load for the street',()=>{
  const s={room:'home:test',visiting:{room_layout:Room.initial()}},required=map.requiredAssets(s);

@@ -419,7 +419,7 @@
   function nearby(s, preferred) {
     if (!s.room.startsWith("home:")) return [];
     const items = s.visiting?.room_layout?.items || initial().items;
-    return items.filter(i => distance(i,s.x,s.y) <= 2.25 && !s.players.some(p=>p.carrying===i.id))
+    return items.filter(i => distance(i,s.x,s.y) <= 2.25)
       .sort((a,b) => Number(b.id===preferred)-Number(a.id===preferred) ||
         Number(!catalog[a.type].height)-Number(!catalog[b.type].height) ||
         distance(a,s.x,s.y)-distance(b,s.x,s.y));

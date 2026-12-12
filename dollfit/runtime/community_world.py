@@ -62,8 +62,6 @@ def init():
         guestbook.init(conn)
         houses.init(conn)
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
-        if 'carrying' not in columns:
-            conn.execute("ALTER TABLE world_presence ADD COLUMN carrying TEXT NOT NULL DEFAULT ''")
         if 'motion_sequence' not in columns:
             conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
         for name in ('precise_x', 'precise_y'):
@@ -208,7 +206,6 @@ def relocate(conn, viewer, room, neighborhood=0):
                     x,y = point
                     break
         remember_street(conn, viewer)
-    conn.execute("UPDATE world_presence SET carrying='' WHERE user_id=?", (viewer,))
     conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?',
                  (room, neighborhood, x, y, time.time(), time.time(), viewer))
 
@@ -264,7 +261,7 @@ def snapshot(conn, user, client_id):
             continue
         if layout and p['user_id'] != viewer and not can_visit(conn, p['user_id'], target):
             continue
-        players.append({'carrying': p['carrying'], **{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin', 'avatar_style')},
+        players.append({**{k: p[k] for k in ('x', 'y', 'direction', 'outfit', 'hair', 'skin', 'avatar_style')},
                         'fx': p['precise_x'] if p['precise_x'] is not None else p['x'],
                         'fy': p['precise_y'] if p['precise_y'] is not None else p['y'],
                         'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
@@ -351,52 +348,6 @@ def nearby(me, item):
                       max(0,item['y'] - y, y - item['y'] - h + 1)) <= 2.25
 
 
-def handle_furniture(conn, user, body, action):
-    # Serialized by write()'s BEGIN IMMEDIATE. The original position stays reserved
-    # until a valid drop; leaving, timing out or cancelling loses no furniture.
-    viewer, client_id = user['id'], body.get('client_id')
-    me = current(conn, viewer, client_id)
-    room = me['room']
-    if not room.startswith('home:') or body.get('room') != room:
-        raise PermissionError('请先进入相应的小家。')
-    owner = home(conn, room[5:])
-    if not can_visit(conn, viewer, owner):
-        raise PermissionError('主人已关闭家门，或好友关系已变更。')
-    if action == 'furniture-cancel':
-        conn.execute("UPDATE world_presence SET carrying='' WHERE user_id=?", (viewer,))
-        return snapshot(conn, user, client_id)
-    if body.get('revision') != owner['layout_revision']:
-        raise ValueError('家具位置刚刚更新，请确认后再试。')
-    layout = rooms.load(owner)
-    item = next((i for i in layout['items'] if i['id'] == body.get('item_id')), None)
-    if not item:
-        raise ValueError('家具不在这间小屋。')
-    now = time.time()
-    conn.execute("UPDATE world_presence SET carrying='' WHERE room=? AND seen<=?", (room,now-TTL))
-    if action == 'furniture-lift':
-        if not nearby(me,item):
-            raise ValueError('再走近这件家具一点。')
-        if me['carrying'] or conn.execute('SELECT 1 FROM world_presence WHERE room=? AND carrying=?',
-                                          (room,item['id'])).fetchone():
-            raise ValueError('手里已有家具，或这件家具正在搬动中。')
-        conn.execute('UPDATE world_presence SET carrying=?,seen=? WHERE user_id=?',(item['id'],now,viewer))
-    else:
-        if me['carrying'] != item['id'] or now - me['seen'] >= TTL:
-            raise ValueError('请先走近并搬起这件家具。')
-        # No owner id, replacement layout, permissions or other attributes from a guest.
-        item.update(x=integer(body.get('x'),1,rooms.WIDTH-2), y=integer(body.get('y'),1,rooms.HEIGHT-2))
-        if not nearby(me,item):
-            raise ValueError('只能放在自己身边。')
-        occupied = [p for r in conn.execute('SELECT * FROM world_presence WHERE room=? AND seen>?',(room,now-TTL))
-                    for p in physics.cells(r['precise_x'] if r['precise_x'] is not None else r['x'],
-                                           r['precise_y'] if r['precise_y'] is not None else r['y'])]
-        value = rooms.validate(layout, occupied)
-        conn.execute('UPDATE world_homes SET layout=?,layout_revision=layout_revision+1 WHERE owner_id=?',
-                     (json.dumps(value,ensure_ascii=False), owner['owner_id']))
-        conn.execute("UPDATE world_presence SET carrying='',seen=? WHERE user_id=?", (now,viewer))
-    return snapshot(conn, user, client_id)
-
-
 def write(path, body, user, request_id):
     viewer = user['id']
     if path=='avatar-create':
@@ -446,8 +397,6 @@ def write(path, body, user, request_id):
             conn.execute('UPDATE world_homes SET avatar_job_id=?,avatar_style=? WHERE owner_id=?',
                          (jid,'profile' if jid else 'dress',viewer))
             return {'ok':True,'avatar_job_id':jid}
-        if path in ('furniture-lift', 'furniture-drop', 'furniture-cancel'):
-            return handle_furniture(conn, user, body, path)
         if path == 'room-save':
             current_room=current(conn,viewer,body.get('client_id'))
             if current_room['room']!='home:'+viewer:raise PermissionError('请回到自己的小家后布置，不能修改别人的房间。')
@@ -462,14 +411,9 @@ def write(path, body, user, request_id):
             for key, item in updated.items():
                 old = previous.get(key)
                 if old and any(item[k] != old[k] for k in ('x','y','type')):
-                    raise ValueError('走近家具，搬起来后再放下。')
+                    raise ValueError('已有家具的位置和类型不能修改。')
                 if not old and not nearby(current_room, item):
                     raise ValueError('请把新家具放在身边。')
-            for lift in conn.execute("SELECT carrying FROM world_presence WHERE room=? AND seen>? AND carrying<>''",
-                                     (current_room['room'],time.time()-TTL)):
-                key = lift['carrying']
-                if previous.get(key) != updated.get(key):
-                    raise ValueError('这件家具正在搬动中。')
             conn.execute('UPDATE world_homes SET layout=?,layout_revision=layout_revision+1 WHERE owner_id=?',(__import__('json').dumps(value,ensure_ascii=False),viewer))
             return describe(conn,viewer,home(conn,viewer),True)
         if path == 'join':
@@ -481,7 +425,7 @@ def write(path, body, user, request_id):
             remember_street(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
-                room=excluded.room,neighborhood=excluded.neighborhood,x=excluded.x,y=excluded.y,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL,carrying=excluded.carrying''',
+                room=excluded.room,neighborhood=excluded.neighborhood,x=excluded.x,y=excluded.y,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
                          (viewer, client_id, 'home:' + viewer, own_address['neighborhood'], *rooms.ENTRY, time.time(), time.time()))
             if body.get('room') == 'city':
                 neighborhood = body.get('neighborhood', own_address['neighborhood'])
@@ -527,9 +471,6 @@ def write(path, body, user, request_id):
             return {'ok': True}
         client_id = body.get('client_id')
         me = current(conn, viewer, client_id)
-        if me['carrying'] and me['seen'] <= time.time() - TTL:
-            conn.execute("UPDATE world_presence SET carrying='' WHERE user_id=?", (viewer,))
-            me = current(conn, viewer, client_id)
         if path == 'leave':
             conn.execute('DELETE FROM world_presence WHERE user_id=? AND client_id=?', (viewer, client_id))
             return {'ok': True}

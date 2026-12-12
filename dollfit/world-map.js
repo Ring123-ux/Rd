@@ -7,6 +7,7 @@
       require("./world-camera"),
       require("./world-terrain"),
       require("./world-collision"),
+      require("./world-walk"),
     );
   else
     root.DollTown = factory(
@@ -15,10 +16,11 @@
       root.DollTownCamera,
       root.DollTownTerrain,
       root.DollTownCollision,
+      root.DollWalk,
     );
 })(
   typeof window === "object" ? window : this,
-  function (Room, Art, Camera, Terrain, Collision) {
+  function (Room, Art, Camera, Terrain, Collision, Walk) {
     "use strict";
     const lots = Terrain.data.lots,
       shops = Terrain.data.shops;
@@ -136,7 +138,7 @@
         return houses.concat(places);
       }
       return layout(s.room)
-        .items.filter(i => !s.players?.some(p=>p.carrying===i.id))
+        .items
         .map((i) => {
           const [w, h] = Room.dimensions(i),
             edges = [];
@@ -178,22 +180,24 @@
     function projection(s, width, height, view) {
       return Camera.projection(s, width, height, view);
     }
+    const walkers = new WeakMap();
     function draw(ctx, s, width, height, opt = {}) {
+      if (!walkers.has(ctx)) walkers.set(ctx, Walk.create());
+      const gait = walkers.get(ctx);
       const g = projection(s, width, height, opt.camera),
         { u, v } = g,
         city = s.room === "city",
         place = places.get(s.room),
+        actorHeight = Math.max(76, Math.min(height * .38, u * (place ? 5.6 : 7.6))),
         home = !city && !place,
-        source = home && Room.withReference(
+        room = home && Room.withReference(
           opt.layout ||
           s.visiting?.room_layout ||
           s.home?.room_layout ||
           layout(s.room)),
-        lifted = (s.players||[]).filter(p=>p.carrying).map(p=>p.carrying),
-        room = home && lifted.length ? {...source,items:source.items.filter(i=>!lifted.includes(i.id))} : source,
         hits = [],
         entities = [];
-      if (home) configure(s.room, source);
+      if (home) configure(s.room, room);
       ctx.imageSmoothingEnabled = true;
       ctx.fillStyle = city ? "#f4eddb" : "#f9efe2";
       if (place && opt.transparentEdges) ctx.clearRect(0, 0, width, height);
@@ -335,13 +339,6 @@
         }
       } else {
         if (!Art.shell(ctx,room,g,opt.artImages)) label("正在载入房间…",width/2,height/2);
-        for (const item of source.items) {
-          if (lifted.includes(item.id)) plane(item.x,item.y,...Room.dimensions(item),.02,"#93644826","#876c4e88");
-        }
-        if (opt.landing) {
-          const p=opt.landing;
-          plane(p.x,p.y,...Room.dimensions(p),.03,"#a0e2ae96","#315b40");
-        }
         const exit=roomExit(s), [x,y]=g.project(...Room.door);
         hits.push({left:x-u*3,top:y-u*.3,right:x+u*1.8,bottom:y+u*4.3,point:exit});
         for (const i of room.items) {
@@ -365,10 +362,11 @@
       }
       for (const pet of city ? [] : opt.pets || [])
         entities.push({
-          depth: place ? pet.drawY+.2 : pet.drawX + pet.drawY + 1.4,
+          // A companion crossing a player's path should pass behind their boots.
+          depth: place ? pet.drawY-1 : pet.drawX + pet.drawY + .25,
           paint() {
             const [a, b] = g.project(pet.drawX + 0.5, pet.drawY + 0.5),
-            size = Math.max(34,u * 2.3);
+            size = Math.min(actorHeight*.39, Math.max(34,u * 2.3));
             const coat = {
               honey: ["#d0a570", "#f0d7b4"],
               cream: ["#eadcc7", "#fff6e8"],
@@ -442,63 +440,12 @@
                 (p.drawY ?? p.y) + 0.5,
               ),
               mine = p.user?.id === opt.myId,
-              size = Math.max(76, Math.min(height*.38,u * (place ? 5.6 : 7.6))),
-              bob =
-                p.moving && opt.time
-                  ? Math.sin(opt.time / 85) * size * 0.035
-                  : 0;
-            disc(a,b,size*.27,size*.053,"#613e2c3d");
-            const inHand = home && p.carrying && source.items.find(i=>i.id===p.carrying);
-            const view = {
-                down: "front",
-                up: "back",
-                left: "left",
-                right: "right",
-              }[p.direction || "down"],
-              img = (!p.avatar_style || p.avatar_style === "profile") && opt.images?.get(p.avatar_images?.[view]);
-            if (img)
-              ctx.drawImage(
-                img,
-                a - size * 0.4,
-                b - size + bob,
-                size * 0.8,
-                size,
-              );
-            else if (p.avatar_style === "custom" || !Art?.actor(ctx,(p.avatar_style === "overalls" ? "boy" : "girl") + "-" + view,
-              opt.artImages,a,b+bob,size,p.moving ? Math.sin((opt.time || 0)/75)*size*0.046 : 0)) {
-              const c = colors[p.outfit] || colors.rose,
-                hair = { brown: "#654638", black: "#453943", cream: "#b39461" }[p.hair] || "#654638",
-                skin = { peach: "#f5d6bd", tan: "#cda17e", cocoa: "#98735c" }[p.skin] || "#f5d6bd",
-                turn = view === "left" ? -0.11 : view === "right" ? 0.11 : 0,
-                stride = p.moving ? Math.sin((opt.time || 0) / 84) * 0.07 : 0;
-              const part = (x, y, rx, ry, color, lift = bob) =>
-                disc(a + x * size, b - y * size + lift, rx * size, ry * size, color);
-              for (const d of [-1, 1]) {
-                part(d * (0.116 + stride), 0.081 + Math.max(0, d * stride), 0.08, 0.055, "#604138", 0);
-                part(d * 0.211, 0.327 + d * stride, 0.083, 0.103, "#fff0df");
-                part(d * 0.23, 0.258 + d * stride, 0.039, 0.037, skin);
-              }
-              part(0, 0.294, 0.205, 0.17, c[1]);
-              part(0, 0.202, 0.219, 0.078, "#fff0df");
-              part(0, 0.228, 0.22, 0.064, c[0]);
-              part(0, 0.365, 0.093, 0.037, "#fff0df");
-              part(0, 0.632, 0.282, 0.256, hair);
-              part(-0.233, 0.575, 0.082, 0.139, hair);
-              part(0.233, 0.575, 0.082, 0.139, hair);
-              if (view !== "back") {
-                part(turn, 0.6, 0.21, 0.177, skin);
-                part(-0.095 + turn * 0.5, 0.756, 0.175, 0.082, hair);
-                part(0.111 + turn * 0.5, 0.737, 0.11, 0.062, hair);
-                for (const d of [-1, 1]) {
-                  part(turn + d * 0.073, 0.607, 0.021, 0.031, "#452f2b");
-                  part(turn + d * 0.132, 0.555, 0.032, 0.014, "#d2837c");
-                }
-              }
-              const ribbon = view === "left" ? 0.18 : -0.18;
-              part(ribbon - 0.049, 0.797, 0.064, 0.034, "#a4495e");
-              part(ribbon + 0.049, 0.807, 0.064, 0.034, "#c87484");
-              part(ribbon, 0.796, 0.035, 0.032, "#953b51");
-            }
+              size = actorHeight,
+              step = gait(p, s.room, g.project, size, opt.time || 0),
+              img = (!p.avatar_style || p.avatar_style === "profile") &&
+                opt.images?.get(p.avatar_images?.[step.view]);
+            disc(a,b,size*.24,size*.054,"#613e2c30");
+            Walk.draw(ctx, p, step, a, b, size, opt.artImages, img, colors[p.outfit] || colors.rose);
             hits.push({
               left: a - size * 0.4,
               right: a + size * 0.4,
@@ -506,16 +453,6 @@
               bottom: b,
               player: p,
             });
-            if (inHand) {
-              // Both hands support the object at chest height, matching the walking stride.
-              const elapsed = (opt.time || 0) - (opt.liftTimes?.get(p.user.id) ?? -500);
-              const raised = opt.time ? 1-Math.pow(1-Math.min(1,Math.max(0,elapsed/320)),3) : 1;
-              const lift = b - size*(.01 + raised*.14) + bob - Math.abs(Math.sin((opt.time||0)/180))*size*.018;
-              const skin={peach:"#f8d7b7",tan:"#cf936b",cocoa:"#9b6146"}[p.skin]||"#f8d7b7";
-              for (const side of [-1,1]) disc(a+side*.215*size,lift-.16*size,.072*size,.106*size,"#fff1da");
-              Art.held(ctx,inHand,opt.artImages,a,lift,size*.76);
-              for (const side of [-1,1]) disc(a+side*.18*size,lift-.095*size,.067*size,.058*size,skin);
-            }
             label((p.user?.display_name || "旅行者")+(mine?" · 我":""), a, b - size - 8,
               mine?"#fff9ee":"#36544feb",mine?"#783b4a":"#fff");
           },
@@ -563,6 +500,7 @@
       }
       return {
         ...g,
+        pace: (vx, vy, speed) => Walk.pace(g.project, actorHeight, vx, vy, speed),
         tile: u * 2,
         offsetX: g.ox,
         offsetY: g.oy,

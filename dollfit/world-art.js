@@ -60,26 +60,18 @@
       contactShadow(ctx,x,y-height*g.u,(w+h)*g.u*.34,(w+h)*g.u*.14);
     return Interior.furniture(ctx,i,g,images,x,y,height*Math.sqrt(1.5),w,h);
   }
-  function sprite(ctx, atlas, key, images, x, y, size, fitWidth, stride = 0) {
+  function sprite(ctx, atlas, key, images, x, y, size, fitWidth) {
     const frame = atlas?.frames[key], image = images?.get(atlas?.url);
     if (!frame || !image) return null;
     const [sx,sy,sw,sh] = frame;
     const scale = size / (fitWidth ? sw : sh);
     const width = sw * scale, height = sh * scale;
     const left = x - width / 2, top = y - height;
-    if (stride) {
-      // Animate the cloth and feet independently from the body so the feet lift
-      // while the world position remains the stable ground anchor.
-      const legs = Math.max(1, Math.round(sh * 0.18));
-      const half = Math.floor(sw / 2);
-      ctx.drawImage(image,sx,sy,sw,sh-legs,left,top,width,(sh-legs)*scale);
-      ctx.drawImage(image,sx,sy+sh-legs,half,legs,left+stride,top+(sh-legs)*scale-Math.max(0,stride),half*scale,legs*scale);
-      ctx.drawImage(image,sx+half,sy+sh-legs,sw-half,legs,left+half*scale-stride,top+(sh-legs)*scale-Math.max(0,-stride),(sw-half)*scale,legs*scale);
-    } else ctx.drawImage(image,sx,sy,sw,sh,left,top,width,height);
+    ctx.drawImage(image,sx,sy,sw,sh,left,top,width,height);
     return { left, top, right:left+width, bottom:y };
   }
-  function actor(ctx,key,images,x,y,height,stride=0) {
-    return sprite(ctx,Actors,key,images,x,y,height,false,stride);
+  function actor(ctx,key,images,x,y,height) {
+    return sprite(ctx,Actors,key,images,x,y,height,false);
   }
   function contactShadow(ctx, x, y, rx, ry) {
     if (!ctx.createRadialGradient) return;
@@ -104,6 +96,5 @@
     foreground: Interior.foreground,
     actor,
     thumbnail: Interior.thumbnail,
-    held: Interior.held,
   };
 });

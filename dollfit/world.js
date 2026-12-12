@@ -61,7 +61,8 @@
   };
   let previousStreet = null, returningToStreet = false;
   let extras;
-  const motion = DollTownMotion.create(state);
+  const motion = DollTownMotion.create(state, (vx, vy, speed) =>
+    geometry?.pace?.(vx, vy, speed) ?? 1);
   const companions = DollTownPets.create();
   const stick = $("#joystick");
   let stickPointer = null,
@@ -316,11 +317,6 @@
       visuals.set(p.user.id, DollTownMotion.peerSample(visuals.get(p.user.id),p,now));
     }
     const ids = new Set(next.players.map((p) => p.user.id));
-    for (const p of next.players) {
-      if (!p.carrying) liftTimes.delete(p.user.id);
-      else if (!liftTimes.has(p.user.id)) liftTimes.set(p.user.id, now);
-    }
-    for (const id of liftTimes.keys()) if (!ids.has(id)) liftTimes.delete(id);
     for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
     state = { ...next };
     for (const p of next.players)
@@ -355,7 +351,7 @@
   function advanceLocal(now) {
     if (state.room==="city") return;
     if (
-      !active || moveBusy ||
+      !active ||
       transitioning ||
       extras?.editing() ||
       document.querySelector("dialog[open]")
@@ -390,67 +386,7 @@
   function interpolate(p, now) {
     return DollTownMotion.peerPosition(p,now,reduced.matches);
   }
-  const liftTimes = new Map();
-  let reaction, preferredItem = "", moveBusy = false, landingPreview;
-  function furnitureState() {
-    if (!state.room.startsWith("home:")) return {};
-    const self = state.players.find(p=>p.user.id===myId());
-    const held = state.visiting?.room_layout?.items.find(i=>i.id===self?.carrying);
-    const choices = held ? [] : DollRoom.nearby(state,preferredItem);
-    const landing = held && DollRoom.landing(state,held,map.occupied(state.players));
-    return {held,choices,item:held||choices[0],landing};
-  }
-  function refreshCarry() {
-    const {held,item,choices,landing} = furnitureState();
-    landingPreview=landing;
-    $(".carry-controls").hidden = !active || !item || extras?.editing();
-    if (!item) return;
-    $("#carry").textContent = (held?"放下":"搬起")+" · "+DollRoom.catalog[item.type].name;
-    $("#carry-cancel").hidden = !held;
-    $("#carry-next").hidden = !!held || choices.length<2;
-  }
-  async function carry(cancel=false) {
-    if (!state.room.startsWith("home:") || transitioning || moveBusy || extras.editing()) return;
-    const {held,item,landing} = furnitureState();
-    if (!item) return;
-    if (held && !cancel && !landing) return toast("身边没有合适的空位，换个位置试试。");
-    stopJoystick();
-    motion.pause();
-    pendingPoint = destination = null;
-    const room = state.room, revision = state.visiting.layout_revision || 0;
-    const action = cancel?"cancel":held?"drop":"lift";
-    moveBusy = true;
-    try {
-      if(mode==="live"){
-        await command.catch(()=>{});
-        await tick(true);
-        if(room!==state.room || netOffline || !active) throw Error("请重新连接后再搬动家具。");
-        const next=await worldCall("furniture-"+action, {room, revision, item_id:item.id,
-          x:landing?.x, y:landing?.y});
-        if (state.room===room) useState(next,true);
-      } else {
-        if (held && !cancel) {
-          Object.assign(held,landing);
-          state.home.room_layout=state.visiting.room_layout;
-        }
-        state.players[0].carrying=held?"":item.id;
-        useState(state,true);
-      }
-      preferredItem=item.id;
-      toast(cancel?"已放回原处":held?"家具已放下":"搬好啦，走到空地后再按放下。");
-    } finally { moveBusy=false; refreshCarry(); }
-  }
-  $("#carry").onclick=()=>run($("#carry"),()=>carry());
-  $("#carry-cancel").onclick=()=>run($("#carry-cancel"),()=>carry(true));
-  $("#carry-next").onclick=()=>{
-    const {choices}=furnitureState();
-    if(choices?.length) {
-      const index=choices[0].id;
-      const nearby=DollRoom.nearby(state);
-      preferredItem=nearby[(nearby.findIndex(i=>i.id===index)+1)%nearby.length].id;
-      refreshCarry();
-    }
-  };
+  let reaction, preferredItem = "";
   function updateScene() {
     const city=state.room==="city", place=map.places.get(state.room), own=state.room==="home:"+myId();
     const game=$("#game");
@@ -463,20 +399,19 @@
     $("#camera-locate").hidden=stick.hidden;
     $("#leave-guest-note").hidden=!(mode==="live" && state.room.startsWith("home:") && !own && state.visiting?.allow_guestbook);
     $("#scene-name").textContent=city?"小衣镇 · 第 "+(state.neighborhood+1)+" 街区":place?.name || state.visiting?.title || "我的小家";
-    $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"走近家具就能搬动它":"好友小家 · 可以帮忙搬家具");
+    $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"打开衣柜看看今天的穿搭":"好友小家 · 欢迎来做客");
     const others=state.players.filter(p=>p.user.id!==myId()).length;
     $("#presence").textContent=netOffline?"离线 · 等待连接":mode!=="live"?"访客预览":city?"已连接":others?"同场 "+others+" 位娃友":"暂时只有你";
     $("#presence").hidden = city && !netOffline;
-    $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"走近家具搬动  ·  点门出发";
+    $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"点衣柜查看穿搭  ·  点门出发";
     const venue = TownEntry.stops[place?.id];
     $("#venue-action").hidden = !venue || !active;
     $("#venue-action").textContent = venue?.label || "";
     const near = active && !city ? map.nearest(state) : null;
-    $("#interact").hidden=!near || !!furnitureState().held;
+    $("#interact").hidden=!near;
     $("#interact span").textContent=near ? near.kind==="host" ? "与"+place.host.name+"交谈" : near.title : "互动";
     $("#go-city").setAttribute("aria-pressed",String(city));
     $("#go-home").setAttribute("aria-pressed",String(own));
-    refreshCarry();
   }
   async function bootstrap() {
     account = await api("bootstrap");
@@ -745,7 +680,6 @@
     if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   async function enter(room, neighborhood = state.neighborhood) {
-    if (moveBusy) return;
     if (room === "city" && state.room !== "city" && previousStreet && arguments.length<2) neighborhood = previousStreet.neighborhood;
     if (transitioning || (state.room === room && state.neighborhood === neighborhood && !returningToStreet)) return;
 
@@ -763,7 +697,7 @@
         y,
         visiting: room.startsWith("home:") ? state.home : null,
       };
-      next.players = [{ ...state.players[0], carrying:"", x: next.x, y: next.y }];
+      next.players = [{ ...state.players[0], x: next.x, y: next.y }];
       useState(next, true);
 
       return;
@@ -808,7 +742,7 @@
   }
   function route(to, point) {
     stopJoystick();
-    if (transitioning || state.room==="city" || moveBusy) return;
+    if (transitioning || state.room==="city") return;
     if (!motion.route(to, Date.now())) {
       toast("请点脚下的空地，或点角色互动。");
       return;
@@ -930,7 +864,7 @@
     if(point.kind==="animal" || point.kind==="host") return talk(point);
     if(point.kind==="furniture") {
       preferredItem=point.itemId;
-      refreshCarry();
+      toast(point.title);
       return;
     }
     if (point.placeId) return visitPlace(map.places.get("place:"+point.placeId));
@@ -1500,7 +1434,7 @@
         grid.append(l);
       }
       select("谁能进家", "access", h.access, [
-        ["friends", "好友可拜访并搬动家具"],
+        ["friends", "好友可拜访"],
         ["private", "仅自己"],
       ]);
       const palettes = [
@@ -1600,8 +1534,8 @@
         "地图只用来选地点。进场景后点空地行走，点人物或小动物互动。手机用摇杆，电脑可用方向键和 WASD。点镇地图离开。",
       ],
       [
-        "视角与搬家",
-        "拖动画面浏览，滚轮或双指缩放。在自己或好友家走近家具，点搬起，再走到空地，浅绿色表示落点。按放下完成，或放回原处。主人可在装扮里添置和收纳家具。",
+        "视角与小家",
+        "拖动画面浏览，滚轮或双指缩放。好友可以互访。屋主可在小家设置里添置、换色或收纳家具。",
       ],
       [
         "衣柜与书桌",
@@ -1766,7 +1700,7 @@
     });
   function tapMap(px, py) {
     if (!active || document.querySelector("dialog[open]")) return;
-    if (extras?.editing() || !geometry || moveBusy) return;
+    if (extras?.editing() || !geometry) return;
     const [x, y] = geometry.at(px, py),
       hit = geometry.hit?.(px, py);
     if (state.room==="city") {
@@ -1806,8 +1740,7 @@
       run(null, () => person(player.user.id));
       return;
     }
-    if(furnitureState().held) return route([x,y]);
-    if(hit?.itemId) { preferredItem=hit.itemId; refreshCarry(); }
+    if(hit?.itemId) preferredItem=hit.itemId;
     const point =
       hit?.point ||
       (hit?.itemId
@@ -1822,10 +1755,6 @@
             x < p.rect[0] + p.rect[2] &&
             y < p.rect[1] + p.rect[3],
         );
-    if (point?.kind==="furniture" && DollRoom.nearby(state).some(i=>i.id===point.itemId)) {
-      refreshCarry();
-      return;
-    }
     route(point ? [point.x, point.y] : [x,y],point);
     canvas.focus({ preventScroll: true });
   }
@@ -1917,7 +1846,7 @@
   };
   function beginDirection(direction) {
     stopJoystick();
-    if (transitioning || state.room==="city" || moveBusy) return;
+    if (transitioning || state.room==="city") return;
     pendingPoint = null;
     destination = null;
     motion.press(direction, Date.now());
@@ -1925,7 +1854,7 @@
   }
   window.addEventListener("keydown", (e) => {
     if (
-      !active || state.room==="city" || moveBusy ||
+      !active || state.room==="city" ||
       document.querySelector("dialog[open]") ||
       /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
     )
@@ -2000,7 +1929,7 @@
   stick.addEventListener("pointerdown", (e) => {
     if (
       stickPointer !== null ||
-      !active || state.room==="city" || moveBusy ||
+      !active || state.room==="city" ||
       transitioning ||
       extras?.editing() ||
       document.querySelector("dialog[open]") ||
@@ -2077,7 +2006,7 @@
         tile: r.width < 760 ? 29 : 35,
         time: reduced.matches ? 0 : now,
         target: destination,
-        reaction, liftTimes, landing:landingPreview,
+        reaction,
       });
       for (const url of map.requiredAssets(state, extras?.draft()))
         loadArtwork(url);
@@ -2211,7 +2140,7 @@
       }
     });
   extras = DollTownFeatures.mount({
-    nearbyItem: () => furnitureState().item,
+    nearbyItem: () => DollRoom.nearby(state,preferredItem)[0],
     getState: () => state,
     getAccount: () => account,
     ensure,

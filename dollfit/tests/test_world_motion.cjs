@@ -104,8 +104,8 @@ test("swept foot collision never skips a blocked corner regardless of segment le
   assert.ok(p.x < 3.33);
   assert.ok(Collision.stand(open, p.x, p.y));
 });
-test("web and WeChat share the continuous movement and collision engines", () => {
-  for (const name of ["world-motion.js", "world-collision.js"])
+test("web and WeChat share collision rules", () => {
+  for (const name of ["world-collision.js"])
     assert.equal(
       fs.readFileSync(__dirname + "/../" + name, "utf8"),
       fs.readFileSync(

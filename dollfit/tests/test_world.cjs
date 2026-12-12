@@ -130,9 +130,6 @@ async function page(signed = false, settings = {}) {
       };
       state.players[0] = { ...state.players[0], x: state.x, y: state.y };
       result = state;
-    } else if (url.endsWith("/furniture-lift") || url.endsWith("/furniture-drop")) {
-      state.players[0].carrying = url.endsWith("/furniture-lift") ? body.item_id : "";
-      result=state;
     } else if (url === "/api/social/world/settings") {
       Object.assign(home, body);
       result = home;
@@ -163,6 +160,7 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-terrain.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-collision.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "world-walk.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
   w.DollTown.draw = (ctx, s, width, height, options) => {
@@ -233,14 +231,11 @@ test("pathfinder routes across a venue and around home furniture without diagona
   assert.equal(map.walkable("city", 37, 41), false);
 });
 
-test("web and native town share the exact isometric renderer", () => {
-  assert.equal(
-    fs.readFileSync(path.join(root, "world-map.js"), "utf8"),
-    fs.readFileSync(
-      path.join(root, "../mobile/wechat/services/world-map.js"),
-      "utf8",
-    ),
-  );
+test("web town loads the walking rig before rendering players", () => {
+  const html = fs.readFileSync(path.join(root, "world.html"), "utf8");
+  assert.match(html, /world-felt-actors\.js[^]*world-walk\.js[^]*world-map\.js/);
+  assert.doesNotMatch(html, /carry-controls|搬起|放下家具/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, "world.js"), "utf8"), /furniture\/(lift|drop)|carrying/);
 });
 
 test("the real model library filters six preview cards and returns the chosen furniture to the room draft", async () => {
@@ -594,13 +589,8 @@ test("isometric projection converts ground cells without losing coordinates", ()
   map.configure("home:moved", layout);
   assert.equal(map.walkable("home:moved", 12, 3), false);
   assert.equal(map.walkable("home:moved", 20, 3), true);
-  assert.equal(
-    fs.readFileSync(path.join(root, "world-room.js"), "utf8"),
-    fs.readFileSync(
-      path.join(root, "../mobile/wechat/services/world-room.js"),
-      "utf8",
-    ),
-  );
+  assert.deepEqual(require("../world-room").catalog,
+    require("../../mobile/wechat/services/world-room").catalog);
 });
 const pointer = (w, target, type, x, y, id = 1) => {
   const e = new w.Event(type, { bubbles: true, cancelable: true });
@@ -819,20 +809,13 @@ test("the atlas opens each venue as a shared room and a return restores the atla
     assert.equal(p.self(),undefined);
   } finally { p.close(); }
 });
-test("home uses one surface with a contextual carry control and no global placement",async()=>{
+test("home no longer offers furniture transport",async()=>{
   const p=await page(true,{living:true});
   try {
     p.click("#join"); await p.settle();
     p.click("#go-home"); await p.settle(); await p.advance(32);
     assert.equal(p.w.document.querySelector("#cottage-frame"),null);
-    assert.equal(p.w.document.querySelector(".carry-controls").hidden,false);
-    assert.match(p.w.document.querySelector("#carry").textContent,/搬起/);
-    p.click("#carry"); await p.settle();
-    assert.equal(p.calls.at(-1).body.item_id,"reference-table");
-    assert.match(p.w.document.querySelector("#carry").textContent,/放下/);
-    p.click("#carry"); await p.settle();
-    const drop=p.calls.find(c=>c.url.endsWith("/furniture-drop")).body;
-    assert.equal(drop.item_id,"reference-table");
-    assert.ok(Number.isInteger(drop.x)&&Number.isInteger(drop.y));
+    assert.equal(p.w.document.querySelector(".carry-controls,#carry,#carry-next,#carry-cancel"),null);
+    assert.ok(!p.calls.some(c=>c.url.includes("furniture-")));
   } finally { p.close(); }
 });

@@ -125,7 +125,7 @@
               await U.worldCall("room-save", { layout: draft, revision });
               cancel();
               U.useState(await U.worldCall("heartbeat"), true);
-              U.toast("家具位置与墙地配色已保存。");
+              U.toast("小家装扮已保存。");
             },
             true,
           ),
@@ -196,8 +196,6 @@
             await U.enter("home:" + U.getAccount().user.id);
             if (U.getState().room !== "home:" + U.getAccount().user.id) return;
           }
-          if (U.getState().players.find(p=>p.user.id===U.getAccount().user.id)?.carrying)
-            throw Error("请先放下手里的家具。");
           $("#world-dialog").close();
           draft = clone(U.getState().visiting?.room_layout || R.initial());
           revision = U.getState().visiting?.layout_revision || 0;
