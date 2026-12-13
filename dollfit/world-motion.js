@@ -91,8 +91,11 @@
       const flat = room.startsWith("place:");
       const sx = flat ? vx : vx - vy,
         sy = flat ? vy : (vx + vy) / 2;
+      // Hysteresis prevents a lightly wobbling diagonal stick from rapidly
+      // swapping front and side artwork while the travel vector stays free.
+      const lateral = direction === "left" || direction === "right";
       direction =
-        Math.abs(sx) > Math.abs(sy)
+        Math.abs(sx) > Math.abs(sy) * (lateral ? .87 : 1.15)
           ? sx > 0
             ? "right"
             : "left"

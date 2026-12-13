@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>我的衣柜 · 娃衣小筑</title>
+  <link rel="stylesheet" href="closet.css?v=1">
+  <script src="closet.js?v=1" defer></script>
+</head>
+<body>
+  <main>
+    <h1>我的衣柜</h1>
+    <div id="toolbar">
+      <span id="count">正在打开衣柜…</span>
+      <button id="add" disabled>＋ 收衣服</button>
+    </div>
+    <p id="status" role="status" hidden></p>
+    <button id="retry" hidden>重新加载</button>
+    <form id="store" hidden>
+      <label class="upload"><span>＋ 选择衣服照片</span>
+        <img id="preview" alt="所选照片" hidden>
+        <input type="file" accept="image/jpeg,image/png,image/webp" id="photo" required>
+      </label>
+      <label>衣服名称<input id="name" required maxlength="40" placeholder="给这件衣服起个名字"></label>
+      <div><button id="cancel" type="button">取消</button><button id="save">收进衣柜</button></div>
+    </form>
+    <section id="empty" hidden>
+      <svg viewBox="0 0 180 142" fill="none" aria-hidden="true">
+        <ellipse cx="90" cy="133" rx="68" ry="5" fill="#f4ece4"/>
+        <g stroke="#a67763" stroke-width="4" stroke-linecap="round">
+          <path d="M28 131 40 18h100l12 113M22 33h136M23 131h14m106 0h14"/>
+          <path d="M83 33q0-13 10-7t-2 14v5l27 15H62l29-15" stroke-width="2"/>
+        </g>
+        <path d="m76 49-20 10-6 21 14 5 6-9-10 43q30 10 61 0l-10-43 6 9 14-5-7-21-20-10q-14 19-28 0Z" fill="#e7b9bc" stroke="#b97884" stroke-width="2"/>
+        <path d="m76 50 14 10 14-10q-4 20-14 11-10 9-14-11" fill="#fff7ed"/>
+        <path d="M68 85h45M64 114q26 8 53 0" stroke="#ffefe2" stroke-width="4"/>
+      </svg>
+      <p>收进第一件衣服吧</p>
+    </section>
+    <div id="grid"></div>
+    <dialog id="detail" aria-label="衣服照片">
+      <button aria-label="关闭照片">×</button>
+      <img alt=""><p></p>
+    </dialog>
+  </main>
+</body>
+</html>

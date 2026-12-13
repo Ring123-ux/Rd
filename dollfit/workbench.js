@@ -171,7 +171,7 @@ function useProfile(profile,{keepDraft=false}={}){
 async function loadProfile(id,options){
  useProfile(await api('profile/'+id),options);
 }
-async function bootstrap(){if(bootstrapRequest)return bootstrapRequest;bootstrapRequest=(async()=>{const b=await api('bootstrap');token=b.token;tripoFaceCounts=b.tripo_face_counts||[];measurementFields=b.measurement_fields||[];if(typeof accountState==='function')accountState(b);$('#tripo-base').value=b.tripo_base;const selector=$('#saved-profiles');selector.replaceChildren(el('option','新建娃娃档案'));selector.firstChild.value='';for(const p of b.profiles){const option=el('option',p.name);option.value=p.id;selector.append(option)}selector.value=profileDraftId||'';$('#api-status').textContent='合聚生图：'+(b.image_configured?'已配置':'尚未配置')+' · Tripo：'+(b.tripo_configured?'已配置':'尚未配置');return b})();try{return await bootstrapRequest}finally{bootstrapRequest=null}}
+async function bootstrap(){if(bootstrapRequest)return bootstrapRequest;bootstrapRequest=(async()=>{const b=await api('bootstrap');token=b.token;tripoFaceCounts=b.tripo_face_counts||[];measurementFields=b.measurement_fields||[];if(typeof accountState==='function')accountState(b);const selector=$('#saved-profiles');selector.replaceChildren(el('option','新建娃娃档案'));selector.firstChild.value='';for(const p of b.profiles){const option=el('option',p.name);option.value=p.id;selector.append(option)}selector.value=profileDraftId||'';return b})();try{return await bootstrapRequest}finally{bootstrapRequest=null}}
 async function refresh(){
  const previous=current;
  if(!previous)return;
@@ -297,10 +297,8 @@ $('#design-form').onsubmit=e=>{
   recordOutfit(job);
  });
 };
-$('#settings-link').onclick=e=>{e.preventDefault();$('#api-settings').showModal()};$('.dialog-close').onclick=()=>$('#api-settings').close();$('#settings-form').onsubmit=e=>e.preventDefault();
 setInterval(()=>{if(!busy)refresh().catch(e=>notify('连接暂时中断：'+e.message,true))},5000);
 
-$('#test-tripo').onclick=()=>action(async()=>{try{const d=await api('test-tripo',{probe_upload:true});const summary=d.provider==='seller'?'卖家服务鉴权成功 · 已使用 '+d.usage_count+' 次'+(d.expires_at?' · 有效期 '+d.expires_at:''):'Tripo官方鉴权成功 · 可用余额 '+d.balance;$('#api-status').textContent=summary;notify(summary+(d.input_source==='signed_links'?' · 四视图将通过短期授权链接交给3D服务':''))}catch(e){$('#api-status').textContent=e.message;throw e}});
 
 $('#import-open').onclick=()=>{
  if(!current){openProfile();notify('先保存娃娃档案，再导入这只娃娃的试穿图。');return}

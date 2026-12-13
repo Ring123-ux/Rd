@@ -43,7 +43,7 @@ function accountState(b) {
     ? "你好，" + (cloudUser.display_name || cloudUser.name)
     : b.test_entry ? "昵称进入 / 已有账号登录" : "登录 / 注册";
   logoutButton.hidden = !cloudUser;
-  $("#test-tripo").hidden = !cloudUser?.admin;
+
   updateButtons();
 }
 authButton.onclick = (e) => {

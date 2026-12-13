@@ -7,9 +7,9 @@
     <meta name="theme-color" content="#fffdf9" />
     <meta
       name="description"
-      content="在娃衣小筑认识娃友、发现穿搭灵感，收藏喜欢的设计，为自己的娃娃定制一件小衣裳。"
+      content="查看手作工作室，为自己的娃娃定制一件小衣裳。"
     />
-    <link rel="icon" href="assets/companion.svg"><title>小镇手作与穿搭 · 娃衣小筑</title>
+    <link rel="icon" href="assets/companion.svg"><title>小镇手作与定制 · 娃衣小筑</title>
     <link
       rel="preload"
       href="assets/fonts/atelier-ui.woff2"
@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="section-navigation.css?v=20261204-catalog" />
     <script defer src="studio-ui.js?v=20261127-studio"></script>
     <script defer src="atelier-preview.js?v=20261128-ux"></script>
-    <script defer src="atelier.js?v=20261212-hub"></script>
+    <script defer src="atelier.js?v=20261213-home1"></script>
     <script defer src="atelier-motion.js?v=20261128-ux"></script>
     <link rel="stylesheet" href="maison.css?v=20261212-hub">
   </head>
@@ -53,31 +53,12 @@
           <h1 id="hero-title">让喜欢，<span>有一件小衣裳。</span></h1>
           <p class="hero-description">
             <span class="description-long"
-              >认识同好，收藏穿搭，把想象中的衣服慢慢做出来。</span
+              >选一间喜欢的工作室，和作者商量布料与尺寸。</span
             ><span class="description-compact"
-              >认识娃友，发现穿搭与手作灵感。</span
+              >挑选工作室，定制一件新衣。</span
             >
           </p>
           <p class="hero-stats" id="hero-stats">精选风格示例，先逛逛再加入。</p>
-        </div>
-        <div class="hero-actions">
-          <span class="magnetic-shell"
-            ><button
-              id="new-look"
-              aria-describedby="hero-action-hint"
-              class="primary"
-              type="button"
-            >
-              分享一套穿搭
-            </button></span
-          ><button
-            id="new-doll"
-            aria-describedby="hero-action-hint"
-            type="button"
-          >
-            公开我的娃
-          </button>
-          <p id="hero-action-hint">随时浏览，登录后分享与收藏。</p>
         </div>
         <svg
           class="hero-flower"
@@ -106,22 +87,13 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">DOLLFIT · INSPIRATION</p>
-            <h2 id="section-title">娃娃名片</h2>
+            <h2 id="section-title">手作工作室</h2>
           </div>
-          <p id="section-description">从一张小名片，认识它的主人。</p>
+          <p id="section-description">为自己的娃娃挑选合适的手作作者。</p>
         </div>
         <nav class="tabs studio-tabs" aria-label="小镇服务">
-          <button type="button" data-section="dolls" aria-pressed="true">
-            娃娃名片</button
-          ><button type="button" data-section="looks" aria-pressed="false">
-            穿搭灵感</button
-          ><button type="button" data-section="makers" aria-pressed="false">
-            手作工作室</button
-          ><button type="button" data-section="requests" aria-pressed="false">
-            我的定制</button
-          ><button type="button" data-section="events" aria-pressed="false">
-            一起玩
-          </button>
+          <button type="button" data-section="makers" aria-pressed="true">手作工作室</button>
+          <button type="button" data-section="requests" aria-pressed="false">我的定制</button>
         </nav>
         <form id="studio-filters" class="studio-filters" hidden>
           <label>品牌<input name="brand" placeholder="品牌 / 自制作者" /></label
@@ -148,17 +120,11 @@
               aria-controls="studio-filters"
               aria-expanded="false"
             >
-              筛选与关注</button
-            ><label class="compact-check"
-              ><input id="only-following" type="checkbox" />只看关注</label
-            ><label class="compact-check" hidden
-              ><input id="only-saved" type="checkbox" />我的收藏</label
+              筛选</button
             >
           </div>
           <div class="creation-options">
-            <button id="recommend-dolls" type="button">
-              寻找同娃体 / 同风格</button
-            ><button id="section-create" type="button">＋ 公开娃娃名片</button
+            <button id="section-create" type="button" hidden>＋ 发起定制</button
             ><button id="my-workshop" type="button" hidden>
               编辑我的工作室
             </button>
@@ -197,7 +163,7 @@
         <span class="login-icon" aria-hidden="true">♡</span>
         <div>
           <h2>先认识一下，再一起玩。</h2>
-          <p>现在可看风格示例；登录后查看娃友作品、收藏穿搭和咨询定制。</p>
+          <p>登录后可以咨询定制、查看制作进度。</p>
         </div>
         <button class="primary" id="login-entry" type="button">
           登录 / 注册
@@ -205,13 +171,13 @@
       </aside>
       <footer class="studio-footer">
         <span>娃衣小筑 · 把喜欢慢慢做出来</span
-        ><span>分享之前，也记得尊重每位作者的心意。</span>
+        ><span>定制前请与作者确认尺寸与工期。</span>
       </footer>
       <noscript
         ><p class="feedback-card">
           互动功能需要 JavaScript。你仍可<a href="assets/atelier/garden.svg"
             >查看森系风格示意</a
-          >，或前往<a href="community.html">社区登录页</a>。
+          >，或前往<a href="index.html?login=1">首页登录</a>。
         </p></noscript
       >
     </main>

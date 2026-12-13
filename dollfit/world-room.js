@@ -42,12 +42,11 @@
       surface: 1.5228,
     },
     mailbox: {
-      name: "小小信箱",
+      name: "复古邮筒",
       w: 2,
       h: 2,
       height: 2,
       solid: true,
-      action: "mail",
       category: "objects",
     },
     sofa: {

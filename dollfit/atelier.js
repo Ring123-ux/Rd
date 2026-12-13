@@ -8,7 +8,7 @@ const preview = window.DollFitPreview || {
   dollCount: 0,
 };
 let account = { user: null, token: "", profiles: [] },
-  section = "dolls",
+  section = "makers",
   cursor = null,
   cards = [],
   editor,
@@ -21,21 +21,11 @@ let loadEpoch = 0,
   toastTimer,
   retryTask;
 const query = new URLSearchParams(location.search);
-const labels = {
-  dolls: "娃娃名片",
-  looks: "穿搭灵感",
-  makers: "手作工作室",
-  requests: "我的定制",
-  events: "一起玩",
-};
+const labels = { makers: "手作工作室", requests: "我的定制" };
 const descriptions = {
-  dolls: "从一张小名片，认识它的主人。",
-  looks: "把一套心动穿搭，留给下一次灵感。",
   makers: "找到懂你家娃体，也懂你喜欢的作者。",
-  requests: "尺寸、报价与进度，都好好留一份。",
-  events: "一起晒娃、选配色，分享制作的小进展。",
+  requests: "查看尺寸、报价和制作进度。",
 };
-
 function node(tag, text, className) {
   const value = document.createElement(tag);
   if (text !== undefined) value.textContent = text;
@@ -200,8 +190,7 @@ async function work(button, task) {
       const ownerId = account.user?.id;
       account = { ...account, user: null };
       cards = [];
-      $("#only-following").checked = $("#only-saved").checked = false;
-      updateAccount();
+          updateAccount();
       await load();
       openAuth("会话已过期，请重新登录", () => work(button, task), ownerId);
     } else if (!error.aborted)
@@ -280,9 +269,6 @@ function photos(container, paths, description = "服装细节") {
 }
 function filters() {
   const params = new URLSearchParams(new FormData($("#studio-filters")));
-  if ($("#only-following").checked) params.set("following", "1");
-  if ($("#only-saved").checked) params.set("saved", "1");
-  if (query.get("group_id")) params.set("group_id", query.get("group_id"));
   if (query.get("owner")) params.set("owner", query.get("owner"));
   return params;
 }
@@ -306,32 +292,11 @@ function updateAccount() {
   $("#header-account").textContent = account.user
     ? "你好，" + (account.user.display_name || account.user.name || "娃友")
     : "登录 / 注册";
-  $("#hero-action-hint").textContent = account.user
-    ? "为它记录一套新穿搭。"
-    : "随时浏览，登录后分享与收藏。";
-  $("#content-source").textContent = account.user
-    ? "来自娃友的真实发布；AI 设计稿与实物穿搭分别标注。"
-    : "功能与风格示例，非玩家发布与站内统计。";
+  $("#content-source").textContent = account.user ? "" : "当前展示风格示例，登录后可咨询手作作者。";
   document.body.classList.toggle("is-guest", !account.user);
 }
 function updateStats() {
-  if (!account.user) {
-    $("#hero-stats").textContent =
-      preview.lookCount + " 套风格示例 · " + preview.dollCount + " 个娃体参考";
-    return;
-  }
-  if (section === "looks") {
-    const authors = new Set(cards.map((item) => item.author.id));
-    $("#hero-stats").textContent =
-      "本页 " +
-      cards.length +
-      " 套穿搭 · " +
-      authors.size +
-      " 位发布者" +
-      (cursor ? " · 还有更多" : "");
-  } else
-    $("#hero-stats").textContent =
-      "你好，" + (account.user.name || "娃友") + " · 继续逛逛你的灵感小世界。";
+  $("#hero-stats").textContent = account.user ? "从挑选作者到确认衣服尺寸，在这里查看进度。" : "精选风格示例，先逛逛再加入。";
 }
 async function load(append = false) {
   const epoch = ++loadEpoch,
@@ -344,19 +309,19 @@ async function load(append = false) {
     let result;
     if (!account.user) {
       result = {
-        [section === "looks" ? "posts" : section]: preview.list(
+        [section]: preview.list(
           section,
           params,
         ),
         next: null,
       };
-    } else if (section === "looks") result = await api("social/feed?" + params);
+    }
     else if (section === "makers") {
       params.set("bodies", params.get("model") || "");
       result = await read("makers?" + params);
     } else result = await read(section + "?" + params);
     if (epoch !== loadEpoch || section !== requestedSection) return;
-    const incoming = result[section === "looks" ? "posts" : section] || [];
+    const incoming = result[section] || [];
     cards = append ? cards.concat(incoming) : incoming;
     cursor = result.next;
     $("#studio-more").hidden = !cursor;
@@ -373,7 +338,7 @@ async function load(append = false) {
   }
 }
 async function select(next, { scroll = false, initial = false } = {}) {
-  if (!labels[next]) return;
+  if (!Object.hasOwn(labels,next)) return;
   section = next;
   for (const control of document.querySelectorAll("[data-section]")) {
     if (control.tagName === "BUTTON")
@@ -388,25 +353,15 @@ async function select(next, { scroll = false, initial = false } = {}) {
   $("#section-title").textContent = labels[section];
   $("#section-description").textContent = descriptions[section];
   $("#studio-filters").hidden =
-    ["requests", "events"].includes(section) ||
+    section === "requests" ||
     document.body.dataset.filtersOpen !== "true";
-  $("#only-saved").parentElement.hidden = section !== "looks";
-  $("#only-following").parentElement.hidden = !["looks", "dolls"].includes(
-    section,
-  );
-  $("#toggle-filters").hidden = ["requests", "events"].includes(section);
+  $("#toggle-filters").hidden = section === "requests";
   $("#my-workshop").hidden = section !== "makers";
-  $("#recommend-dolls").hidden = section !== "dolls";
+
   $("#source-filter").hidden = section !== "looks";
   const create = $("#section-create");
   create.hidden = section === "makers";
-  create.textContent =
-    {
-      dolls: "＋ 公开娃娃名片",
-      looks: "＋ 分享穿搭",
-      requests: "＋ 发起定制",
-      events: "＋ 发起活动",
-    }[section] || "";
+  create.textContent = "＋ 发起定制";
   const url = new URL(location.href);
   url.searchParams.set("section", section);
   if (!initial) url.searchParams.delete("id");
@@ -458,27 +413,11 @@ function render() {
         ? "登录后查看自己的尺寸快照、作者报价与制作进度。"
         : !account.user
           ? "风格示例没有匹配项。登录后可看真实发布，也可以清除条件继续浏览。"
-          : {
-              dolls: "先给自己的娃娃做张名片吧。",
-              looks: "分享你的第一套穿搭，也许它会成为另一个人的灵感。",
-              makers: "手作作者可以在这里开放自己的工作室。",
-              requests: "喜欢的设计，可以从衣柜发起定制咨询。",
-              events: "约一次主题晒娃，或者请大家帮你选个配色。",
-            }[section];
+          : section === "makers" ? "手作作者可以在这里开放自己的工作室。" : "选择一位作者，发起定制咨询。";
     const controls = [
-      action(account.user ? "分享新灵感" : "登录 / 注册", () =>
+      action(account.user ? (section==="makers" ? "编辑工作室" : "发起定制") : "登录 / 注册", () =>
         account.user
-          ? openForm(
-              section === "dolls"
-                ? "doll"
-                : section === "events"
-                  ? "event"
-                  : section === "makers"
-                    ? "maker"
-                    : section === "requests"
-                      ? "brief"
-                      : "look",
-            )
+          ? openForm(section==="makers" ? "maker" : "brief")
           : openAuth("登录后查看真实作品与个人记录"),
       ),
     ];
@@ -486,7 +425,6 @@ function render() {
       controls.unshift(
         action("清除筛选", async () => {
           $("#studio-filters").reset();
-          $("#only-following").checked = $("#only-saved").checked = false;
           await load();
         }),
       );
@@ -499,88 +437,7 @@ function render() {
       tags = node("div", undefined, "chips"),
       actions = node("div", undefined, "tile-actions");
     let title, image, alt;
-    if (section === "dolls") {
-      title = item.name;
-      image = item.cover;
-      alt = title + " · " + item.model + " · 娃娃名片";
-      tags.append(chip(item.model), chip(item.style));
-      if (item.same_body) tags.append(chip("同娃体", true));
-      copy.append(
-        node(
-          "p",
-          item.preview
-            ? "公开名片功能示意"
-            : item.owner.display_name + "的娃娃",
-          "muted",
-        ),
-      );
-      actions.append(
-        action("认识它", () => openDetail("doll", item.id)),
-        action(item.followed ? "已关注" : "关注娃娃", async () => {
-          if (item.preview) {
-            openAuth("登录后关注真实娃娃名片");
-            return;
-          }
-          await write("follow", {
-            kind: "doll",
-            target_id: item.id,
-            followed: !item.followed,
-          });
-          await load();
-          toast(item.followed ? "已取消关注" : "已关注娃娃");
-        }),
-      );
-    } else if (section === "looks") {
-      title = item.text || "一套新穿搭";
-      image = item.photos[0];
-      alt =
-        title +
-        " · " +
-        (item.look?.style || "服装") +
-        " · " +
-        (item.preview
-          ? "风格示意图"
-          : item.author.display_name + "发布的完整穿搭");
-      tags.append(
-        chip(
-          item.preview
-            ? "风格示意"
-            : item.look?.source === "ai"
-              ? "AI 设计稿"
-              : "实物分享",
-          true,
-        ),
-      );
-      if (item.look?.model) tags.append(chip(item.look.model));
-      if (item.look?.style) tags.append(chip(item.look.style));
-      copy.append(node("p", item.author.display_name, "muted"));
-      actions.append(
-        action(
-          (item.liked ? "已赞" : "点赞") + " · " + (item.likes || 0),
-          async () => {
-            if (item.preview) {
-              openAuth("登录后为真实作品点赞");
-              return;
-            }
-            await api("social/like", { post_id: item.id, liked: !item.liked });
-            await load();
-            toast(item.liked ? "已取消点赞" : "已为这套穿搭点赞");
-          },
-        ),
-      );
-      actions.append(
-        action("查看穿搭", () => openDetail("look", item.id)),
-        action(item.saved ? "已收藏" : "收藏", async () => {
-          if (item.preview) {
-            openAuth("登录后收藏真实穿搭");
-            return;
-          }
-          await write("save-look", { post_id: item.id, saved: !item.saved });
-          await load();
-          toast(item.saved ? "已取消收藏" : "已收进你的收藏");
-        }),
-      );
-    } else if (section === "makers") {
+    if (section === "makers") {
       title = item.user.display_name;
       image = item.portfolio[0]?.photo || item.user.avatar;
       alt = title + " · " + item.style + " · 作者作品展示";
@@ -628,34 +485,13 @@ function render() {
       actions.append(
         action("需求与进度", () => openDetail("request", item.id)),
       );
-    } else {
-      title = item.title;
-      tags.append(
-        chip(ui.kinds[item.kind], true),
-        chip(item.preview ? "功能示意" : item.closed ? "已结束" : "进行中"),
-      );
-      copy.append(
-        node("p", item.description.slice(0, 100)),
-        node(
-          "p",
-          item.preview
-            ? "报名与投票需要登录"
-            : item.participants + " 人参与 · " + item.date.slice(0, 10),
-          "muted",
-        ),
-      );
-      actions.append(
-        action(item.preview ? "了解活动" : "参加与投票", () =>
-          openDetail("event", item.id),
-        ),
-      );
     }
     if (image) {
       const frame = node("button", undefined, "tile-media");
       frame.type = "button";
       frame.setAttribute("aria-label", "查看" + title + "详情");
       frame.onclick = () =>
-        work(frame, () => openDetail(coverKind, item.id || item.user?.id));
+        work(frame, () => openDetail(section === "makers" ? "maker" : "request", item.id || item.user?.id));
       const img = picture(image, "cover", alt);
       img.width = 600;
       img.height = 800;
@@ -691,17 +527,6 @@ function showPublicDetail(kind, data) {
     "站内风格 / 功能示意",
     "此内容供游客了解功能，不是真实用户档案、接单作者、活动或实物穿搭。",
   );
-  if (kind === "look") {
-    photos(box, data.photos, data.text);
-    row(box, data.look.style, data.description);
-    row(box, "尺寸说明", data.look.fit);
-  }
-  if (kind === "doll") {
-    photos(box, [data.cover], data.name);
-    row(box, "关于名片", data.story);
-    for (const post of data.posts)
-      box.append(action(post.text, () => openDetail("look", post.id)));
-  }
   if (kind === "maker") {
     photos(
       box,
@@ -711,18 +536,8 @@ function showPublicDetail(kind, data) {
     row(box, "定制咨询如何开始", data.intro);
     row(box, "价格与档期", data.price_range + "；" + data.schedule);
   }
-  if (kind === "event") row(box, "一起玩", data.description);
   const actions = node("div", undefined, "detail-actions");
-  actions.append(
-    action(
-      kind === "look"
-        ? "登录后收藏穿搭"
-        : kind === "maker"
-          ? "登录后咨询作者"
-          : "登录 / 注册",
-      () => openAuth("登录后查看真实娃友作品与互动"),
-    ),
-  );
+  actions.append(action("登录后咨询作者", () => openAuth("登录后咨询手作作者")));
   box.append(actions);
   paginateDetails(box);
   if (!$("#studio-detail").open) $("#studio-detail").showModal();
@@ -734,12 +549,8 @@ async function openDetail(kind, id) {
     showPublicDetail(kind, editorial);
     return;
   }
-  if (!requireAccount("登录后打开这份社区内容", () => openDetail(kind, id)))
+  if (!requireAccount("登录后查看定制详情", () => openDetail(kind, id)))
     return;
-  if (kind === "look") {
-    showLook(await read("look/" + id));
-    return;
-  }
   const data = await read(kind + "/" + id);
   detail = { kind, id };
   const box = $("#detail-content");
@@ -747,50 +558,14 @@ async function openDetail(kind, id) {
   $("#detail-title").textContent =
     data.name || data.title || data.user?.display_name || data.snapshot?.title;
   const actions = node("div", undefined, "detail-actions");
-  if (kind === "doll") {
-    photos(box, [data.cover], data.name + "的娃娃名片");
-    row(
-      box,
-      "娃体",
-      [data.brand, data.model, data.body_version].filter(Boolean).join(" · "),
-    );
-    row(box, "喜欢的风格", data.style);
-    row(box, "它的小故事", data.story);
-    if (data.mine)
-      actions.append(action("编辑名片", () => openForm("doll", data)));
-    if (!data.mine)
-      actions.append(
-        action(data.owner_followed ? "取消关注主人" : "关注主人", async () => {
-          await write("follow", {
-            kind: "user",
-            target_id: data.owner.id,
-            followed: !data.owner_followed,
-          });
-          notice(data.owner_followed ? "已取消关注" : "已关注这位娃友。");
-        }),
-      );
-    for (const post of data.posts) {
-      const button = action((post.text || "查看穿搭").slice(0, 60), () =>
-        showLook(post),
-      );
-      if (post.photos[0]) button.prepend(picture(post.photos[0], "avatar"));
-      box.append(button);
-    }
-  } else if (kind === "maker") {
+  if (kind === "maker") {
     row(box, "擅长风格", data.style);
     row(box, "熟悉的娃体", data.bodies);
     row(box, "制作特点", data.intro);
     row(box, "接单状态", ui.availability[data.availability]);
     row(box, "档期", data.schedule);
     row(box, "参考价格", data.price_range);
-    for (const work of data.portfolio) {
-      const link = action(
-        (work.look?.source === "ai" ? "AI 设计稿" : "实物作品") + " · 查看详情",
-        () => openDetail("look", work.post_id),
-      );
-      if (work.photo) link.prepend(picture(work.photo, "avatar"));
-      box.append(link);
-    }
+    photos(box, data.portfolio.map(work=>work.photo).filter(Boolean), "工作室作品");
     for (const review of data.reviews)
       row(
         box,
@@ -812,65 +587,9 @@ async function openDetail(kind, id) {
             job_id: query.get("job"),
           }),
         ),
-        action(data.followed ? "取消关注" : "关注作者", async () => {
-          await write("follow", {
-            kind: "user",
-            target_id: data.user.id,
-            followed: !data.followed,
-          });
-          await openDetail("maker", id);
-        }),
       );
   } else if (kind === "request") {
     renderRequest(box, actions, data);
-  } else if (kind === "event") {
-    row(box, ui.kinds[data.kind], data.description);
-    row(box, "截止日期", data.date);
-    row(box, "地点", data.location);
-    row(box, "参与人数", data.participants);
-    for (const entry of data.entries || []) {
-      row(
-        box,
-        entry.user.display_name +
-          " · " +
-          new Date(entry.created_at * 1000).toLocaleDateString(),
-        entry.text,
-      );
-      if (entry.photo) photos(box, [entry.photo]);
-    }
-    if (!data.closed)
-      actions.append(
-        action("晒作品 / 交流进度", () => openForm("activity", { id })),
-      );
-    for (const option of data.choices) {
-      const vote = action(
-        (data.choice === option.index ? "✓ " : "") +
-          option.text +
-          " · " +
-          option.votes +
-          "票",
-        async () => {
-          await write("vote", { id, choice: option.index });
-          await openDetail(kind, id);
-        },
-      );
-      vote.disabled = data.closed;
-      box.append(vote);
-    }
-    if (!data.closed)
-      actions.append(
-        action(data.going ? "取消报名" : "我也参加", async () => {
-          await write("rsvp", { id, going: !data.going });
-          await openDetail(kind, id);
-        }),
-      );
-    if (data.mine && !data.closed)
-      actions.append(
-        action("结束活动", async () => {
-          await write("event-close", { id });
-          await openDetail(kind, id);
-        }),
-      );
   }
   box.append(actions);
   paginateDetails(box);
@@ -983,49 +702,6 @@ function renderRequest(box, actions, data) {
     );
   if (data.review) row(box, "定制评价", data.review.text || "已完成评分");
 }
-function showLook(post) {
-  detail = { kind: "look", id: post.id };
-  const box = $("#detail-content");
-  box.replaceChildren();
-  $("#detail-title").textContent = "这一套穿搭";
-  photos(box, post.photos, post.text || "这套穿搭的细节");
-  row(box, post.look?.source === "ai" ? "AI 设计稿" : "实物分享", post.text);
-  for (const [key, title] of [
-    ["brand", "娃体品牌"],
-    ["model", "娃体型号"],
-    ["style", "风格"],
-    ["clothing_author", "衣服作者"],
-    ["fit", "实穿反馈"],
-    ["closure", "穿脱方式"],
-  ])
-    row(box, title, post.look?.[key]);
-  const actions = node("div", undefined, "detail-actions");
-  actions.append(
-    action(
-      (post.liked ? "已赞" : "点赞") + " · " + (post.likes || 0),
-      async () => {
-        await api("social/like", { post_id: post.id, liked: !post.liked });
-        await openDetail("look", post.id);
-        toast(post.liked ? "已取消点赞" : "已为这套穿搭点赞");
-      },
-    ),
-  );
-  if (post.look?.doll)
-    actions.append(
-      action("认识这只娃娃", () => openDetail("doll", post.look.doll.id)),
-    );
-  actions.append(
-    action(post.saved ? "取消收藏" : "收藏穿搭", async () => {
-      await write("save-look", { post_id: post.id, saved: !post.saved });
-      await openDetail("look", post.id);
-    }),
-  );
-  if (post.look?.allow_reference)
-    actions.append(action("为我的娃参考设计", () => referenceDesign(post.id)));
-  box.append(actions);
-  paginateDetails(box);
-  if (!$("#studio-detail").open) $("#studio-detail").showModal();
-}
 function paginateDetails(box) {
   const actions = box.querySelector(".detail-actions");
   const children = [...box.children].filter((child) => child !== actions);
@@ -1069,30 +745,10 @@ function paginateDetails(box) {
   if (actions) box.append(actions);
   update();
 }
-async function referenceDesign(id) {
-  if (!requireAccount("登录后为自己的娃娃参考设计", () => referenceDesign(id)))
-    return;
-  const data = await read("reference/" + id);
-  await openForm("reference", {
-    prompt: data.prompt,
-    references: data.references,
-  });
-}
 async function formSources() {
-  const [dolls, makers, groups, posts] = await Promise.all([
-    read("dolls?mine=1"),
-    read("makers"),
-    api("social/groups"),
-    api("social/member/" + account.user.id),
-  ]);
+  const makers = await read("makers");
   return {
-    profiles: account.profiles.map((item) => ({
-      value: item.id,
-      label: item.name,
-    })),
-    dolls: dolls.dolls
-      .filter((item) => item.visible)
-      .map((item) => ({ value: item.id, label: item.name })),
+    profiles: account.profiles.map(item => ({value:item.id,label:item.name})),
     makers: makers.makers
       .filter((item) => item.user.id !== account.user.id)
       .map((item) => ({
@@ -1100,14 +756,6 @@ async function formSources() {
         label:
           item.user.display_name + " · " + ui.availability[item.availability],
       })),
-    groups: groups.groups.map((item) => ({
-      value: item.id,
-      label: item.title,
-    })),
-    posts: posts.posts.map((item) => ({
-      value: item.id,
-      label: item.text.slice(0, 35) || "我的图片动态",
-    })),
   };
 }
 async function openForm(kind, initial = {}) {
@@ -1121,11 +769,6 @@ async function openForm(kind, initial = {}) {
     )
   )
     return;
-  if (kind === "doll" && initial.profile_id)
-    initial = {
-      ...initial,
-      ...(await read("doll-draft/" + initial.profile_id)),
-    };
   if (kind === "maker" && !initial.style) {
     try {
       initial = await read("maker/" + account.user.id);
@@ -1133,7 +776,7 @@ async function openForm(kind, initial = {}) {
       if (error.status !== 404) throw error;
     }
   }
-  const spec = ui.forms[kind];
+  const spec = {...ui.forms[kind], fields:ui.forms[kind].fields.filter(field=>field.key!=="works")};
   const sources = await formSources();
   editor = {
     kind,
@@ -1182,7 +825,7 @@ async function openForm(kind, initial = {}) {
               }));
       if (field.type !== "multi")
         input.append(
-          new Option(field.key === "group_id" ? "社区公开活动" : "请选择", ""),
+          new Option("请选择", ""),
         );
       for (const item of options)
         input.append(new Option(item.label, item.value));
@@ -1274,35 +917,15 @@ $("#studio-form").onsubmit = (event) => {
         values[field.key] =
           field.type === "rating" ? Number(input.value) : input.value;
     }
-    let result;
-    if (editor.kind === "reference") {
-      result = await api(
-        "design",
-        {
-          profile_id: values.profile_id,
-          prompt: values.prompt,
-          references: values.references,
-          quality: values.quality,
-          new_outfit: true,
-          outfit_name: "参考穿搭设计",
-        },
-        editor.key,
-      );
-      localStorage.setItem("dollfit-active-profile", values.profile_id);
-      location.href = "workbench.html";
-      return;
-    }
     const body = ui.payload(editor.kind, values);
-    result =
-      editor.kind === "look"
-        ? await api("social/post", body, editor.key)
-        : await write(editor.spec.action, body, editor.key);
+    if (editor.kind === "maker") body.works = (editor.initial.portfolio || []).map(work=>work.post_id);
+    const result = await write(editor.spec.action, body, editor.key);
     $("#studio-editor").close();
     notice("已保存，新的内容已经收录。");
     if (editor.kind === "brief") {
       await select("requests");
       await openDetail("request", result.id);
-    } else if (editor.kind === "activity") await openDetail("event", result.id);
+     }
     else if (["quote", "progress", "review"].includes(editor.kind))
       await openDetail("request", result.id);
     else await load();
@@ -1321,36 +944,10 @@ for (const control of document.querySelectorAll("[data-section]"))
   };
 $("#editor-prev").onclick = () => editorPage(editor.page - 1);
 $("#editor-next").onclick = () => editorPage(editor.page + 1);
-$("#new-look").onclick = () => work($("#new-look"), () => openForm("look"));
-$("#new-doll").onclick = () => work($("#new-doll"), () => openForm("doll"));
 $("#my-workshop").onclick = () =>
   work($("#my-workshop"), () => openForm("maker"));
-$("#section-create").onclick = () =>
-  work($("#section-create"), () =>
-    openForm(
-      { dolls: "doll", looks: "look", requests: "brief", events: "event" }[
-        section
-      ],
-      {
-        profile_id: query.get("profile"),
-        job_id: query.get("job"),
-        group_id: query.get("group_id"),
-      },
-    ),
-  );
-$("#recommend-dolls").onclick = () =>
-  work($("#recommend-dolls"), async () => {
-    if (
-      !requireAccount("登录后寻找同娃体与同风格娃友", () =>
-        $("#recommend-dolls").click(),
-      )
-    )
-      return;
-    const data = await read("recommendations?" + filters());
-    cards = data.dolls;
-    render();
-    toast("已按娃体与风格整理");
-  });
+$("#section-create").onclick = () => work($("#section-create"), () =>
+  openForm("brief", {profile_id:query.get("profile"),job_id:query.get("job")}));
 $("#studio-more").onclick = () => work($("#studio-more"), () => load(true));
 $("#studio-filters").onsubmit = (event) => {
   event.preventDefault();
@@ -1361,41 +958,23 @@ $("#studio-filters").onsubmit = (event) => {
 };
 $("#reset-filters").onclick = () => {
   $("#studio-filters").reset();
-  $("#only-following").checked = $("#only-saved").checked = false;
   work(null, async () => {
     await load();
     toast("已清除筛选条件");
   });
 };
-for (const id of ["only-following", "only-saved"])
-  $("#" + id).onchange = () => {
-    const control = $("#" + id),
-      wanted = control.checked;
-    if (!account.user) {
-      control.checked = false;
-      openAuth(
-        id === "only-saved" ? "登录后打开你的收藏" : "登录后查看关注内容",
-        async () => {
-          control.checked = wanted;
-          await load();
-        },
-      );
-      return;
-    }
-    work(null, () => load());
-  };
 $("#toggle-filters").onclick = () => {
   const open = document.body.dataset.filtersOpen !== "true";
   document.body.dataset.filtersOpen = String(open);
   $("#toggle-filters").setAttribute("aria-expanded", String(open));
   $("#studio-filters").hidden = !open;
-  $("#toggle-filters").textContent = open ? "收起筛选" : "筛选与关注";
+  $("#toggle-filters").textContent = open ? "收起筛选" : "筛选";
 };
 $("#login-entry").onclick = () =>
   openAuth("使用原网站账号登录，或凭邀请码注册");
 $("#header-account").onclick = () =>
   account.user
-    ? toast("当前已登录：" + (account.user.display_name || account.user.name) + "。可在社区页退出登录。")
+    ? toast("当前已登录：" + (account.user.display_name || account.user.name) + "。可在首页退出登录。")
     : openAuth("使用原网站账号登录，或凭邀请码注册");
 $("#studio-retry").onclick = () => {
   if (retryTask) work($("#studio-retry"), retryTask);
@@ -1410,7 +989,7 @@ function safeNext(value) {
     return url.origin === location.origin &&
       [
         "/atelier.html",
-        "/community.html",
+        "/index.html?login=1",
         "/workbench.html",
         "/index.html",
         "/",
@@ -1512,9 +1091,8 @@ async function initialize() {
       pendingLogin = null;
       if (intent.resume) await work(null, intent.resume);
     }
-    if (query.get("saved") && account.user) $("#only-saved").checked = true;
     await select(
-      labels[query.get("section")] ? query.get("section") : section,
+      Object.hasOwn(labels,query.get("section")) ? query.get("section") : section,
       { initial: true },
     );
     if (query.get("id"))
@@ -1528,21 +1106,13 @@ async function initialize() {
         }[section],
         query.get("id"),
       );
-    if (query.get("reference")) await referenceDesign(query.get("reference"));
-    if (query.get("action")) {
-      const kind = query.get("action");
-      if (ui.forms[kind])
-        await openForm(kind, {
-          profile_id: query.get("profile"),
-          job_id: query.get("job"),
-          group_id: query.get("group_id"),
-        });
-      else notice("这个设计入口已失效，请从当前板块重新打开。", true);
+    if (["brief","maker"].includes(query.get("action"))) {
+      await openForm(query.get("action"),{profile_id:query.get("profile"),job_id:query.get("job")});
     }
   } catch (error) {
     if (epoch !== sessionEpoch || error.aborted) return;
     $("#connection-copy").textContent = account.user
-      ? "社区连接暂时中断，请重试加载。"
+      ? "工作室连接暂时中断，请重试加载。"
       : "连接暂时中断，仍可浏览风格示例。";
     if (!account.user) {
       cards = preview.list(section, filters());
@@ -1553,7 +1123,7 @@ async function initialize() {
   }
 }
 document.body.dataset.filtersOpen = "false";
-section = labels[query.get("section")] ? query.get("section") : "dolls";
+section = Object.hasOwn(labels,query.get("section")) ? query.get("section") : "makers";
 updateAccount();
 select(section, { initial: true }).catch((error) =>
   notice(error.message, true, () => load()),

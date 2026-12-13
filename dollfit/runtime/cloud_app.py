@@ -280,6 +280,12 @@ def startup():
     community.init()
     catalog.init()
     personal_library.init()
+    with auth.db() as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS closet_items (
+            id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),
+            profile_id TEXT NOT NULL, name TEXT NOT NULL, photo BLOB NOT NULL,
+            request_id TEXT NOT NULL, UNIQUE(owner, request_id)
+        )""")
     shopping.init()
     community_world.init()
     community_world.avatars.recover()
@@ -335,7 +341,7 @@ async def security(request, call_next):
     mobile_gateway.response_credentials(request, response)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     # First-party dialogs in the doll picker and the town.
-    if request.url.path in ('/workbench.html', '/cottage.html', '/community.html', '/atelier.html',
+    if request.url.path in ('/workbench.html', '/cottage.html', '/closet.html', '/atelier.html',
                             '/shop.html', '/shopping.html', '/catalog-seller.html', '/viewer.html'):
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
@@ -365,7 +371,8 @@ def bootstrap(request: Request):
     profiles = []
     if user:
         with auth.db() as member_conn:
-            user['display_name']=community.find_user(member_conn,user['id'],user['id'],allow_self=True)['display_name']
+            profile = community.find_user(member_conn, user['id'], user['id'], allow_self=True)
+            user.update(display_name=profile['display_name'], avatar=profile['avatar'])
         for path in PROFILES.glob('*/profile.json'):
             record = wardrobe.read_json(path)
             if record.get('owner_id') == user['id']:
@@ -380,9 +387,9 @@ def bootstrap(request: Request):
         'quality_label': '最高质量 · 150万面' if tripo.provider_name() == 'seller' else '最高质量 · 官方超清档',
         'ephemeral_storage': is_ephemeral, 'invitation_required': auth.invitation_required() and not local_testing.accepts(request),
         'test_entry': os.environ.get('WORLD_TEST_MODE','true').lower()=='true', 'cloud': True, 'version': VERSION,
-        'features': {'ai_generation': capabilities.generation_enabled(), 'ai_measurement': capabilities.measurement_enabled(), 'social': True, 'social_connections': True, 'social_member_edit': True,
-                     'social_member_details': True, 'social_comment_moderation': True,
-                     'social_groups': True, 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'town_places': True, 'walkable_homes':True, 'personal_library': True,
+        'features': {'ai_generation': capabilities.generation_enabled(), 'ai_measurement': capabilities.measurement_enabled(), 'social': capabilities.community_enabled(), 'social_connections': True, 'social_member_edit': capabilities.community_enabled(),
+                     'social_member_details': True, 'social_comment_moderation': capabilities.community_enabled(),
+                     'social_groups': capabilities.community_enabled(), 'social_image_messages': True, 'social_studio': True, 'pixel_world': True, 'town_places': True, 'walkable_homes':True, 'personal_library': True,
                      'town_map_version': community_world.town.DATA['version']}})
     if request.cookies.get('dollfit_guest') != guest:
         response.set_cookie('dollfit_guest', guest, httponly=True, secure=SECURE_COOKIE, samesite='lax', max_age=14 * 86400)
@@ -421,6 +428,8 @@ def get_catalog(path: str, request: Request):
 
 @app.get('/api/social/{path:path}')
 def get_social(path: str, request: Request):
+    if not capabilities.community_enabled() and not capabilities.town_service(path):
+        return fail('此功能已下线。', 404)
     user = auth.user(request.cookies.get(COOKIE))
     if not user:
         return fail('请先登录。', 401)
@@ -443,6 +452,62 @@ def get_social(path: str, request: Request):
             return Response(status_code=304, headers=headers)
         return Response(result, media_type='image/png' if result.startswith(b'\x89PNG') else 'image/jpeg', headers=headers)
     return result
+
+
+def store_clothing(user, body, request_id):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', request_id):
+        raise ValueError('请求编号缺失，请刷新后再试。')
+    name = body.get('name')
+    pid = body.get('profile_id', '')
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 40 or not isinstance(pid, str):
+        raise ValueError('请填写 1 至 40 字的衣服名称。')
+    if pid:
+        read_profile(pid, user)
+    out = io.BytesIO()
+    with image(body.get('photo')) as source:
+        source.thumbnail((1280, 1280))
+        source.save(out, format='WEBP', quality=87)
+    with auth.db() as conn:
+        conn.execute("""INSERT INTO closet_items(id, owner, profile_id, name, photo, request_id)
+            VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(owner, request_id) DO NOTHING""",
+            (os.urandom(16).hex(), user['id'], pid, name.strip(), out.getvalue(), request_id))
+        item = conn.execute('SELECT id FROM closet_items WHERE owner=? AND request_id=?',
+                            (user['id'], request_id)).fetchone()
+    return {'id': item['id']}
+
+
+@app.get('/api/closet')
+def list_clothing(request: Request, profile_id: str = ''):
+    user = auth.user(request.cookies.get(COOKIE))
+    if not user:
+        return fail('请先登录。', 401)
+    try:
+        legacy = profile_view(read_profile(profile_id, user), user)['designs'] if profile_id else []
+    except (ValueError, FileNotFoundError, KeyError):
+        return fail('档案不存在。', 404)
+    with auth.db() as conn:
+        rows = conn.execute("""SELECT id, name FROM closet_items WHERE owner=?
+            AND profile_id IN ('', ?) ORDER BY rowid DESC""", (user['id'], profile_id)).fetchall()
+    items = [{'name': r['name'], 'photo': '/api/closet/' + r['id']} for r in rows]
+    for job in legacy:
+        photo = job['images'].get('front') or job['cover_url']
+        if photo:
+            items.append({'name': job['name'] or '我的衣服', 'photo': photo})
+    return {'items': items}
+
+
+@app.get('/api/closet/{item_id}')
+def clothing_image(item_id: str, request: Request):
+    user = auth.user(request.cookies.get(COOKIE))
+    if not user:
+        return fail('请先登录。', 401)
+    with auth.db() as conn:
+        item = conn.execute('SELECT photo FROM closet_items WHERE owner=? AND id=?',
+                            (user['id'], item_id)).fetchone()
+    if not item:
+        return fail('衣服不存在。', 404)
+    return Response(item['photo'], media_type='image/webp',
+                    headers={'Cache-Control': 'private, no-cache', 'Vary': 'Cookie'})
 
 
 @app.get('/api/profile/{pid}')
@@ -779,11 +844,15 @@ async def api_post(path: str, request: Request):
             response.delete_cookie(COOKIE, secure=SECURE_COOKIE, httponly=True, samesite='lax')
             return response
         request_id = request.headers.get('Idempotency-Key', '')
+        if path == 'closet':
+            return await run_in_threadpool(store_clothing, user, body, request_id)
         if path.startswith('catalog/'):
             action = path.removeprefix('catalog/')
             service = shopping if action.startswith(('cart-', 'shopping-')) else catalog
             return await run_in_threadpool(service.write, action, user, body, request_id)
         if path.startswith('social/'):
+            if not capabilities.community_enabled() and not capabilities.town_service(path.removeprefix('social/')):
+                return fail('此功能已下线。', 404)
             if path.startswith('social/library/'):
                 return await run_in_threadpool(personal_library.write, path.removeprefix('social/library/'), user, body)
             if path.startswith('social/world/'):
@@ -859,6 +928,10 @@ def media_file(kind: str, record: str, name: str, request: Request):
 
 @app.get('/{path:path}')
 def static_file(path: str, request: Request):
+    if path == 'community.html':
+        return RedirectResponse('/index.html', status_code=303)
+    if path == 'workbench.html' and request.query_params.get('from') != 'home':
+        return RedirectResponse('/closet.html', status_code=303)
     if path == 'cottage.html' and request.query_params.get('live') == '1':
         owner = request.query_params.get('owner', '')
         params = {'home': owner} if re.fullmatch('[a-f0-9]{32}', owner) else {}

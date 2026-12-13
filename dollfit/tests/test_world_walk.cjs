@@ -29,7 +29,7 @@ test("the planted shoe is fixed on the ground in all directions, including diago
       assert.ok(next.some(Boolean));prior=next;
     }
     assert.ok(planted>95);
-    assert.ok(lifts.every(l=>l>14));
+    assert.ok(lifts.every(l=>l >= 7.9 && l <= 12));
   }
 });
 
@@ -57,7 +57,7 @@ test("stop, teleport, reduced motion and scene changes return to an even stance"
   const moving=step({...player,x:1.4},"room",plain,120,200);
   assert.ok(moving.weight>0);
   idle(step({...player,user:{id:"b"}},"room",plain,120,200));
-  idle(step({...player,x:1.4,moving:false},"room",plain,120,330));
+  idle(step({...player,x:1.4,moving:false},"room",plain,120,380));
   idle(step({...player,x:13},"room",plain,120,360));
   idle(step(player,"other",plain,120,380));
   idle(step({...player,x:1.1},"other",plain,120,0));
@@ -79,7 +79,7 @@ test("zoom limits cadence on keyboard, joystick and routes without altering coll
       const rate=Walk.pace(project,100,x,y,6.25);
       const [a,b]=project(x,y);
       assert.ok(rate>0 && rate<=1);
-      assert.ok(Math.hypot(a,b/Walk.depthScale)*rate*6.25*2.4/Walk.cycle<=1.851);
+      assert.ok(Math.hypot(a,b/Walk.depthScale)*rate*6.25*2.4/Walk.cycle<=1.481);
     }
   }
   const room="home:gait";

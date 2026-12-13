@@ -8,6 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
     DATA_DIR=/tmp/dollfit-data \
     DATA_EPHEMERAL=true \
     WORLD_TEST_MODE=false \
+    DOLLFIT_COMMUNITY=false \
     DOLLFIT_AI_GENERATION=false \
     DOLLFIT_MEASUREMENT=false
 

@@ -139,6 +139,7 @@ async function page(signed = false, settings = {}) {
       result = home;
     } else if (url === "/api/social/conversations")
       result = { conversations: [] };
+    else if (url === "/api/social/contacts") result={friends:[],requests:[]};
     else if (url === "/api/social/member-settings") result = { ok: true };
     else throw Error("Unexpected request " + url);
     const snapshot = JSON.parse(JSON.stringify(result));
@@ -168,12 +169,13 @@ async function page(signed = false, settings = {}) {
     cameraViews.push({ ...options.camera });
     return {
       ...map.projection(s, width, height, options.camera),
-      hit: () => null,
+      hit: () => s.room==="city" ? {point:{placeId:"park"}} : null,
     };
   };
   w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-joystick.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-pets.js"), "utf8"));
+  w.eval(fs.readFileSync(path.join(root, "friends.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world.js"), "utf8"));
   const settle = async () => {
     for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
@@ -193,7 +195,7 @@ async function page(signed = false, settings = {}) {
       }
       await settle();
     },
-    poll: () => timers[0].callback(true),
+    poll: () => timers.find(t=>t.ms===420).callback(true),
     self: () => draws.at(-1)?.players.find((p) => p.user.id === owner),
     camera: () => cameraViews.at(-1),
     resolveSync() {
@@ -243,7 +245,7 @@ test("the real model library filters six preview cards and returns the chosen fu
   try {
     p.click("#join");
     await p.settle();
-    p.click("#settings");
+    p.click("#account");
     await p.settle();
     [...p.w.document.querySelectorAll("#dialog-body button")]
       .find((b) => b.textContent === "布置家具")
@@ -294,10 +296,7 @@ test("guest preview never enrolls users or claims fabricated online players", as
       p.w.document.querySelector("#scene-name").textContent,
       "体验小家",
     );
-    assert.match(
-      p.w.document.querySelector("#presence").textContent,
-      /访客预览/,
-    );
+    assert.equal(p.w.document.querySelector("#presence"), null);
     assert.equal(p.w.document.querySelector("#storage-warning"), null);
     assert.ok(!p.calls.some((c) => c.url.includes("/world/join")));
   } finally {
@@ -305,7 +304,7 @@ test("guest preview never enrolls users or claims fabricated online players", as
   }
 });
 
-test("logging in from wardrobe resumes the same-origin embedded workbench", async () => {
+test("logging in from wardrobe resumes the private closet", async () => {
   const p = await page();
   try {
     p.click("#my-wardrobe");
@@ -321,7 +320,7 @@ test("logging in from wardrobe resumes the same-origin embedded workbench", asyn
     assert.equal(p.w.document.querySelector("#world-tools").open, true);
     assert.equal(
       p.w.document.querySelector("#tools-frame").getAttribute("src"),
-      "workbench.html?from=town&entry=studio",
+      "closet.html",
     );
     assert.equal(
       p.calls.filter((c) => c.url === "/api/social/world/join").length,
@@ -358,35 +357,21 @@ test("a held pointer moves fractionally and release stops before the next cell",
   }
 });
 
-test("settings persist actual privacy flags and palette rather than only changing local graphics", async () => {
+test("join puts the player at home with just the four core destinations", async () => {
   const p = await page(true);
   try {
-    p.click("#join");
-    await p.settle();
-    p.click("#settings");
-    await p.settle();
-    p.w.document.querySelector('[name="nickname"]').value = "新的账户昵称";
-    p.w.document.querySelector('[name="access"]').value = "private";
-    p.w.document.querySelector('[name="show_wardrobe"]').checked = false;
-    p.w.document
-      .querySelector(".settings-form")
-      .dispatchEvent(new p.w.Event("submit", { cancelable: true }));
-    await p.settle();
-    const request = p.calls.find((c) => c.url === "/api/social/world/settings");
-    assert.equal(request.body.title, "测试小家");
-    assert.equal(
-      p.calls.find((c) => c.url.endsWith("/member-settings")).body.nickname,
-      "新的账户昵称",
-    );
-    assert.equal(
-      p.w.document.querySelector("#account").textContent,
-      "新的账户昵称",
-    );
-    assert.equal(request.body.access, "private");
-    assert.equal(request.body.show_wardrobe, false);
-  } finally {
-    p.close();
-  }
+    p.click("#join"); await p.settle();
+    const doc = p.w.document;
+    assert.equal(doc.querySelector("#game").dataset.view,"home");
+    assert.equal(doc.querySelector("#neighbors,#settings,#presence,#leave-guest-note,#camera-places,#dock-mail,#dock-community"),null);
+    assert.deepEqual([...doc.querySelectorAll(".world-dock button")].map(n=>n.textContent),["回家","地图","衣柜","好友"]);
+    assert.ok(!p.calls.some(c=>c.url.endsWith("/enter")));
+    p.click("#dock-friends"); await p.settle();
+    assert.equal(doc.querySelector("#world-chat").open,true);
+    p.click("#friend-add"); await p.settle();
+    assert.equal(doc.querySelector("#friend-new").hidden,false);
+    assert.equal(doc.querySelector("#world-chat a"),null);
+  } finally { p.close(); }
 });
 
 test("expired sessions clear private frames and presence before asking for sign-in", async () => {
@@ -412,13 +397,13 @@ test("expired sessions clear private frames and presence before asking for sign-
       null,
     );
     assert.equal(p.w.document.querySelector("#world-auth").open, true);
-    assert.match(p.w.document.querySelector("#presence").textContent, /访客预览/);
+    assert.equal(p.w.document.querySelector("#intro").hidden,false);
   } finally {
     p.close();
   }
 });
 
-test("closing workbench after its logout clears the previous owners town state", async () => {
+test("closing the closet after its logout clears the previous owners town state", async () => {
   const p = await page(true);
   try {
     p.click("#join");
@@ -433,7 +418,7 @@ test("closing workbench after its logout clears the previous owners town state",
       null,
     );
     assert.equal(p.w.document.querySelector("#intro").hidden, false);
-    assert.match(p.w.document.querySelector("#presence").textContent, /访客预览/);
+    assert.equal(p.w.document.querySelector("#intro").hidden,false);
   } finally {
     p.close();
   }
@@ -491,7 +476,7 @@ test("network failure leaves local walking active and prevents offline room chan
     await p.settle();
     p.click("#go-home"); await p.settle();
     await p.poll();
-    assert.match(p.w.document.querySelector("#presence").textContent, /离线/);
+    assert.equal(p.w.document.querySelector("#connection").hidden,false);
     const b = p.w.document.querySelector('[data-move="left"]');
     b.dispatchEvent(
       new p.w.Event("pointerdown", { bubbles: true, cancelable: true }),
@@ -500,8 +485,7 @@ test("network failure leaves local walking active and prevents offline room chan
     b.dispatchEvent(new p.w.Event("pointerup", { bubbles: true }));
     assert.ok(Math.abs(p.self().x - 8) < 1e-8);
     const before=p.calls.filter(c=>c.url.endsWith("/enter")).length;
-    p.click("#camera-places");
-    p.click('[data-place="park"]'); await p.settle();
+    assert.equal(p.w.document.querySelector("#camera-places"),null);
     assert.equal(p.calls.filter(c=>c.url.endsWith("/enter")).length,before);
     assert.equal(p.w.document.querySelector("#world-auth").open, false);
     p.click("#my-wardrobe");
@@ -538,7 +522,7 @@ test("decoration saves a real layout and cancel never sends another save", async
   try {
     p.click("#join");
     await p.settle();
-    p.click("#settings");
+    p.click("#account");
     await p.settle();
     [...p.w.document.querySelectorAll("#dialog-body button")]
       .find((b) => b.textContent === "布置家具")
@@ -558,7 +542,7 @@ test("decoration saves a real layout and cancel never sends another save", async
       require("../world-room").initial().items.length + 1,
     );
     assert.equal(save.body.revision, 0);
-    p.click("#settings");
+    p.click("#account");
     await p.settle();
     [...p.w.document.querySelectorAll("#dialog-body button")]
       .find((b) => b.textContent === "布置家具")
@@ -589,8 +573,9 @@ test("isometric projection converts ground cells without losing coordinates", ()
   map.configure("home:moved", layout);
   assert.equal(map.walkable("home:moved", 12, 3), false);
   assert.equal(map.walkable("home:moved", 20, 3), true);
-  assert.deepEqual(require("../world-room").catalog,
-    require("../../mobile/wechat/services/world-room").catalog);
+  const web = Room.catalog, native = require("../../mobile/wechat/services/world-room").catalog;
+  assert.equal(web.mailbox.action, undefined);
+  assert.deepEqual({...web,mailbox:native.mailbox},native);
 });
 const pointer = (w, target, type, x, y, id = 1) => {
   const e = new w.Event(type, { bubbles: true, cancelable: true });
@@ -637,6 +622,7 @@ test("web wheel zoom stays local with no zoom controls in atlas mode", async () 
   try {
     p.click("#join");
     await p.settle();
+    p.click("#go-city"); await p.settle();
     const canvas = p.w.document.querySelector("#town");
     canvas.getBoundingClientRect = () => ({
       left: 0,
@@ -764,7 +750,7 @@ test("web joystick ignores a second finger and cancels on interruption or openin
     pointer(p.w, s, "pointercancel", 90, 50, 1);
     assert.equal(s.classList.contains("engaged"), false);
     pointer(p.w, s, "pointerdown", 90, 50, 3);
-    p.click("#settings");
+    p.click("#account");
     await p.settle();
     assert.equal(s.classList.contains("engaged"), false);
     await p.advance(500);
@@ -781,6 +767,7 @@ test("the atlas opens each venue as a shared room and a return restores the atla
     p.click("#join");
     await p.settle();
     await p.advance(32);
+    p.click("#go-city"); await p.settle(); await p.advance(32);
     assert.equal(p.self(),undefined);
     assert.ok(p.w.document.querySelector("#joystick").hidden);
     const canvas=p.w.document.querySelector("#town");
@@ -789,9 +776,8 @@ test("the atlas opens each venue as a shared room and a return restores the atla
     pointer(p.w,canvas,"pointerup",460,340);
     await p.advance(32);
     const view={...p.camera()};
-    p.click("#camera-places");
-    assert.equal(p.w.document.querySelectorAll("[data-place]").length,21);
-    p.click('[data-place="park"]');
+    pointer(p.w,canvas,"pointerdown",400,300);
+    pointer(p.w,canvas,"pointerup",400,300);
     await p.settle();
     await p.advance(32);
     assert.ok(p.calls.some(c=>c.url.endsWith("/enter") && c.body.room==="place:park"));

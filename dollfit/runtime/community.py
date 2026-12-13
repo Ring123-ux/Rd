@@ -2,6 +2,8 @@
 
 import base64
 from contextlib import closing
+
+from . import capabilities
 from datetime import date
 import io
 import json
@@ -216,6 +218,13 @@ def friendship(conn, viewer, peer):
                         (first, second)).fetchone()
 
 
+def require_friend(conn, viewer, peer):
+    if not capabilities.community_enabled():
+        record = friendship(conn, viewer, peer)
+        if not record or not record['accepted']:
+            raise PermissionError('请先添加对方为好友。')
+
+
 def find_post(conn, value):
     post_id = number(value)
     post = conn.execute('SELECT id, author_id FROM community_posts WHERE id=?', (post_id,)).fetchone()
@@ -357,6 +366,7 @@ def conversation_list(conn, user):
 def chat_messages(conn, viewer, peer_id, query):
     peer = find_user(conn, viewer, peer_id)
     require_contact(conn, viewer, peer_id)
+    require_friend(conn, viewer, peer_id)
     first, second = sorted((viewer, peer['id']))
     after = query.get('after')
     before = query.get('before')
@@ -421,12 +431,15 @@ def member_page(conn, user, peer_id, before):
     peer['cover'] = member_image(peer_id, 'cover', profile['cover_revision'] if profile else None)
     if state == 'self':
         peer['nickname'] = profile['nickname'] if profile else ''
+    if not capabilities.community_enabled():
+        return {'user': peer, 'relationship': state}
     return {'user': peer, 'relationship': state, **feed(conn, user, before, author=peer_id)}
 
 
 def contacts(conn, viewer):
     rows = conn.execute("""
-        SELECT u.id, u.name, COALESCE(NULLIF(m.nickname, ''), u.name) AS display_name, f.accepted, f.greeting, f.source_post_id
+        SELECT u.id, u.name, COALESCE(NULLIF(m.nickname, ''), u.name) AS display_name, f.accepted, f.greeting, f.source_post_id,
+               CASE WHEN m.avatar IS NOT NULL THEN m.avatar_revision END AS avatar_revision
         FROM community_friends f JOIN users u ON u.id=CASE WHEN f.first_id=:me THEN f.second_id ELSE f.first_id END
         LEFT JOIN community_member_profiles m ON m.user_id=u.id
         WHERE (f.first_id=:me OR f.second_id=:me) AND (f.accepted=1 OR f.sender_id<>:me)
@@ -439,9 +452,10 @@ def contacts(conn, viewer):
         WHERE b.blocker_id=? ORDER BY u.name
         """, (viewer,)).fetchall()
     return {
-        'friends': [{'id': row['id'], 'name': row['name'], 'display_name': row['display_name']} for row in rows if row['accepted']],
+        'friends': [{'id': row['id'], 'name': row['name'], 'display_name': row['display_name'],
+                     'avatar': member_image(row['id'], 'avatar', row['avatar_revision'])} for row in rows if row['accepted']],
         'requests': [{'id': row['id'], 'name': row['name'], 'display_name': row['display_name'],
-                      'greeting': row['greeting'],
+                      'greeting': row['greeting'], 'avatar': member_image(row['id'], 'avatar', row['avatar_revision']),
                       'card': post_reference(conn, viewer, row['source_post_id'], row['id']) if row['source_post_id'] else None}
                      for row in rows if not row['accepted']],
         'blocked': [dict(row) for row in blocked],
@@ -486,7 +500,11 @@ def read(path, user, query):
                 raise FileNotFoundError()
             if peer['id'] in blocks(conn, user['id'], peer['id']):
                 raise FileNotFoundError()
-            return {'user': find_user(conn, user['id'], peer['id'])}
+            person = find_user(conn, user['id'], peer['id'])
+            record = friendship(conn, user['id'], peer['id'])
+            person['relationship'] = ('none' if not record else 'friend' if record['accepted']
+                                      else 'outgoing' if record['sender_id'] == user['id'] else 'incoming')
+            return {'user': person}
         if path == 'groups':
             return groups.list_groups(conn, user['id'])
         kind, _, item = path.partition('/')
@@ -771,6 +789,7 @@ def write(path, body, user, request_id):
         if path in ('send', 'read'):
             peer = find_user(conn, viewer, body.get('peer_id'))['id']
             require_contact(conn, viewer, peer)
+            require_friend(conn, viewer, peer)
             first, second = sorted((viewer, peer))
             if path == 'send':
                 request_key(request_id)

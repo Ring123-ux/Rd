@@ -6,7 +6,7 @@
   else root.DollWalk = factory(root.DollFeltActors);
 })(typeof window === "object" ? window : this, function (atlas) {
   "use strict";
-  const TAU = 2 * Math.PI, cycle = 108, height = 240, depthScale = .72;
+  const TAU = 2 * Math.PI, cycle = 92, height = 240, depthScale = .45;
   const views = {right:"right", left:"left", up:"back", down:"front"};
   const directions = {right:[1,0], left:[-1,0], front:[0,1], back:[0,-1]};
   const smooth = t => t*t*(3-2*t);
@@ -16,24 +16,25 @@
     const turn = view === "left" ? -1 : 1;
     if (dx === undefined) [dx,dy] = directions[view];
     // Lower the pelvis at double support. The knee pole points along the walk.
-    const dip = weight * (2.7 * Math.cos(TAU*2*phase) - .6);
+    // Contact -> weight settles over the support foot -> pass -> rise.
+    const dip = weight * (2.25 * Math.cos(TAU*2*(phase-.085)) - .25);
     const sway = weight * Math.sin(TAU*phase) * (side ? 1 : -3);
     const legs = [-1, 1].map((sign, i) => {
       const t = (phase + i*.5) % 1, swing = t >= .5;
       const u = swing ? 2*t-1 : 0;
-      const lift = weight * 15 * Math.sin(Math.PI*u)**2;
+      const lift = weight * (side ? 12 : 8) * Math.sin(Math.PI*u)**2;
       // Constant reverse velocity on contact cancels the actor's translation.
       // Hermite swing matches that velocity at both toe-off and heel-strike.
       const travel = weight * cycle * (swing ? smooth(u) - .25 - .5*u : .25-t);
-      const sideBias = side ? sign*turn*3 : sign*(17+Math.abs(dx)*9*weight);
+      const sideBias = side ? sign*turn*1.8 : sign*(16.5+Math.abs(dx)*3*weight);
       const groundX = sideBias + dx*travel;
       const groundY = (side ? (sign-1)*1.5 : 0) + dy*travel;
       const hipX = sway + (side ? 0 : sign*14);
-      const hipY = -56 + dip;
+      const hipY = -55 + dip;
       const ankleY = -10 - lift;
       const h = ankleY-hipY;
       const length = Math.hypot(h,travel);
-      const bend = Math.sqrt(Math.max(0, 26.3*26.3 - length*length*.25));
+      const bend = Math.sqrt(Math.max(0, 25.6*25.6 - length*length*.25));
       const kneeForward = travel*.5 + h/length*bend;
       const kneeY = (hipY+ankleY)*.5 - travel/length*bend;
       // Only ground depth is foreshortened, never the vertical lift of a shoe.
@@ -43,7 +44,7 @@
         kneeX:(hipX + sideBias)*.5 + dx*kneeForward,
         kneeY:kneeY + projection*(dy*kneeForward + (side ? (sign-1)*.75 : 0)),
         x:groundX, y:ankleY + projection*groundY,
-        pitch:turn * weight * Math.sin(TAU*u) * (side ? .39 : .08),
+        pitch:turn * weight * Math.sin(TAU*u) * (side ? .28 : .055),
         arm: -weight * Math.cos(TAU*t)};
     });
     return {view, side, turn, sway, dip, legs, weight, phase};
@@ -54,7 +55,7 @@
   function pace(project, size, vx, vy, speed) {
     const [x,y] = project(0,0), [a,b] = project(vx,vy);
     const units = Math.hypot(a-x,(b-y)/depthScale)*height/size;
-    return Math.min(1, (cycle*1.85)/(units*speed || 1));
+    return Math.min(1, (cycle*1.48)/(units*speed || 1));
   }
 
   function create() {
@@ -82,9 +83,9 @@
         a.lastMove = now;
         a.dx = vx/pixels; a.dy = vy/pixels;
         a.phase = (a.phase + pixels*height/(size*cycle)) % 1;
-        a.weight = Math.min(1,a.weight+dt/85);
+        a.weight = Math.min(1,a.weight+dt/120);
       } else if ((!p.moving || !now || now-a.lastMove>60) && dt>0) {
-        a.weight = Math.max(0,a.weight-dt/115);
+        a.weight = Math.max(0,a.weight-dt/160);
         if (!a.weight) { a.phase=.25; a.dx=a.dy=undefined; }
       }
       return pose(view,a.phase,smooth(a.weight),a.dx,a.dy);
@@ -209,27 +210,7 @@
       ctx.restore();
     }
     function head() {
-      if (image && frame) {
-        // Keep the felt portrait rigid. All limbs, including both shoes, are vector joints.
-        const [sx,sy,sw,sh]=frame;
-        const w=sw*height/sh;
-        ctx.save();ctx.beginPath();
-        if (side && turn < 0) ctx.scale(-1,1);
-        ctx.moveTo(-90,-250);ctx.lineTo(90,-250);
-        // Curve the silhouette under the hair and follow the visible chin in profile.
-        if (side) {
-          ctx.lineTo(90,-136);ctx.lineTo(46,-125);ctx.lineTo(21,-122);
-          ctx.quadraticCurveTo(4,-88,-72,-119);ctx.lineTo(-90,-139);
-          if (turn < 0) ctx.scale(-1,1);
-        } else {
-          ctx.lineTo(90,-145);ctx.quadraticCurveTo(69,-104,34,-116);
-          ctx.quadraticCurveTo(0,back?-100:-108,-34,-116);
-          ctx.quadraticCurveTo(-69,-104,-90,-145);
-        }
-        ctx.clip();
-        ctx.drawImage(image,sx,sy,sw,sh,-w/2,-height,w,height);
-        ctx.restore();
-      } else {
+      {
         ctx.save();if (side) ctx.scale(turn,1);
         oval(0,-174,67,61,hair);
         oval(-50,-146,22,33,hair);
@@ -250,10 +231,148 @@
         ctx.restore();
       }
     }
+    // Felt artwork remains in its original atlas coordinates. The hem is a
+    // foreground occluder over a linked hip, knee and ankle, even in profile.
+    function felt() {
+      const [sx,sy,w,h] = frame;
+      const scale = height/h;
+      const origin = w/2 + (side ? turn*(boy ? 4 : 8) : back ? -4 : 4);
+      function original() { ctx.drawImage(image,sx,sy,w,h,0,0,w,h); }
+      function body() {
+        ctx.save();
+        ctx.translate(sway,-height+dip);
+        ctx.scale(scale,scale);
+        ctx.translate(-origin,0);
+        // A single intact drawing is also the exact neutral stance.
+        if (!state.weight) { original(); ctx.restore(); return; }
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0,0);ctx.lineTo(w,0);ctx.lineTo(w,h-50);
+        if (boy) {
+          ctx.lineTo(origin+40,h-42);
+          ctx.quadraticCurveTo(origin+21,h-35,origin,h-39);
+          ctx.quadraticCurveTo(origin-22,h-35,origin-42,h-42);
+        } else {
+          ctx.lineTo(origin+51,h-45);
+          ctx.quadraticCurveTo(origin,h-30,origin-51,h-45);
+        }
+        ctx.lineTo(0,h-50);ctx.closePath();ctx.clip();
+        if (side) {
+          // Shoulder pivot follows the near foot in opposition. Fill the small
+          // space under the sleeve with the same felt as the apron/overalls.
+          const shoulderX=w/2+turn*(boy?2:9), shoulderY=boy?125:137;
+          const length=boy?61:53;
+          function sleeve() {
+            ctx.beginPath();
+            ctx.moveTo(shoulderX-13,shoulderY);
+            ctx.quadraticCurveTo(shoulderX-25,shoulderY+15,shoulderX-14,shoulderY+length-1);
+            ctx.quadraticCurveTo(shoulderX,shoulderY+length+11,shoulderX+15,shoulderY+length-1);
+            ctx.quadraticCurveTo(shoulderX+23,shoulderY+8,shoulderX+9,shoulderY-4);
+            ctx.closePath();
+          }
+          original();
+          ctx.save();
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(shoulderX-18,shoulderY-1,36,length+5,14);
+          else sleeve();
+          ctx.clip();
+          // The heel of the hand is backed by the unembroidered panel at the hem.
+          const patchX = boy ? (turn===1?52:67) : (turn===1?48:83);
+          ctx.fillStyle = boy ? "#796642" : "#c5776c";
+          ctx.fillRect(shoulderX-22,shoulderY-5,44,length+17);
+          ctx.drawImage(image,sx+patchX,sy+h-(boy?55:59),9,10,shoulderX-22,shoulderY-5,44,length+17);
+          ctx.restore();
+          ctx.save();
+          ctx.translate(shoulderX,shoulderY);
+          ctx.rotate(-near.arm*turn*.32);
+          ctx.translate(-shoulderX,-shoulderY);
+          sleeve();ctx.clip();original();ctx.restore();
+        } else {
+          // Keep the original stitching on both sleeves. In front and back
+          // views the arm travels mostly in depth, with a small wrist arc.
+          const shoulderY=boy?121:126;
+          const sideMask = (d) => {
+            const a=origin + d*(boy ? 26:22);
+            ctx.moveTo(a,shoulderY);
+            ctx.quadraticCurveTo(a-d*3,shoulderY+24,origin+d*43,shoulderY+55);
+            ctx.lineTo(origin+d*57,shoulderY+65);
+            ctx.lineTo(origin+d*78,shoulderY+65);
+            ctx.lineTo(origin+d*78,shoulderY);
+            ctx.closePath();
+          };
+          ctx.save();
+          ctx.beginPath();ctx.rect(0,0,w,h);
+          for (const d of [-1,1]) sideMask(d);
+          ctx.clip("evenodd");original();ctx.restore();
+          for (const l of legs) {
+            const d=l.sign, a=origin+d*32, swing=l.arm*(back?-1:1);
+            ctx.save();
+            ctx.translate(a,shoulderY);
+            ctx.rotate(d*(.023*state.weight-.050*swing));
+            ctx.scale(1,1+.068*swing);
+            ctx.translate(-a,-shoulderY);
+            ctx.beginPath();sideMask(d);ctx.clip();original();ctx.restore();
+          }
+        }
+        ctx.restore();
+        ctx.restore();
+      }
+      function foot(l, farSide) {
+        const {x,y,kneeX,kneeY,hipX,hipY} = l;
+        // Draw the entire lower limb in the rotating shoe's coordinate system.
+        // The ankle ends *inside* the shoe collar. No part of the leg (including
+        // a thick knee outline) can paint below or alongside the leather.
+        ctx.save();
+        ctx.translate(x,y);ctx.rotate(l.pitch);
+        const c = Math.cos(l.pitch), s = Math.sin(l.pitch);
+        const local = (a,b) => [(a-x)*c+(b-y)*s, (b-y)*c-(a-x)*s];
+        const [hx,hy]=local(hipX,hipY), [kx,ky]=local(kneeX,kneeY);
+        const midY=Math.min(-16,ky), midX=kx*.72+hx*.08;
+        const r=side ? 13.5 : 13;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(-100,-120);ctx.lineTo(100,-120);ctx.lineTo(100,-18);
+        ctx.lineTo(r+1,-16);ctx.lineTo(11,-7);ctx.lineTo(9,-4);
+        ctx.lineTo(-9,-4);ctx.lineTo(-11,-7);ctx.lineTo(-r-1,-16);
+        ctx.lineTo(-100,-18);ctx.closePath();ctx.clip();
+        // Taper the calf along the knee curve instead of ending a round stroke at the ankle.
+        ctx.beginPath();
+        ctx.moveTo(hx-r,hy-8);
+        ctx.quadraticCurveTo(midX-r,midY,-r,-16);
+        ctx.lineTo(-10,0);ctx.lineTo(10,0);ctx.lineTo(r,-16);
+        ctx.quadraticCurveTo(midX+r,midY,hx+r,hy-8);
+        ctx.closePath();
+        ctx.fillStyle=farSide?"#bd9472":"#e1bf9d";ctx.fill();
+        ctx.strokeStyle="#8c664f";ctx.lineWidth=1;ctx.stroke();
+        ctx.clip();
+        // Reuse the texture of the original sock above the shoe strap.
+        const [ox,oy] = atlas.frames[boy?"boy-front":"girl-front"];
+        ctx.drawImage(image,ox+(boy?44:55),oy+(boy?210:205),24,13,-16,-27,32,21);
+        const tint=ctx.createLinearGradient(-r,0,r,0);
+        tint.addColorStop(0,"#60351d50");tint.addColorStop(.45,"#fff1ce36");tint.addColorStop(1,"#63311748");
+        ctx.fillStyle=tint;ctx.fillRect(-48,-62,96,64);
+        if (farSide) {ctx.fillStyle="#643b263a";ctx.fillRect(-48,-62,96,64);}
+        ctx.restore();
+        if (side) {
+          const width=boy?55:56;
+          const shoeX = turn===1 ? (boy?51:58) : (boy?22:23);
+          const offset = turn===1 ? 19 : width-19;
+          ctx.drawImage(image,sx+shoeX,sy+h-25,width,25,-offset,-14,width*.97,24);
+        } else {
+          const split = Math.round(origin);
+          const start=l.sign===-1 ? split-36 : split;
+          ctx.drawImage(image,sx+start,sy+h-25,36,25,-17.5,-14,35,24);
+        }
+        ctx.restore();
+      }
+      if (state.weight) { foot(far,side); foot(near,false); }
+      body();
+    }
     ctx.save();ctx.translate(x,y);ctx.scale(size/height,size/height);
     ctx.lineCap="round"; ctx.lineJoin="round";
     const [far,near]=legs[0].depth < legs[1].depth ? legs : [legs[1],legs[0]];
     for (const l of legs) oval(l.x,l.y+l.lift+8,side?20:15,4,"#49302022");
+    if (!profile && image && frame) { felt(); ctx.restore(); return; }
     leg(far,side); leg(near,false);
     ctx.translate(sway,dip);
     if (profile) {

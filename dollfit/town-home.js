@@ -157,6 +157,10 @@
       }
       ready=true;
       choose();
+      if(new URLSearchParams(location.search).has("login")){
+        history.replaceState(null,"",location.pathname);
+        $("#account").click();
+      }
       if(new URLSearchParams(location.search).has("profile")){
         history.replaceState(null,"",location.pathname);
         $("#details").click();

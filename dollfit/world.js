@@ -26,18 +26,12 @@
     sceneEpoch = 0;
   let syncing = false,
     lastSync = 0,
-    lastMail = 0,
     frameId = 0,
     command = Promise.resolve(),
     toastTimer,
     authResume,
     authMode = "login";
-  let visuals = new Map(),
-    chat = null,
-    chatRows = [],
-    chatMore = false,
-    chatLoading = false,
-    sendAttempt;
+  const visuals = new Map();
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)") || {
     matches: false,
   };
@@ -187,8 +181,7 @@
     path = [];
     held = "";
     pendingPoint = null;
-    chat = null;
-    chatRows = [];
+    friendsUI.reset();
     visuals.clear();
     spriteImages.clear();
     spritePending.clear();
@@ -397,12 +390,8 @@
     stick.hidden = !active || city;
     $(".move-pad").hidden=stick.hidden;
     $("#camera-locate").hidden=stick.hidden;
-    $("#leave-guest-note").hidden=!(mode==="live" && state.room.startsWith("home:") && !own && state.visiting?.allow_guestbook);
     $("#scene-name").textContent=city?"小衣镇 · 第 "+(state.neighborhood+1)+" 街区":place?.name || state.visiting?.title || "我的小家";
     $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"打开衣柜看看今天的穿搭":"好友小家 · 欢迎来做客");
-    const others=state.players.filter(p=>p.user.id!==myId()).length;
-    $("#presence").textContent=netOffline?"离线 · 等待连接":mode!=="live"?"访客预览":city?"已连接":others?"同场 "+others+" 位娃友":"暂时只有你";
-    $("#presence").hidden = city && !netOffline;
     $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"点衣柜查看穿搭  ·  点门出发";
     const venue = TownEntry.stops[place?.id];
     $("#venue-action").hidden = !venue || !active;
@@ -457,7 +446,7 @@
     sceneEpoch++;
     let next;
     try {
-      next = await worldCall("join", { room: "city" });
+      next = await worldCall("join");
       const selectionKey=TownEntry.key(account.user.id);
       let role;
       try { role = sessionStorage.getItem(selectionKey); } catch (_) {}
@@ -467,7 +456,6 @@
         sessionStorage.removeItem(selectionKey);
         next=await worldCall("heartbeat");
       }
-      if (next.room !== "city") next = await worldCall("enter", { room: "city", neighborhood: next.neighborhood });
     } finally {
       transitioning = false;
     }
@@ -591,7 +579,7 @@
   const panel = $("#town-panel"), panelFrame = $("#panel-frame");
   function openPanel(path, title) {
     const url = new URL(path,location.href);
-    if (url.origin !== location.origin || !/^\/(community|atelier|shop|shopping|catalog-seller|viewer)\.html$/.test(url.pathname)) return;
+    if (url.origin !== location.origin || !/^\/(atelier|shop|shopping|catalog-seller|viewer)\.html$/.test(url.pathname)) return;
     stopJoystick();
     motion.stop();
     pathReset();
@@ -639,45 +627,30 @@
   });
   $("#world-dialog").addEventListener("click",e=>{
     const a=e.target.closest("a[href]");
-    if (a && a.origin===location.origin && /^\/(community|atelier|shop)\.html$/.test(a.pathname)) {
+    if (a && a.origin===location.origin && /^\/(atelier|shop)\.html$/.test(a.pathname)) {
       e.preventDefault();
       openPanel(a.href,a.textContent);
     }
   });
-  function tools(entry = "studio") {
+  function tools(entry) {
     if (entry === "profile") return location.assign("index.html?profile=1");
-    return ensure(async () => {
-      held = "";
-      path = [];
-      const frame = $("#tools-frame");
-      $("#tools-title").textContent = "我的衣柜";
-      if (frame.getAttribute("src"))
-        frame.contentWindow.postMessage(
-          { type: "dollfit:entry", entry },
-          location.origin,
-        );
-      else frame.src = "workbench.html?from=town&entry=" + entry;
-
+    return ensure(() => {
+      stopJoystick();
+      motion.stop();
+      pathReset();
+      $("#world-dialog").close();
+      $("#tools-frame").src = "closet.html";
       $("#world-tools").showModal();
     });
   }
-  window.addEventListener("message", (e) => {
-    if (
-      e.origin === location.origin &&
-      e.source === $("#tools-frame").contentWindow &&
-      e.data?.type === "dollfit:close"
-    )
-      $("#world-tools").close();
+  $("#world-tools").addEventListener("close", () => {
+    $("#tools-frame").removeAttribute("src");
+    if (mode === "live" && account.user) run(null, verifyIdentity);
   });
   $("#tools-frame").addEventListener("load", () => {
-    const doc = $("#tools-frame").contentDocument;
-    if (doc)
-      for (const a of doc.querySelectorAll('header a[href$=".html"]'))
-        a.target = "_top";
-  });
-  $("#world-tools").addEventListener("close", () => {
-
-    if (mode === "live" && account.user) run(null, verifyIdentity);
+    $("#tools-frame").contentDocument?.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !e.defaultPrevented) $("#world-tools").close();
+    });
   });
   async function enter(room, neighborhood = state.neighborhood) {
     if (room === "city" && state.room !== "city" && previousStreet && arguments.length<2) neighborhood = previousStreet.neighborhood;
@@ -751,75 +724,6 @@
     pendingPoint = point || null;
     advanceLocal(Date.now());
   }
-  async function openHousing(neighborhood = state.neighborhood, chosen) {
-    return ensure(async () => {
-      const data = await read("world/housing?neighborhood=" + neighborhood);
-      const box = open("街坊事务所", "住宅与街区");
-      const address = home => home ? "第 " + (home.neighborhood + 1) + " 街区 · " + (home.lot + 1) + " 号" : "尚无住宅";
-      box.append(node("p", "我的门牌 · " + address(data.home), "muted"));
-      const area = node("select");
-      const empty = node("select");
-      const friends = node("select");
-      const field = (name, input) => {
-        const label = node("label",name,"housing-field");
-        label.append(input);
-        box.append(label);
-      };
-      for (let i=0;i<data.neighborhoods;i++) area.add(new Option("第 " + (i+1) + " 街区", i));
-      area.value = neighborhood;
-      area.onchange = () => run(null, () => openHousing(Number(area.value)));
-      for (const lot of data.vacancies) empty.add(new Option((lot+1) + " 号待入住",lot));
-      if (!data.vacancies.length) empty.add(new Option("该街区暂无空房",""));
-      else if (data.vacancies.includes(chosen)) empty.value = chosen;
-      if (!data.friends.length) friends.add(new Option("暂无好友",""));
-      for (const friend of data.friends)
-        friends.add(new Option(friend.name + " · " + address(friend.home),friend.id));
-      field("街区",area);
-      field("空房门牌",empty);
-      field("选择好友",friends);
-      const act = async (endpoint, form, done) => {
-        await write("world/" + endpoint,form,uuid());
-        useState(await worldCall("heartbeat"));
-        await openHousing(neighborhood);
-        toast(done);
-      };
-      const move = async (random) => {
-        if (!data.vacancies.length) throw Error("该街区暂无空房。");
-        if (!window.confirm(random ? "随机搬到这个街区的一栋空房？" : "搬到所选空房？家具和猫咪会随你搬家。")) return;
-        await act("housing-move", {neighborhood,lot:Number(empty.value),random}, "已经搬到新家。");
-      };
-      controls(box,[
-        ["搬到所选空房", () => move(false)],
-        ["随机搬家", () => move(true)],
-        ["邀请好友入住", () => {
-          if (!friends.value || !data.vacancies.length || neighborhood !== data.home.neighborhood)
-            throw Error("请选择好友和你所在街区的空房。");
-          return act("housing-invite", {peer_id:friends.value,lot:Number(empty.value)}, "已发出邀请。");
-        }],
-        ["申请与好友换房", () => {
-          if (!friends.value) throw Error("请先选择好友。");
-          return act("housing-swap", {peer_id:friends.value}, "已发出换房申请。");
-        }],
-      ]);
-      box.append(node("h3","入住与换房申请"));
-      if (!data.requests.length) box.append(node("p","暂无申请。","muted"));
-      for (const request of data.requests) {
-        const row = node("article",undefined,"list-card");
-        row.append(node("strong",(request.incoming ? "来自 " : "发给 ") + request.name + " · " +
-          (request.kind === "invite" ? "入住邀请" : "换房申请")));
-        if (request.destination) row.append(node("p",address(request.destination)));
-        else row.append(node("p",address(request.sender_home) + " ↔ " + address(request.recipient_home)));
-        const status = {pending:"待确认",accepted:"已同意",declined:"已拒绝",cancelled:"已取消",expired:"已过期"};
-        row.append(node("span",status[request.status],"muted"));
-        if (request.status === "pending") {
-          const answer = decision => act("housing-answer",{id:request.id,decision},"申请已更新。");
-          controls(row, request.incoming ? [["接受",()=>answer("accept")],["拒绝",()=>answer("decline")]]
-            : [["取消申请",()=>answer("cancel")]]);
-        }
-        box.append(row);
-      }
-    });
-  }
   async function openPet() {
     return ensure(async () => {
       const {pet} = await read("world/pet");
@@ -873,8 +777,7 @@
     path = [];
     if (point.kind === "house") {
       if (!point.home) {
-        if (point.vacant && mode === "live") await openHousing(state.neighborhood,point.lot);
-        else toast(mode === "preview" ? "这是一栋示意住宅。" : "这栋房屋暂不可访问。");
+        toast(mode === "preview" ? "这是一栋示意住宅。" : "这栋房屋暂不可访问。");
         return;
       }
       if (mode === "live" && !point.home.can_visit) {
@@ -890,7 +793,7 @@
     }
     if (point.kind === "wardrobe") {
       if (state.room === "home:" + myId()) await tools();
-      else await publicWardrobe(state.visiting.owner.id);
+      else toast("这是屋主的私人衣柜。");
       return;
     }
     if (point.kind === "album") {
@@ -900,14 +803,10 @@
     }
     if (point.kind === "design") {
       if (state.room !== "home:" + myId()) {
-        toast("这是主人的书桌。可以回到自己家设计新衣。");
+        toast("这是主人的书桌。衣服请收进自己的衣柜。");
         return;
       }
       await tools();
-      return;
-    }
-    if (point.kind === "mail") {
-      await mail();
       return;
     }
     if (point.kind === "inspiration") return visitPlace(map.places.get("place:greenhouse"));
@@ -942,10 +841,7 @@
       if(TownEntry.stops[p.id]) return openVenue();
       const dest={"stone-bridge":"library","middle-bridge":"cafe","pond-bridge":"park"}[p.id];
       if(dest) return visitPlace(map.places.get("place:"+dest));
-      if(p.id==="housing") return openHousing();
       if(p.id==="clinic") return tools("profile");
-      if(p.id==="post") return mail();
-      if(p.id==="garden-street") return neighbors();
       if(p.id==="furniture-shop") return extras.decorate();
       if(p.id==="photo-studio"){
         if(!artImages.has(map.asset(p.id))) return toast("请等画面加载好再拍。");
@@ -959,21 +855,6 @@
       toast(map.response(p));
     },true],["再见",()=>$("#world-dialog").close()]]);
   }
-  function openPlaces() {
-    const box = open("地点簿", "小衣镇 · "+map.town.places.length+" 处风景");
-    $("#world-dialog").classList.add("town-guide");
-    const grid=node("div",undefined,"place-grid");
-    for (const p of map.town.places) {
-      const card=button("",()=>visitPlace(p));
-      card.dataset.place=p.id;
-      const cover=image(map.asset(p.id),p.name);
-      cover.loading="lazy";
-      card.append(cover,node("strong",p.name));
-      if (TownEntry.stops[p.id]) card.append(node("small",TownEntry.stops[p.id].label));
-      grid.append(card);
-    }
-    box.append(grid);
-  }
   async function visitPlace(place) {
     if (!place || transitioning) return;
     $("#intro").hidden=true;
@@ -981,68 +862,6 @@
     $("#world-dialog").close();
     await enter("place:"+place.id);
     updateScene();
-  }
-  async function neighbors() {
-    if (!active) {
-      $("#intro").hidden = true;
-      active = true;
-    }
-    const box = open(
-      "这一条街的邻居",
-      "第 " + (state.neighborhood + 1) + " 街区 · " + map.lots.length + " 栋住宅",
-    );
-    const grid = node("div", undefined, "world-list");
-    for (const h of state.houses) {
-      const card = node("article", undefined, "list-card");
-      card.append(
-        node("h3", h.title),
-        node("p", h.owner.display_name + (h.mine ? " · 我的小家" : "")),
-        node(
-          "p",
-          { public: "开放拜访", friends: "好友可进", private: "暂不接待" }[
-            h.access
-          ],
-        ),
-      );
-      card.append(
-        button(h.can_visit ? "拜访小家" : "看看主人", async () => {
-          if (h.can_visit) {
-            $("#world-dialog").close();
-            await enter("home:" + h.owner.id, h.neighborhood);
-          } else await person(h.owner.id);
-        }),
-      );
-      grid.append(card);
-    }
-    if (!state.houses.length)
-      box.append(node("p", "这一条街还没有可显示的邻居。", "muted"));
-    box.append(grid);
-    const page = node("div", undefined, "pagination"),
-      previous = button("上一街区", async () => {
-        await enter("city", state.neighborhood - 1);
-        await neighbors();
-      }),
-      next = button("下一街区", async () => {
-        await enter("city", state.neighborhood + 1);
-        await neighbors();
-      });
-    previous.disabled = state.neighborhood === 0;
-    next.disabled = state.neighborhood + 1 >= state.neighborhoods;
-    page.append(
-      previous,
-      node("span", state.neighborhood + 1 + " / " + state.neighborhoods),
-      next,
-    );
-    box.append(page);
-    if (mode === "preview")
-      box.append(
-        node(
-          "p",
-          "这是示意门牌；登录后领取你自己的小家，才会进入真实玩家街区。",
-          "muted",
-        ),
-      );
-    controls(box, [["小镇生活指南", help]]);
   }
   async function person(id) {
     return ensure(async () => {
@@ -1064,7 +883,6 @@
       box.append(node("p", labels[data.relationship] || "娃友主页", "muted"));
       if (data.relationship === "self") {
         controls(box, [
-          ["装扮我的小家", settings],
           ["我的衣柜", () => tools(), true],
         ]);
         return;
@@ -1081,9 +899,11 @@
         ]);
         return;
       }
-      const actions = [
-        ["发消息", () => openChat(id, data.user.display_name), true],
-      ];
+      const actions = [];
+      if (data.relationship === "friend") actions.push(["发消息", () => {
+        $("#world-dialog").close();
+        return friendsUI.open(data.user);
+      }, true]);
       if (data.relationship === "incoming")
         actions.push([
           "同意好友",
@@ -1110,13 +930,6 @@
             await person(id);
           },
         ]);
-      if (data.relationship==="friend") actions.push([
-        "拜访小家",
-        async () => {
-          $("#world-dialog").close();
-          await enter("home:" + id);
-        },
-      ]);
       controls(box, actions);
       controls(box, [
         ["拉黑与屏蔽", () => blockConfirm(id, data.user.display_name)],
@@ -1131,7 +944,7 @@
         "p",
         "拉黑 " +
           name +
-          " 后，你们不会在附近玩家列表中互相显示，也无法私聊或互访。以后可以在社区好友页解除。",
+          " 后，你们不会在附近玩家列表中互相显示，也无法私聊或互访。",
         "muted",
       ),
     );
@@ -1175,379 +988,29 @@
     };
     box.append(form);
   }
-  async function mail(kind = "messages", page = 0) {
-    return ensure(async () => {
-      const [messages, contacts] = await Promise.all([
-          read("conversations"),
-          read("contacts"),
-        ]),
-        box = open("小镇信箱", "消息与好友申请");
-      controls(box, [
-        ["消息", () => mail("messages")],
-        ["好友与申请", () => mail("friends")],
-        ["拜访留言", () => { openPanel("community.html?notice=visits#messages","拜访留言"); }],
-      ]);
-      const rows =
-        kind === "messages"
-          ? messages.conversations
-          : contacts.requests
-              .map((p) => ({ ...p, incoming: true }))
-              .concat(contacts.friends);
-      if (!rows.length)
-        box.append(
-          node(
-            "p",
-            kind === "messages"
-              ? "还没有来信。出门遇见娃友，先打个招呼吧。"
-              : "还没有好友，可以在城里点玩家发送申请。",
-            "muted",
-          ),
-        );
-      for (const p of rows.slice(page * 8, page * 8 + 8)) {
-        const row = node("div", undefined, "list-row"),
-          copy = node("div");
-        copy.append(
-          node("strong", p.display_name),
-          node(
-            "small",
-            kind === "messages"
-              ? (p.unread ? p.unread + " 条未读 · " : "") +
-                  (p.text || "图片消息")
-              : p.incoming
-                ? "好友申请"
-                : "已是好友",
-          ),
-        );
-        row.append(
-          copy,
-          button(kind === "messages" ? "打开" : "查看", () =>
-            kind === "messages"
-              ? openChat(p.peer_id, p.display_name)
-              : person(p.id),
-          ),
-        );
-        if (kind==="friends" && !p.incoming) row.append(button("拜访", async()=>{
-          await enter("home:"+p.id);
-          $("#world-dialog").close();
-        }));
-        box.append(row);
-      }
-      const pages = Math.ceil(rows.length / 8);
-      if (pages > 1) {
-        const nav = node("div", undefined, "pagination");
-        if (page) nav.append(button("上一页", () => mail(kind, page - 1)));
-        nav.append(node("span", page + 1 + " / " + pages));
-        if (page + 1 < pages)
-          nav.append(button("下一页", () => mail(kind, page + 1)));
-        box.append(nav);
-      }
-      const link = node("a", "前往社区管理小群与头像");
-      link.href = "community.html";
-      box.append(link);
-      updateMailCount(messages);
-    });
-  }
-  function updateMailCount(data) {
-    const total = data.conversations.reduce((n, p) => n + (p.unread || 0), 0);
-    $("#mail-count").textContent = total ? (total > 99 ? "99+" : total) : "";
-  }
-  async function openChat(id, name) {
-    held = "";
-    path = [];
-    chat = { id, name };
-    chatRows = [];
-    sendAttempt = null;
-    $("#chat-title").textContent = "和 " + name + " 聊天";
-    $("#chat-messages").replaceChildren();
-    $("#world-chat .dialog-error").hidden = true;
-    $("#world-chat").showModal();
-    await loadChat();
-  }
-  async function loadChat(earlier = false) {
-    if (chatLoading || !chat) return;
-    chatLoading = true;
-    const selected = chat;
-    try {
-      const cursor = earlier ? chatRows[0]?.id : chatRows.at(-1)?.id;
-      const result = await read(
-        "messages/" +
-          selected.id +
-          (cursor ? (earlier ? "?before=" : "?after=") + cursor : ""),
-      );
-      if (chat !== selected) return;
-      if (earlier || !cursor) chatMore = result.more;
-      if (result.messages.length) {
-        const seen = new Set(chatRows.map((r) => r.id)),
-          rows = result.messages.filter((r) => !seen.has(r.id));
-        chatRows = earlier ? rows.concat(chatRows) : chatRows.concat(rows);
-        renderChat(!earlier);
-      }
-      $("#earlier").hidden = !chatMore;
-      if (!earlier && chatRows.length)
-        await write("read", {
-          peer_id: selected.id,
-          message_id: chatRows.at(-1).id,
-        });
-    } finally {
-      chatLoading = false;
-    }
-  }
-  function renderChat(bottom) {
-    const box = $("#chat-messages"),
-      oldHeight = box.scrollHeight,
-      oldTop = box.scrollTop;
-    box.replaceChildren();
-    for (const m of chatRows) {
-      const line = node(
-        "div",
-        undefined,
-        "chat-line" + (m.mine ? " mine" : ""),
-      );
-      line.append(node("small", m.mine ? "我" : chat.name));
-      if (m.text) line.append(node("span", m.text));
-      if (m.photo) line.append(image(m.photo, "聊天图片"));
-      if (m.card?.type === "tailoring") {
-        const link = node("a", "查看定制进度");
-        link.href = "atelier.html?section=requests&id=" + m.card.id;
-        line.append(link);
-      }
-      box.append(line);
-    }
-    box.scrollTop = bottom
-      ? box.scrollHeight
-      : oldTop + box.scrollHeight - oldHeight;
-  }
-  $("#chat-form").onsubmit = (e) => {
-    e.preventDefault();
-    run($("#chat-form button"), async () => {
-      if (!chat) return;
-      const selected = chat,
-        text = $("#chat-text").value.trim();
-      if (!text) return;
-      if (sendAttempt?.text !== text || sendAttempt?.id !== selected.id)
-        sendAttempt = { id: selected.id, text, key: key() };
-      await write("send", { peer_id: selected.id, text }, sendAttempt.key);
-      sendAttempt = null;
-      if (chat === selected && $("#chat-text").value.trim() === text)
-        $("#chat-text").value = "";
-      await loadChat();
-    });
-  };
-  $("#earlier").onclick = () => run($("#earlier"), () => loadChat(true));
-  $("#world-chat").addEventListener("close", () => {
-    chat = null;
-    chatRows = [];
-    $("#chat-text").value = "";
-  });
-  async function publicWardrobe(owner, before, previous = []) {
-    return ensure(async () => {
-      const result = await read(
-          "world/wardrobe/" + owner + (before ? "?before=" + before : ""),
-        ),
-        box = open(
-          result.title + " · 衣柜",
-          "只展示已发布的社区穿搭，私人试穿与尺寸不会公开",
-        ),
-        posts = previous.concat(result.posts),
-        grid = node("div", undefined, "world-list");
-      if (!posts.length)
-        box.append(
-          node(
-            "p",
-            "主人还没有发布穿搭。可以发消息交流一下喜欢的风格。",
-            "muted",
-          ),
-        );
-      for (const p of posts) {
-        const card = node("article", undefined, "list-card");
-        if (p.photos[0])
-          card.append(
-            image(
-              p.photos[0],
-              p.author.display_name +
-                "的穿搭：" +
-                (p.text || p.look.style || "服装展示"),
-            ),
-          );
-        card.append(
-          node("h3", p.text || p.look.style || "一套小衣裳"),
-          node("p", p.look.source === "ai" ? "AI 设计参考" : "实物穿搭"),
-        );
-        card.append(
-          button(p.saved ? "取消收藏" : "收藏这套", async () => {
-            await write("studio/save-look", { post_id: p.id, saved: !p.saved });
-            p.saved = !p.saved;
-            await publicWardrobe(owner, undefined, []);
-            toast("收藏已更新。");
-          }),
-        );
-        grid.append(card);
-      }
-      box.append(grid);
-      if (result.next)
-        controls(box, [
-          ["更多穿搭", () => publicWardrobe(owner, result.next, posts)],
-        ]);
-      controls(box, [["和主人聊天", () => person(owner)]]);
-    });
-  }
-  async function settings() {
-    return ensure(async () => {
-      const h = state.home,
-        box = open("账户与小家", "账户昵称用于门牌与聊天，不会更改小镇名称"),
-        form = node("form", undefined, "settings-form");
-      controls(box, [
-        ["我的猫咪", openPet],
-        ["布置家具", () => extras.decorate()],
-        ["街坊事务所", () => openHousing()],
-      ]);
-      $("#world-dialog").classList.add("house-settings");
-      function input(label, name, value, limit) {
-        const l = node("label", label),
-          i = node("input");
-        i.name = name;
-        i.value = value || "";
-        i.maxLength = limit;
-        l.append(i);
-        form.append(l);
-        return i;
-      }
-      input(
-        "账户昵称",
-        "nickname",
-        account.user.display_name || account.user.name,
-        24,
-      ).required = true;
-      input("欢迎留言", "welcome", h.welcome, 160);
-      const grid = node("div", undefined, "settings-grid");
-      function select(label, name, value, choices) {
-        const l = node("label", label),
-          s = node("select");
-        s.name = name;
-        for (const [v, t] of choices) {
-          const o = node("option", t);
-          o.value = v;
-          s.append(o);
-        }
-        s.value = value;
-        l.append(s);
-        grid.append(l);
-      }
-      select("谁能进家", "access", h.access, [
-        ["friends", "好友可拜访"],
-        ["private", "仅自己"],
-      ]);
-      const palettes = [
-        ["rose", "莓果粉"],
-        ["sage", "鼠尾草绿"],
-        ["sky", "晴空蓝"],
-        ["honey", "蜂蜜棕"],
-      ];
-      select("屋顶与家具", "palette", h.palette, palettes);
-      form.append(grid);
-      const l = node("label", "允许访客打开我的展示衣柜", "check"),
-        check = node("input");
-      check.type = "checkbox";
-      check.name = "show_wardrobe";
-      check.checked = h.show_wardrobe;
-      l.prepend(check);
-      const guestLabel = node("label","允许来访娃友留言","check"), allowGuest = node("input");
-      allowGuest.type = "checkbox";
-      allowGuest.checked = h.allow_guestbook;
-      guestLabel.prepend(allowGuest);
-      form.append(
-        l,
-        node(
-          "p",
-          "展示衣柜只收录你主动发布到社区的穿搭。原始身体图、尺寸、私人试穿和 3D 均不会自动公开。",
-          "muted",
-        ),
-      );
-      const save = node("button", "保存装扮与权限", "primary");
-      form.append(save);
-      const homePage = node("div", undefined, "settings-page"),
-        homeGrid = node("div", undefined, "settings-grid");
-      homeGrid.append(
-        form.querySelector('[name="nickname"]').parentElement,
-        form.querySelector('[name="access"]').parentElement,
-      );
-      homePage.append(
-        homeGrid,
-        form.querySelector('[name="welcome"]').parentElement,
-        l,
-        guestLabel,
-        form.querySelector(".muted"),
-      );
-      homeGrid.append(grid.firstElementChild);
-      form.replaceChildren(homePage, save);
-      form.onsubmit = (e) => {
-        e.preventDefault();
-        run(save, async () => {
-          const data = Object.fromEntries(new FormData(form));
-          const nickname = data.nickname.trim();
-          if (!nickname) throw Error("请填写账户昵称。");
-          await write("member-settings", { nickname });
-          account.user.display_name = nickname;
-          $("#account").textContent = nickname;
-          delete data.nickname;
-          data.title = h.title;
-          data.show_wardrobe = check.checked;
-          data.allow_guestbook = allowGuest.checked;
-          await write("world/settings", data);
-          useState(await worldCall("heartbeat"));
-          $("#world-dialog").close();
-          toast("账户昵称与小家设置已保存。");
-        });
-      };
-      box.append(form);
-    });
-  }
-  $("#leave-guest-note").onclick = () => run(null, () => {
-    const owner = state.visiting?.owner.id;
-    if (!owner) return;
-    const box = open("给房主留言",state.visiting.title);
-    const form = node("form"), field = node("textarea"), send = node("button","发送留言","primary");
-    field.maxLength=300;
-    field.required=true;
-    field.setAttribute("aria-label","给房主留言");
-    field.placeholder="写一句来访问候";
-    form.append(field,send);
-    box.append(form);
-    let attempt;
-    form.onsubmit = event => {
-      event.preventDefault();
-      run(send,async () => {
-        const text = field.value.trim();
-        if (!text) return;
-        if (attempt?.text !== text) attempt = { text, id: key() };
-        await write("world/guestbook-write",{owner_id:owner,text,client_id:clientId},attempt.id);
-        $("#world-dialog").close();
-        toast("留言已送到房主的信箱。");
-      });
-    };
+  const friendsUI = DollFriends({
+    $, read, write, node, image, button, key, run, toast,
+    me: () => account.user,
+    pause() { stopJoystick(); motion.stop(); pathReset(); }
   });
   function help() {
     const box = open("小镇生活指南", "慢慢走，也要好好保护自己的小世界");
     const tips = [
       [
         "走动与互动",
-        "地图只用来选地点。进场景后点空地行走，点人物或小动物互动。手机用摇杆，电脑可用方向键和 WASD。点镇地图离开。",
+        "地图只用来选地点。进场景后点空地行走，点人物或小动物互动。手机用摇杆，电脑可用方向键和 WASD。点地图离开。",
       ],
       [
         "视角与小家",
-        "拖动画面浏览，滚轮或双指缩放。好友可以互访。屋主可在小家设置里添置、换色或收纳家具。",
+        "拖动画面浏览，滚轮或双指缩放。找不到自己时，点找回角色。",
       ],
       [
-        "衣柜与书桌",
-        "自己的衣柜打开原工作台，档案、四视图、3D 和设计功能都保留。别人的衣柜只展示其主动公开的穿搭。",
+        "我的衣柜",
+        "点衣柜，选择一张衣服照片，写下名字就可以收进衣柜。衣服仅自己可见。",
       ],
       [
-        "相遇与隐私",
-        "附近列表只显示实际连接的玩家；离开约 25 秒后会消失。好友权限调整、拉黑后，访客会被移出你的家。",
-      ],
-      [
-        "聊天与反馈",
-        "私聊、好友与社区共用同一账号和记录。遇到打扰可点玩家拉黑或举报；群聊和头像编辑仍在社区里。",
+        "好友与聊天",
+        "点好友右上角的添加按钮，用完整用户名查找。成为好友后，点对方的头像或名字就能聊天。遇到打扰可点场景中的玩家拉黑或举报。",
       ],
       [
         "保存与联网",
@@ -1591,6 +1054,7 @@
   $("#preview").onclick = () => {
     $("#intro").hidden=true;
     active = true;
+    enter("home:preview");
     updateScene();
     canvas.focus();
   };
@@ -1611,10 +1075,8 @@
             }),
           true,
         ],
-        ["小家装扮", settings],
         ["我的猫咪", openPet],
         ["布置家具", () => extras.decorate()],
-        ["街坊事务所", () => openHousing()],
         [
           "退出登录",
           async () => {
@@ -1674,11 +1136,7 @@
       updateScene();
     });
   $("#my-wardrobe").onclick = () => run($("#my-wardrobe"), () => tools());
-  $("#dock-mail").onclick = () => run($("#dock-mail"), mail);
-  $("#settings").onclick = () => run($("#settings"), settings);
-  $("#neighbors").onclick = () => run($("#neighbors"), neighbors);
-  $("#dock-community").onclick = () => run(null, () => ensure(()=>openPanel("community.html#feed","娃友社区")));
-  $("#dock-friends").onclick = () => run(null, () => mail("friends"));
+  $("#dock-friends").onclick = () => run(null, () => ensure(() => friendsUI.open()));
   $("#venue-action").onclick = () => run(null, openVenue);
   $("#help").onclick = help;
   $("#interact").onclick = () =>
@@ -1710,7 +1168,7 @@
         if (hit.point.home && mode==="live") return run(null,()=>person(hit.point.home.owner.id));
         return run(null,()=>visitPlace(map.places.get("place:garden-street")));
       }
-      toast("点建筑、桥或地名进入，也可以打开地点簿。");
+      toast("点建筑、桥或地名进入。");
       return;
     }
     if (hit?.point?.placeId) return run(null,()=>interact(hit.point));
@@ -1833,7 +1291,6 @@
     cancelCameraGesture();
     camera.locate(state);
   };
-  $("#camera-places").onclick = () => openPlaces();
   const directions = {
     ArrowUp: "up",
     ArrowDown: "down",
@@ -2057,16 +1514,7 @@
       lastSent = stamp;
       useState(next);
       connection("");
-      if (Date.now() - lastMail > 12000) {
-        lastMail = Date.now();
-        read("conversations")
-          .then(updateMailCount)
-          .catch(() => {});
-      }
-      if (chat && Date.now() - lastChatPoll > 2800) {
-        lastChatPoll = Date.now();
-        await loadChat();
-      }
+      friendsUI.poll();
     } catch (e) {
       if (epoch !== sceneEpoch) return;
       if (e.status === 401) {
@@ -2089,8 +1537,7 @@
       syncing = false;
     }
   }
-  let lastChatPoll = 0,
-    timer = setInterval(tick, 420);
+  let timer = setInterval(tick, 420);
   document.addEventListener("visibilitychange", () => {
     stopJoystick();
     motion.pause();
@@ -2160,12 +1607,12 @@
     canvas,
     getGeometry: () => geometry,
     pause: () => motion.pause(),
-    settings,
   });
   updateScene();
   (async () => {
     const query = new URLSearchParams(location.search),
       ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
+    $("#arrival").hidden = query.get("start") !== "1";
     if (ticket) {
       history.replaceState(null, "", location.pathname + location.search);
       await api("auth/cottage-handoff", { ticket });
@@ -2181,5 +1628,6 @@
       if (state.room !== "home:" + owner) await enter("home:" + owner);
       if (query.get("edit") === "1" && owner === myId()) await extras.decorate();
     }
-  })().catch((e) => connection(e.message + " 示意地图仍可游览。"));
+  })().catch((e) => connection(e.message + " 示意地图仍可游览。"))
+    .finally(() => { $("#arrival").hidden = true; });
 })();

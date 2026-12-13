@@ -1,9 +1,6 @@
-// The same stops, character choices and per-account handoff on both clients.
+// Web destinations and per-account character handoff.
 (function(root) {
   const stops = {
-    library: {label:"翻阅娃娃名片", section:"dolls"},
-    greenhouse: {label:"看穿搭灵感", section:"looks"},
-    board: {label:"看小镇活动", section:"events"},
     tailor: {label:"找手作定制", section:"makers"},
     "river-street": {label:"浏览衣铺", shop:true},
   };

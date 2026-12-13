@@ -194,7 +194,7 @@
     const ensure = async () => {
       account ||= await request('bootstrap');
       if (!account.user) {
-        location.href = 'community.html';
+        location.href = 'index.html?login=1';
         return false;
       }
       return true;
@@ -245,7 +245,7 @@
       const [account, permissions] = await Promise.all([request('bootstrap'), request('catalog/access')]);
       $('#seller-link').hidden = !(permissions.seller || permissions.admin);
       $('#account-link').textContent = account.user ? '我的主页' : '登录';
-      if (account.user) $('#account-link').href = 'community.html#profile';
+      if (account.user) $('#account-link').href = 'index.html?login=1';
       if (account.profiles?.length) {
         profile.add(new Option('手动筛选', ''));
         for (const doll of account.profiles) profile.add(new Option(doll.name, doll.id));

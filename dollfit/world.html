@@ -7,27 +7,29 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.12.12-town-walk2" />
+    <meta name="dollfit-frontend-version" content="2026.12.13-home1" />
     <link rel="icon" href="assets/companion.svg"><title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261212-walk2" />
-    <script defer src="world-entry.js?v=20261212-walk2"></script>
-    <script defer src="world-town-data.js?v=20261212-walk2"></script>
-    <script defer src="world-room.js?v=20261212-walk2"></script>
+    <link rel="stylesheet" href="world.css?v=20261213-home1" />
+    <script defer src="world-entry.js?v=20261213-home1"></script>
+    <script defer src="world-town-data.js?v=20261213-home1"></script>
+    <script defer src="world-room.js?v=20261213-home1"></script>
     <script defer src="world-felt-actors.js"></script>
     <script defer src="world-illustration-data.js"></script>
-    <script defer src="world-interior.js?v=20261212-walk2"></script>
-    <script defer src="world-art.js?v=20261212-walk2"></script>
-    <script defer src="world-terrain.js?v=20261212-walk2"></script>
-    <script defer src="world-camera.js?v=20261212-walk2"></script>
-    <script defer src="world-collision.js?v=20261212-walk2"></script>
-    <script defer src="world-walk.js?v=20261212-walk2"></script>
-    <script defer src="world-map.js?v=20261212-walk2"></script>
-    <script defer src="world-features.js?v=20261212-walk2"></script>
-    <script defer src="world-motion.js?v=20261212-walk2"></script>
-    <script defer src="world-pets.js?v=20261212-walk2"></script>
-    <script defer src="world-joystick.js?v=20261212-walk2"></script>
-    <script defer src="world.js?v=20261212-walk2"></script>
-    <link rel="stylesheet" href="maison.css?v=20261212-walk2">
+    <script defer src="world-interior.js?v=20261213-home1"></script>
+    <script defer src="world-art.js?v=20261213-home1"></script>
+    <script defer src="world-terrain.js?v=20261213-home1"></script>
+    <script defer src="world-camera.js?v=20261213-home1"></script>
+    <script defer src="world-collision.js?v=20261213-home1"></script>
+    <script defer src="world-walk.js?v=20261213-home1"></script>
+    <script defer src="world-map.js?v=20261213-home1"></script>
+    <script defer src="world-features.js?v=20261213-home1"></script>
+    <script defer src="world-motion.js?v=20261213-home1"></script>
+    <script defer src="world-pets.js?v=20261213-home1"></script>
+    <script defer src="world-joystick.js?v=20261213-home1"></script>
+    <script defer src="friends.js?v=20261213-home1"></script>
+    <script defer src="world.js?v=20261213-home1"></script>
+    <link rel="stylesheet" href="maison.css?v=20261213-home1">
+    <link rel="stylesheet" href="friends.css?v=20261213-home1">
   </head>
   <body>
     <header class="world-header">
@@ -36,9 +38,7 @@
         ><span>我的娃娃</span></a
       >
       <nav aria-label="小衣镇导航">
-        <button id="neighbors">街坊</button
-        ><button id="settings">小家设置</button
-        ><button id="help" aria-label="操作说明与安全设置">指南</button
+        <button id="help" aria-label="操作说明与安全设置">指南</button
         ><button id="account">登录 / 注册</button>
       </nav>
     </header>
@@ -46,8 +46,9 @@
       <canvas
         id="town"
         tabindex="0"
-        aria-label="小衣镇地图。滚轮或双指缩放，拖动画面浏览。点地点进入，进入后可用方向键或 WASD 移动，E 互动。"
+        aria-label="地图。滚轮或双指缩放，拖动画面浏览。点地点进入，进入后可用方向键或 WASD 移动，E 互动。"
       ></canvas>
+      <div id="arrival" hidden>正在打开小屋…</div>
       <div class="scene-badge">
         <span class="scene-flower" aria-hidden="true">✦</span
         ><span
@@ -55,21 +56,19 @@
           ><small id="scene-detail">先来逛逛，把喜欢装进生活里。</small></span
         >
       </div>
-      <div class="presence-pill" id="presence" role="status">地图预览</div>
       <div class="camera-controls">
-        <button id="camera-places" type="button">地点簿</button>
         <button id="camera-locate" type="button" hidden>找回角色</button>
       </div>
       <button id="art-retry" hidden>重新加载插画</button>
       <div id="intro" class="welcome-card">
         <p class="eyebrow">娃衣小筑  ·  小衣镇</p>
         <h1>在花溪河畔，<br>遇见新邻居。</h1>
-        <p>去咖啡馆小坐，或和朋友一起布置自己的家。</p>
+        <p>去咖啡馆小坐，或回到自己的小屋。</p>
         <div class="welcome-actions">
           <button class="primary" id="join">登录并进入</button>
           <button id="preview">先逛逛</button>
         </div>
-        <small>访客可探索全部地点。登录后能遇见玩家，小家默认仅好友可拜访。</small>
+        <small>访客可探索全部地点。登录后能遇见玩家，和好友一对一聊天。</small>
       </div>
       <div id="connection" class="connection" role="status" hidden>
         <span id="connection-text"></span
@@ -106,13 +105,10 @@
     </main>
     <footer class="world-dock" aria-label="小镇快捷操作">
       <button id="go-home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V20H15V14H9V20H3Z"/></svg>回家</button>
-      <button id="go-city"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5 9 3 15 5 22 3V19L15 21 9 19 2 21Z M9 3V19M15 5V21"/></svg>镇地图</button>
+      <button id="go-city"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5 9 3 15 5 22 3V19L15 21 9 19 2 21Z M9 3V19M15 5V21"/></svg>地图</button>
       <button id="my-wardrobe"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 4 3q-1 .5-1 2L3 17Q1 20 4 20H20Q23 20 21 17L12 11"/></svg>衣柜</button>
-      <button id="dock-community"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18Q2 16 2 12a10 9 0 1 1 10 9q-3 0-5-1L3 21Z M8 10h8M8 14h5"/></svg>社区</button>
-      <button id="dock-friends"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20a6 6 0 0 1 12 0M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 5a4 4 0 0 1 0 8M17 15q5 0 5 5"/></svg>好友</button>
-      <button id="dock-mail"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5H22V19H2ZM2 6 12 14 22 6"/></svg>信箱<b id="mail-count"></b></button>
+      <button id="dock-friends"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20a6 6 0 0 1 12 0M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 5a4 4 0 0 1 0 8M17 15q5 0 5 5"/></svg>好友<b id="friend-count"></b></button>
     </footer>
-    <button id="leave-guest-note" hidden>拜访留言</button>
     <dialog id="town-panel" aria-labelledby="panel-title">
       <div class="dialog-head">
         <h2 id="panel-title">小衣镇</h2>
@@ -185,44 +181,52 @@
 
     <dialog id="world-tools" class="tools-dialog" aria-labelledby="tools-title">
       <div class="dialog-head">
-        <h2 id="tools-title">我的娃娃衣柜</h2>
+        <h2 id="tools-title">我的衣柜</h2>
         <button data-close="world-tools" class="close" aria-label="回到小衣镇">
           ×
         </button>
       </div>
-      <iframe id="tools-frame" title="娃娃档案、服装设计与衣柜"></iframe>
+      <iframe id="tools-frame" title="我的衣柜"></iframe>
     </dialog>
     <dialog id="world-chat" aria-labelledby="chat-title">
-      <div class="dialog-head">
-        <h2 id="chat-title">聊天</h2>
-        <button data-close="world-chat" class="close" aria-label="关闭聊天">
-          ×
+      <div class="im-head">
+        <button id="friend-back" aria-label="返回好友列表" hidden>‹</button>
+        <h2 id="chat-title">好友</h2>
+        <button id="friend-add" aria-label="添加好友" title="添加好友">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2m3-14v8m-4-4h8"/></svg>
         </button>
+        <button data-close="world-chat" aria-label="关闭窗口">×</button>
       </div>
       <p class="dialog-error" role="alert" hidden></p>
-      <button id="earlier" hidden>更早的消息</button>
-      <div
-        id="chat-messages"
-        aria-live="polite"
-        aria-relevant="additions"
-      ></div>
-      <form id="chat-form">
-        <label class="sr-only" for="chat-text">聊天消息</label
-        ><input
-          id="chat-text"
-          maxlength="1000"
-          required
-          placeholder="打个招呼吧…"
-          autocomplete="off"
-        /><button class="primary">发送</button>
-      </form>
+      <section id="friend-list">
+        <div class="im-search"><input id="friend-filter" type="search" aria-label="搜索好友" placeholder="搜索好友" autocomplete="off"></div>
+        <div id="friend-rows"></div>
+      </section>
+      <section id="friend-new" hidden>
+        <form id="friend-find" class="im-search">
+          <input id="friend-name" type="search" aria-label="对方用户名" maxlength="32" required placeholder="输入完整用户名" autocomplete="off">
+          <button>查找</button>
+        </form>
+        <div id="friend-result"></div>
+        <h3>好友申请</h3>
+        <div id="friend-requests"></div>
+      </section>
+      <section id="friend-thread" hidden>
+        <div id="chat-scroll">
+          <button id="earlier" hidden>查看更早的消息</button>
+          <div id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+        </div>
+        <form id="chat-form">
+          <input id="chat-text" aria-label="消息" maxlength="1000" required enterkeyhint="send" placeholder="输入消息" autocomplete="off">
+          <button id="emoji-toggle" aria-label="表情" aria-expanded="false" aria-controls="emoji-panel" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 9v1m7-1v1m-7 5q3.5 4 7 0"/></svg>
+          </button>
+          <button id="chat-send">发送</button>
+        </form>
+        <div id="emoji-panel" aria-label="选择表情" hidden></div>
+      </section>
     </dialog>
     <div id="toast" class="toast" role="status" hidden></div>
-    <noscript
-      >小衣镇需要 JavaScript。你也可以打开<a
-        href="workbench.html"
-        >衣柜工作台</a
-      >。</noscript
-    >
+    <noscript>请开启 JavaScript 后进入小衣镇。</noscript>
   </body>
 </html>

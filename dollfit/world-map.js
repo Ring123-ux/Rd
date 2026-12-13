@@ -24,7 +24,21 @@
     "use strict";
     const lots = Terrain.data.lots,
       shops = Terrain.data.shops;
-    const places = new Map(Terrain.data.places.map(p=>["place:"+p.id,p]));
+    // Web interactions use the same artwork and coordinates as existing saves.
+    const activities = {
+      library:["小镇图书馆","阳光落在书架上，找一本喜欢的书。","窗边的小猫睡着了。要翻一页花草图鉴吗？","翻开图鉴","干燥的紫罗兰从书页间滑了出来。"],
+      board:["小镇告示牌","一起来看看镇上的新鲜事。","今天的散步路线贴在右下角。","读一读","沿着花溪走过木桥，就能闻到新煮的咖啡香。"],
+      post:["小镇邮局","一座收藏着旧邮戳的小邮局。","今日的花溪纪念章刻着一朵铃兰。","盖个纪念章","咔哒，纸上留下了一朵铃兰。"],
+      housing:["小镇展馆","这里收藏着小镇最早的建筑草图。","想知道河边的老房子原来是什么样吗？","翻看图纸","在褪色的图纸上，第一间小屋有一扇圆窗。"],
+      "garden-street":["花园住宅街","沿着花篱，享受午后的阳光。","花园里的玫瑰正开得好呢。","闻闻花香","空气中有一丝蜂蜜的甜味。"],
+      greenhouse:["灵感花房","在玻璃穹顶下寻找配色灵感。","要试试今天的花瓣配色吗？","抽取配色","奶白配鼠尾草绿|落日橙配杏黄|雾蓝配樱粉"],
+    };
+    const town = {...Terrain.data, places: Terrain.data.places.map(p => {
+      if (!activities[p.id]) return p;
+      const [name,description,line,action,reply]=activities[p.id];
+      return {...p,name,description,action,host:{...p.host,line,reply,role:p.id==="housing"?"讲解员":p.host.role}};
+    })};
+    const places = new Map(town.places.map(p=>["place:"+p.id,p]));
     const asset = id => "/assets/places/"+id+".webp";
     function assets(s, layout) {
       const p=places.get(s.room);
@@ -130,8 +144,8 @@
           return { kind:"house", lot, home, vacant, box, x:target[0], y:target[1],
             rect:[target[0],target[1],1,1], title:home?.title || (vacant ? "待入住的小家" : "住宅") };
         });
-        const places = Terrain.data.places.map(place => ({
-          kind: {greenhouse:"inspiration",post:"mail",tailor:"tailor",board:"board"}[place.id] || "place",
+        const places = town.places.map(place => ({
+          kind: {greenhouse:"inspiration",tailor:"tailor",board:"board"}[place.id] || "place",
           placeId:place.id, title:place.name, x:place.target[0], y:place.target[1],
           rect:place.rect, box:place.box, description:place.description,
         }));
@@ -319,7 +333,7 @@
               }});
           }
         } else {
-          label("正在载入小衣镇地图…",width/2,height/2);
+          label("正在载入地图…",width/2,height/2);
         }
         for (const point of points(s)) {
           const [x1,y1,x2,y2] = point.box;
@@ -329,6 +343,21 @@
             const labelY=point.placeId==="board"?ty:by-12;
             label(point.title,(lx+rx)/2,labelY,"#fff3dce8","#604333");
             hits.push({left:(lx+rx)/2-38,right:(lx+rx)/2+38,top:labelY-15,bottom:labelY+9,point});
+          }
+          if (point.placeId === "housing") {
+            // Cover the obsolete lettering embedded in the shared background.
+            entities.push({depth:Infinity,paint() {
+              const [x,y]=screen(616,337);
+              ctx.save();
+              ctx.translate(x,y); ctx.scale(ratio,ratio);
+              ctx.fillStyle="#ffebcb";
+              ctx.fillRect(-51,-12,102,24);
+              ctx.fillStyle="#583519";
+              ctx.textAlign="center"; ctx.textBaseline="middle";
+              ctx.font="bold 19px serif";
+              ctx.fillText(point.title,0,1);
+              ctx.restore();
+            }});
           }
           if (point.kind !== "house") continue;
           const [cx,cy] = g.project(point.x+.5,point.y+.5);
@@ -517,7 +546,7 @@
     return {
       lots,
       shops,
-      town: Terrain.data,
+      town,
       furniture: Room.initial()
         .items.filter((i) => Room.catalog[i.type].solid)
         .map((i) => [i.x, i.y, ...Room.dimensions(i)]),

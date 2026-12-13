@@ -35,7 +35,7 @@ test("native preview selects scenes, interacts and moves furniture without calli
     app.visible = true;
     app.startPreview();
     assert.ok(app.data.atlas);
-    for(const [,p] of Town.places){
+    for(const [,p] of require("../../mobile/wechat/services/world-map").places){
       await app.visitPlace({currentTarget:{dataset:{id:p.id}}});
       assert.equal(app.data.scene,p.name);
       assert.equal(app.data.inHome,false);
@@ -86,8 +86,9 @@ test("two main pages, own profiles only, no cross-selection by duplicate name",(
     assert.ok(!pack.packOptions.ignore.some(rule=>rule.value===image));
   }
   assert.deepEqual(data.tabBar.list.map(e=>e.pagePath),["pages/home/index","pages/world/index"]);
-  assert.equal(fs.readFileSync(path.join(miniRoot,"services/world-entry.js"),"utf8"),
-    fs.readFileSync(path.join(__dirname,"../world-entry.js"),"utf8"));
+  const nativeEntry = require(path.join(miniRoot,"services/world-entry.js"));
+  assert.deepEqual(Object.keys(Entry.stops),["tailor","river-street"]);
+  for (const id of Object.keys(Entry.stops)) assert.deepEqual(Entry.stops[id],nativeEntry.stops[id]);
   const a={id:"abc",name:"小兔"},b={id:"def",name:"小兔"};
   const old={id:"j1",profile_name:a.name,status:"review",images:{front:"own"}};
   const current={...old,id:"j2",profile_id:a.id};
