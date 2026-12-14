@@ -45,7 +45,7 @@
       held = new Set(),
       analog = null,
       lastTime = null,
-      moving = false;
+      moving = false, blocked = false;
     let generation = 0,
       serial = 0,
       trail = [];
@@ -56,6 +56,7 @@
       x = s.x;
       y = s.y;
       direction = "down";
+      blocked=false;
       queue = [];
       held.clear();
       analog = null;
@@ -126,6 +127,7 @@
         moving = false;
         return position();
       }
+      blocked=false;
       let remaining = (Math.min(dt, 100) * SPEED) / 1000;
       moving = false;
       const v = input();
@@ -138,7 +140,10 @@
           v.vx * remaining * v.speed,
           v.vy * remaining * v.speed,
         );
-        moving = Math.hypot(result.x - x, result.y - y) > 1e-8;
+        const distance=Math.hypot(result.x-x,result.y-y);
+        moving=distance>1e-8;
+        blocked=!moving;
+        if (moving) face(result.x-x,result.y-y);
         for (const p of result.trail) record(p);
         x = result.x;
         y = result.y;
@@ -173,7 +178,7 @@
       }
       return position();
     }
-    const position = () => ({ x, y, drawX: x, drawY: y, direction, moving });
+    const position = () => ({ x, y, drawX: x, drawY: y, direction, moving, blocked });
     function route(to, now) {
       advance(now);
       to = to.map((v) => Math.floor(v + 0.5));
@@ -240,6 +245,7 @@
       lastTime = now;
     }
     function stop() {
+      blocked=false;
       held.clear();
       analog = null;
       queue = [];

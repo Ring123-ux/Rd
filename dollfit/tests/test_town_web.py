@@ -46,3 +46,14 @@ def test_web_only_offers_mutual_friend_chat(client, monkeypatch):
         assert rows[-1]['text']==text['text']
         assert send(other, 'social/read', {'peer_id':alice['id'],'message_id':rows[-1]['id']}).is_success
         assert other.get('/api/social/conversations').json()['conversations'][0]['unread']==0
+
+
+def test_cottage_web_entry_uses_open_floor(client):
+    user = account(client)
+    opts = {'client_id': 'b'*32, 'entry': 'floor'}
+    initial = send(client, 'social/world/join', opts).json()
+    assert initial['room'] == 'home:' + user['id']
+    assert (initial['x'], initial['y']) == (17, 11)
+    assert send(client, 'social/world/enter', dict(opts,room='city')).status_code == 200
+    back = send(client, 'social/world/enter', dict(opts,room=initial['room'])).json()
+    assert (back['x'], back['y']) == (17, 11)

@@ -45,24 +45,31 @@
     const img = new Image();
     img.onload = () => { artImages.set(url,img); artPending.delete(url); };
     img.onerror = () => {
-      if (map.requiredAssets(state).includes(url)) $("#art-retry").hidden=false;
+      if (needed().includes(url)) $("#art-retry").hidden=false;
     };
     img.src = url;
   }
   $("#art-retry").onclick=()=>{
     $("#art-retry").hidden=true;
-    for(const url of map.requiredAssets(state)) if(!artImages.has(url)) artPending.delete(url);
+    for(const url of needed()) if(!artImages.has(url)) artPending.delete(url);
   };
   let previousStreet = null, returningToStreet = false;
   let extras;
-  const motion = DollTownMotion.create(state, (vx, vy, speed) =>
-    geometry?.pace?.(vx, vy, speed) ?? 1);
+  let resting=null;
+  const motion = DollTownMotion.create(state);
+  function needed() {
+    const {width,height}=canvas.getBoundingClientRect();
+    return map.requiredAssets(state,extras?.draft(),width,height);
+  }
   const companions = DollTownPets.create();
   const stick = $("#joystick");
   let stickPointer = null,
     stickBounds = null;
   const camera = DollTownCamera.create(),
-    cameraGesture = DollTownCamera.gesture(camera),
+    cameraGesture = DollTownCamera.gesture({
+      pan(s,...args){if(s.room==="city") camera.pan(s,...args);},
+      zoomAt(s,...args){if(s.room==="city") camera.zoomAt(s,...args);}
+    }),
     pointers = new Map();
   let motionSequence = 0,
     netOffline = false,
@@ -174,6 +181,7 @@
   function clearPrivate() {
     stopJoystick();
     camera.clear();
+    resting=null;
     companions.clear();
     cancelCameraGesture();
     active = false;
@@ -287,6 +295,7 @@
       state.room !== next.room || state.neighborhood !== next.neighborhood;
     const now = performance.now();
     if (hard || changed || revised || next.motion_corrected) {
+      resting=null;
       motion.reset(next);
       destination = null;
       pendingPoint = null;
@@ -296,7 +305,7 @@
         geometry=null;
         $("#art-retry").hidden=true;
         if (next.room!=="city") camera.reset(next);
-        if (next.room.startsWith("home:")) camera.locate(next);
+
         stopJoystick();
         cancelCameraGesture();
         visuals.clear();
@@ -355,15 +364,18 @@
     }
     const oldX = state.x,
       oldY = state.y;
+    if (resting) return;
     motion.advance(now);
     applyLocal(now);
-    if (
-      (oldX !== state.x || oldY !== state.y) &&
-      (motion.idle() || now - (advanceLocal.uiAt || 0) >= 150)
-    ) {
+    const atWall=motion.position().blocked;
+    const justBlocked=atWall && !advanceLocal.atWall;
+    advanceLocal.atWall=atWall;
+    if (justBlocked || ((oldX !== state.x || oldY !== state.y) &&
+        (motion.idle() || now - (advanceLocal.uiAt || 0) >= 150))) {
       advanceLocal.uiAt = now;
       updateScene();
     }
+    if (!pendingPoint && motion.idle()) destination=null;
     if (
       pendingPoint &&
       motion.idle() &&
@@ -380,24 +392,89 @@
     return DollTownMotion.peerPosition(p,now,reduced.matches);
   }
   let reaction, preferredItem = "";
+  const studio=TownStudio.create({node,button,open,toast,image,api,identity:myId});
+  function standUp(){
+    if (!resting) return;
+    resting=null;
+    updateScene();
+  }
+  $("#rise").onclick=standUp;
+  function edgeActions(place) {
+    const holder=$("#street-exits");
+    const exits=TownStage.exits(place,state.x,state.y);
+    const key=exits.map(e=>e.dir+e.id).join(",");
+    if(holder.dataset.key===key) return;
+    holder.dataset.key=key;
+    holder.dataset.side=exits.find(e=>e.dir==="left"||e.dir==="right")?.dir||"";
+    holder.replaceChildren();
+    for(const {dir,id} of exits){
+      const dest=map.places.get("place:"+id);
+      const link=button(({left:"←",right:"→",up:"↑",down:"↓"})[dir]+" "+dest.name,()=>{
+        if(TownStage.exits(map.places.get(state.room),state.x,state.y).some(e=>e.id===id)) return visitPlace(dest);
+      });
+      link.dataset.to=id;
+      link.dataset.side=dir;
+      holder.append(link);
+    }
+  }
+  // Place accessible touch targets over the furniture itself. The small glint
+  // marks an interactive object without a permanent second menu.
+  function roomActions(home) {
+    const holder=$("#room-actions");
+    const key=home && active && !extras?.editing() ? state.room+"-"+(state.visiting?.layout_revision||0) : "";
+    if(holder.dataset.key===key) return;
+    holder.dataset.key=key;
+    holder.replaceChildren();
+    if(!key) return;
+    for(const point of map.points(state)) {
+      if(!["wardrobe","books","design","sit","sleep"].includes(point.kind)) continue;
+      const b=button("✦",()=>interact(point));
+      b.dataset.item=point.itemId;
+      b.dataset.action=point.kind;
+      b.title=point.title;
+      b.setAttribute("aria-label",point.title);
+      b.hidden=true;
+      holder.append(b);
+    }
+    holder.lastGeometry=null;
+  }
+  function alignFurniture(g,w,h) {
+    const holder=$("#room-actions");
+    if (!holder.childElementCount) return;
+    const key=[w,h,g.furnishings.length].join("/");
+    if(holder.lastGeometry===key) return;
+    holder.lastGeometry=key;
+    for(const b of holder.children) {
+      const rect=g.furnishings.find(f=>f.itemId===b.dataset.item);
+      b.hidden=!rect;
+      if(!rect) continue;
+      const offsets={wardrobe:[.54,.29],design:[.43,.23],sit:[.46,.42],sleep:[.46,.36],books:[.48,.30]};
+      const [x,y]=offsets[b.dataset.action];
+      b.style.left=(rect.left+(rect.right-rect.left)*x)+"px";
+      b.style.top=(rect.top+(rect.bottom-rect.top)*y)+"px";
+    }
+  }
   function updateScene() {
     const city=state.room==="city", place=map.places.get(state.room), own=state.room==="home:"+myId();
     const game=$("#game");
     game.dataset.view=city?"atlas":place?"place":"home";
     game.classList.toggle("welcome",!active);
-    const backdrop = place ? 'url("'+map.asset(place.id)+'")' : 'none';
-    if (game.style.getPropertyValue("--scene-art")!==backdrop) game.style.setProperty("--scene-art",backdrop);
+    edgeActions(active && place);
+    roomActions(!city && !place);
+    game.classList.toggle("resting",!!resting);
+    $("#rise").hidden=!resting;
+    $("#rise").textContent=resting?.kind==="sleep"?"起床":"起身";
     stick.hidden = !active || city;
     $(".move-pad").hidden=stick.hidden;
-    $("#camera-locate").hidden=stick.hidden;
+
     $("#scene-name").textContent=city?"小衣镇 · 第 "+(state.neighborhood+1)+" 街区":place?.name || state.visiting?.title || "我的小家";
-    $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"打开衣柜看看今天的穿搭":"好友小家 · 欢迎来做客");
-    $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"点衣柜查看穿搭  ·  点门出发";
+    $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"轻点家具上的星光，看看能做什么":"好友小家 · 欢迎来做客");
+    $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"点衣架打开衣柜  ·  点家具互动";
     const venue = TownEntry.stops[place?.id];
     $("#venue-action").hidden = !venue || !active;
     $("#venue-action").textContent = venue?.label || "";
     const near = active && !city ? map.nearest(state) : null;
-    $("#interact").hidden=!near;
+    $("#interact").hidden=!near || !!resting;
     $("#interact span").textContent=near ? near.kind==="host" ? "与"+place.host.name+"交谈" : near.title : "互动";
     $("#go-city").setAttribute("aria-pressed",String(city));
     $("#go-home").setAttribute("aria-pressed",String(own));
@@ -446,7 +523,7 @@
     sceneEpoch++;
     let next;
     try {
-      next = await worldCall("join");
+      next = await worldCall("join",{entry:"floor"});
       const selectionKey=TownEntry.key(account.user.id);
       let role;
       try { role = sessionStorage.getItem(selectionKey); } catch (_) {}
@@ -661,7 +738,7 @@
     pendingPoint = null;
     destination = null;
     if (mode === "preview") {
-      const [x,y]=room === "city" ? map.town.spawn : map.places.has(room) ? [14,5] : DollRoom.entry;
+      const [x,y]=room === "city" ? map.town.spawn : map.places.has(room) ? [14,5] : [17,11];
       const next = {
         ...state,
         room,
@@ -691,7 +768,7 @@
       connection("正在返回地图…");
     }
     try {
-      const next = await worldCall("enter", { room, neighborhood });
+      const next = await worldCall("enter", { room, neighborhood, entry:"floor" });
       if (returning) returningToStreet = false;
       useState(next, true);
 
@@ -714,6 +791,7 @@
     }
   }
   function route(to, point) {
+    standUp();
     stopJoystick();
     if (transitioning || state.room==="city") return;
     if (!motion.route(to, Date.now())) {
@@ -763,8 +841,19 @@
     });
   }
   async function interact(point) {
-    if (!point) return;
+    if (!point || transitioning) return;
+    stopJoystick();
     motion.stop();
+    pathReset();
+    if (point.kind==="sit" || point.kind==="sleep") {
+      resting=point;
+      updateScene();
+      canvas.focus({preventScroll:true});
+      return;
+    }
+    standUp();
+    if(point.kind==="books") return studio.shelf();
+    if(point.kind==="design") return studio.design();
     if(point.kind==="animal" || point.kind==="host") return talk(point);
     if(point.kind==="furniture") {
       preferredItem=point.itemId;
@@ -799,14 +888,6 @@
     if (point.kind === "album") {
       if (state.room === "home:" + myId()) await tools("profile");
       else await person(state.visiting.owner.id);
-      return;
-    }
-    if (point.kind === "design") {
-      if (state.room !== "home:" + myId()) {
-        toast("这是主人的书桌。衣服请收进自己的衣柜。");
-        return;
-      }
-      await tools();
       return;
     }
     if (point.kind === "inspiration") return visitPlace(map.places.get("place:greenhouse"));
@@ -1002,11 +1083,11 @@
       ],
       [
         "视角与小家",
-        "拖动画面浏览，滚轮或双指缩放。找不到自己时，点找回角色。",
+        "只有地图能拖动和缩放。到达路口后点地名换场景。小屋里点沙发坐下，点床盖被休息，点起身或移动就能继续走。",
       ],
       [
         "我的衣柜",
-        "点衣柜，选择一张衣服照片，写下名字就可以收进衣柜。衣服仅自己可见。",
+        "点小屋右侧的衣架收纳衣服，仅自己可见。点缝纫机画设计稿，点书架翻看小镇作品。",
       ],
       [
         "好友与聊天",
@@ -1135,7 +1216,7 @@
       await enter("city");
       updateScene();
     });
-  $("#my-wardrobe").onclick = () => run($("#my-wardrobe"), () => tools());
+
   $("#dock-friends").onclick = () => run(null, () => ensure(() => friendsUI.open()));
   $("#venue-action").onclick = () => run(null, openVenue);
   $("#help").onclick = help;
@@ -1213,6 +1294,7 @@
             x < p.rect[0] + p.rect[2] &&
             y < p.rect[1] + p.rect[3],
         );
+    if(point && ["wardrobe","books","design","sit","sleep"].includes(point.kind)) return run(null,()=>interact(point));
     route(point ? [point.x, point.y] : [x,y],point);
     canvas.focus({ preventScroll: true });
   }
@@ -1272,6 +1354,7 @@
     (e) => {
       if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
+      if(state.room!=="city") return;
       const p = pointerPosition(e),
         [w, h] = cameraSize();
       const delta =
@@ -1287,10 +1370,6 @@
     },
     { passive: false },
   );
-  $("#camera-locate").onclick = () => {
-    cancelCameraGesture();
-    camera.locate(state);
-  };
   const directions = {
     ArrowUp: "up",
     ArrowDown: "down",
@@ -1306,6 +1385,7 @@
     if (transitioning || state.room==="city") return;
     pendingPoint = null;
     destination = null;
+    standUp();
     motion.press(direction, Date.now());
     advanceLocal(Date.now());
   }
@@ -1322,8 +1402,9 @@
       if (!e.repeat) beginDirection(direction);
     } else if (e.key.toLowerCase() === "e") {
       e.preventDefault();
-      if (!e.repeat) run(null, () => interact(map.nearest(state)));
+      if (!e.repeat) resting ? standUp() : run(null, () => interact(map.nearest(state)));
     } else if (e.key === "Escape") {
+      standUp();
       stopJoystick();
       motion.stop();
       path = [];
@@ -1379,8 +1460,9 @@
     );
     stick.style.setProperty("--stick-x", value.x.toFixed(2) + "px");
     stick.style.setProperty("--stick-y", value.y.toFixed(2) + "px");
-    const flat=map.places.has(state.room);
-    motion.steer(flat?value.x:value.vx, flat?value.y:value.vy, value.strength, Date.now());
+    if(value.strength) standUp();
+    const [vx,vy]=TownStage.steer(state.room,value.x,value.y);
+    motion.steer(vx,vy,value.strength,Date.now());
     advanceLocal(Date.now());
   }
   stick.addEventListener("pointerdown", (e) => {
@@ -1448,10 +1530,13 @@
               moving: at.moving,
             };
           });
-      camera.prepare(state,r.width,r.height);
-      if (!pointers.size) camera.keepVisible(state,r.width,r.height,players.find(p=>p.user.id===myId()));
+      if (state.room==="city") {
+        const initial=!camera.get(state).ready;
+        camera.prepare(state,r.width,r.height);
+        if(initial) camera.zoomAt(state,r.width,r.height,.85);
+      }
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
-        camera: camera.get(state), transparentEdges:true,
+        camera: camera.get(state), rest:resting,
         artImages,
         images: spriteImages,
         pets: document.querySelector("dialog[open]")
@@ -1465,7 +1550,8 @@
         target: destination,
         reaction,
       });
-      for (const url of map.requiredAssets(state, extras?.draft()))
+      if(geometry.furnishings) alignFurniture(geometry,r.width,r.height);
+      for (const url of needed())
         loadArtwork(url);
     }
     frameId = requestAnimationFrame(frame);

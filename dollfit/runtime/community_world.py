@@ -167,7 +167,7 @@ def route_distance(room, start, target, layout=None):
     return None
 
 
-def relocate(conn, viewer, room, neighborhood=0):
+def relocate(conn, viewer, room, neighborhood=0, *, floor_entry=False):
     if room == 'city' or room in town.PLACES:
         neighborhood = integer(neighborhood, 0, 100000)
         if neighborhood >= addresses.districts(conn):
@@ -198,10 +198,13 @@ def relocate(conn, viewer, room, neighborhood=0):
         occupied = [(p['x'],p['y']) for p in conn.execute(
             'SELECT x,y FROM world_presence WHERE room=? AND user_id<>? AND seen>?',
             (room,viewer,time.time()-TTL))]
-        if occupied:
+        if occupied or floor_entry:
             layout = rooms.load(target)
             # Spread new arrivals around the entrance, without crossing walls.
-            for point in (rooms.ENTRY, (16,13), (11,9), (17,17), (7,16), (18,9)):
+            points = (rooms.ENTRY, (16,13), (11,9), (17,17), (7,16), (18,9))
+            if floor_entry:
+                points = ((17,11), *points)
+            for point in points:
                 if all(math.dist(point,p) >= 4 for p in occupied) and route_distance(room,rooms.ENTRY,point,layout) is not None:
                     x,y = point
                     break
@@ -435,6 +438,8 @@ def write(path, body, user, request_id):
                 if previous and walkable('city', previous['x'], previous['y']):
                     conn.execute('UPDATE world_presence SET x=?,y=? WHERE user_id=?',
                                  (previous['x'], previous['y'], viewer))
+            elif body.get('entry') == 'floor':
+                relocate(conn, viewer, 'home:' + viewer, floor_entry=True)
             return snapshot(conn, user, client_id)
         if path == 'settings':
             own = home(conn, viewer)
@@ -478,7 +483,8 @@ def write(path, body, user, request_id):
             room = body.get('room')
             if not isinstance(room, str):
                 raise ValueError('房间无效。')
-            relocate(conn, viewer, room, body.get('neighborhood', me['neighborhood']))
+            relocate(conn, viewer, room, body.get('neighborhood', me['neighborhood']),
+                     floor_entry=body.get('entry') == 'floor')
         elif path == 'sync':
             sequence = integer(body.get('sequence'), 1, social.LAST_ID)
             # A retry after a lost response acknowledges the original commit, never moves twice.

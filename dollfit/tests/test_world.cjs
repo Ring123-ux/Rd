@@ -162,6 +162,7 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-collision.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-walk.js"), "utf8"));
+  for (const script of ["world-stage.js","atelier-preview.js","world-studio.js"]) w.eval(fs.readFileSync(path.join(root,script),"utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-features.js"), "utf8"));
   w.DollTown.draw = (ctx, s, width, height, options) => {
@@ -307,7 +308,8 @@ test("guest preview never enrolls users or claims fabricated online players", as
 test("logging in from wardrobe resumes the private closet", async () => {
   const p = await page();
   try {
-    p.click("#my-wardrobe");
+    p.click("#preview");await p.settle();
+    p.click("[data-action=wardrobe]");
     assert.equal(p.w.document.querySelector("#world-auth").open, true);
     p.w.document.querySelector("#auth-name").value = "local_owner";
     p.w.document.querySelector("#auth-password").value = "local-password-long";
@@ -364,7 +366,7 @@ test("join puts the player at home with just the four core destinations", async 
     const doc = p.w.document;
     assert.equal(doc.querySelector("#game").dataset.view,"home");
     assert.equal(doc.querySelector("#neighbors,#settings,#presence,#leave-guest-note,#camera-places,#dock-mail,#dock-community"),null);
-    assert.deepEqual([...doc.querySelectorAll(".world-dock button")].map(n=>n.textContent),["回家","地图","衣柜","好友"]);
+    assert.deepEqual([...doc.querySelectorAll(".world-dock button")].map(n=>n.textContent),["回家","地图","好友"]);
     assert.ok(!p.calls.some(c=>c.url.endsWith("/enter")));
     p.click("#dock-friends"); await p.settle();
     assert.equal(doc.querySelector("#world-chat").open,true);
@@ -380,7 +382,7 @@ test("expired sessions clear private frames and presence before asking for sign-
     p.click("#join");
     await p.settle();
     p.click("#go-home"); await p.settle();
-    p.click("#my-wardrobe");
+    p.click("[data-action=wardrobe]");
     await p.settle();
     p.w.document.querySelector("#world-tools").close();
     p.expire();
@@ -408,7 +410,7 @@ test("closing the closet after its logout clears the previous owners town state"
   try {
     p.click("#join");
     await p.settle();
-    p.click("#my-wardrobe");
+    p.click("[data-action=wardrobe]");
     await p.settle();
     p.expire();
     p.w.document.querySelector("#world-tools").close();
@@ -488,7 +490,7 @@ test("network failure leaves local walking active and prevents offline room chan
     assert.equal(p.w.document.querySelector("#camera-places"),null);
     assert.equal(p.calls.filter(c=>c.url.endsWith("/enter")).length,before);
     assert.equal(p.w.document.querySelector("#world-auth").open, false);
-    p.click("#my-wardrobe");
+    p.click("[data-action=wardrobe]");
     await p.settle();
     assert.equal(p.w.document.querySelector("#world-tools").open, false);
   } finally {
@@ -499,7 +501,8 @@ test("network failure leaves local walking active and prevents offline room chan
 test("nickname-only entry resumes the intended wardrobe without password or invitation", async () => {
   const p = await page(false, { testEntry: true });
   try {
-    p.click("#my-wardrobe");
+    p.click("#preview");await p.settle();
+    p.click("[data-action=wardrobe]");
     assert.equal(p.w.document.querySelector("#auth-password").required, false);
     p.w.document.querySelector("#auth-nickname").value = "奶油棉花";
     p.w.document
@@ -588,7 +591,7 @@ const pointer = (w, target, type, x, y, id = 1) => {
   });
   target.dispatchEvent(e);
 };
-test("web drag pans without walking or sending commands, including a drag back to the start", async () => {
+test("home drag cannot pan the room, walk the doll or send commands", async () => {
   const p = await page(true);
   try {
     p.click("#join");
@@ -607,7 +610,7 @@ test("web drag pans without walking or sending commands, including a drag back t
     pointer(p.w, canvas, "pointerdown", 400, 320);
     pointer(p.w, canvas, "pointermove", 470, 360);
     await p.advance(32);
-    assert.notEqual(p.camera().cx, view.cx);
+    assert.equal(p.camera().cx, view.cx);
     pointer(p.w, canvas, "pointermove", 400, 320);
     pointer(p.w, canvas, "pointerup", 400, 320);
     await p.advance(32);
@@ -643,7 +646,7 @@ test("web wheel zoom stays local with no zoom controls in atlas mode", async () 
     assert.ok(e.defaultPrevented);
     assert.ok(p.camera().zoom > 1);
     assert.equal(p.w.document.querySelector("#camera-reset"),null);
-    assert.ok(p.w.document.querySelector("#camera-locate").hidden);
+    assert.equal(p.w.document.querySelector("#camera-locate"),null);
     await p.advance(32);
     const view = { ...p.camera() };
     const up = p.w.document.querySelector("[data-move=up]");
@@ -656,7 +659,7 @@ test("web wheel zoom stays local with no zoom controls in atlas mode", async () 
     p.close();
   }
 });
-test("web two-touch zoom and finger handoff never become a map action", async () => {
+test("pinch and finger handoff in the home never zoom or trigger a walk", async () => {
   const p = await page(true);
   try {
     p.click("#join");
@@ -688,7 +691,7 @@ test("web two-touch zoom and finger handoff never become a map action", async ()
     finger("pointermove", 250, 300, 1);
     finger("pointermove", 450, 300, 2);
     await p.advance(32);
-    assert.equal(p.camera().zoom, initialZoom*2);
+    assert.equal(p.camera().zoom, initialZoom);
     finger("pointerup", 450, 300, 2);
     finger("pointermove", 260, 320, 1);
     finger("pointerup", 260, 320, 1);

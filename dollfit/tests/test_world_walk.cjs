@@ -73,22 +73,21 @@ test("knees bend, the advancing boot rolls to land and arms oppose each leg",()=
   assert.ok(Walk.pose("right",.375,1).legs[1].pitch < 0);
 });
 
-test("zoom limits cadence on keyboard, joystick and routes without altering collision rules",()=>{
-  for(const project of [plain,(x,y)=>[190*x-200*y,90*x+126*y]]){
-    for(const [x,y] of [[0,1],[1,0],[.6,.8]]) {
-      const rate=Walk.pace(project,100,x,y,6.25);
-      const [a,b]=project(x,y);
-      assert.ok(rate>0 && rate<=1);
-      assert.ok(Math.hypot(a,b/Walk.depthScale)*rate*6.25*2.4/Walk.cycle<=1.481);
-    }
-  }
+test("walking uses the original speed even on a tall stage, stopping at a wall plants both shoes immediately",()=>{
+  const step=Walk.create();
+  step(player,"room",plain,100,10);
+  const walking=step({...player,x:1.12},"room",plain,100,30);
+  assert.ok(walking.weight>0);
+  const still=step({...player,x:1.12,moving:false,blocked:true},"room",plain,100,46);
+  near(still.weight,0);
+  still.legs.forEach(l=>{near(l.travel,0);near(l.lift,0);near(l.pitch,0);});
   const room="home:gait";
   MapView.configure(room,{items:[],wall:"cream",floor:"oak"});
   for(const mode of ["keyboard","stick","tap"]){
-    const m=Motion.create({room,x:5,y:5},()=>.5);
+    const m=Motion.create({room,x:5,y:5});
     if(mode==="keyboard")m.press("right",0);
     if(mode==="stick")m.steer(1,0,1,0);
     if(mode==="tap")assert.ok(m.route([7,5],0));
-    near(m.advance(80).x,5.25);
+    near(m.advance(80).x,5.5);
   }
 });

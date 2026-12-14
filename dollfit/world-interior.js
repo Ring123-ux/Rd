@@ -88,7 +88,16 @@
     const original = images?.get(url("room-original")), clean = images?.get(url("room-clean"));
     if (!original) return false;
     const art = artwork(g), {items,outlines} = g.reference;
-    imageAt(ctx,original,art);
+    // Mask the paper outside the roof and porch, leaving the interior in
+    // its original pixel coordinates for hit testing and layering.
+    if (g.garden) {
+      ctx.save();
+      ctx.translate(art.left,art.top);
+      ctx.scale(art.scale,art.scale);
+      ctx.clip(new Path2D("M5 312 Q9 283 56 257 L416 23 Q452 -3 488 24 L586 79 L586 35 L624 20 L689 42 L693 144 L851 253 Q879 279 858 304 L846 301 L844 482 L851 503 L845 545 L410 810 L338 768 L303 793 L198 751 L198 720 L10 639 L9 596 L19 565 L28 552 L24 460 L11 445 L19 418 L26 412 L27 324 Q10 335 5 312 Z"));
+      ctx.drawImage(original,0,0,874,818);
+      ctx.restore();
+    } else imageAt(ctx,original,art);
     // Some painted objects overlap, e.g. the table is visible inside the rug.
     // Switch that group to separate sprites when any of its parts is moved.
     g.redraw = new Set();

@@ -7,29 +7,32 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.12.13-home1" />
+    <meta name="dollfit-frontend-version" content="2026.12.14-room1" />
     <link rel="icon" href="assets/companion.svg"><title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261213-home1" />
-    <script defer src="world-entry.js?v=20261213-home1"></script>
-    <script defer src="world-town-data.js?v=20261213-home1"></script>
-    <script defer src="world-room.js?v=20261213-home1"></script>
+    <link rel="stylesheet" href="world.css?v=20261214-room1" />
+    <script defer src="world-entry.js?v=20261214-room1"></script>
+    <script defer src="world-town-data.js?v=20261214-room1"></script>
+    <script defer src="world-room.js?v=20261214-room1"></script>
     <script defer src="world-felt-actors.js"></script>
     <script defer src="world-illustration-data.js"></script>
-    <script defer src="world-interior.js?v=20261213-home1"></script>
-    <script defer src="world-art.js?v=20261213-home1"></script>
-    <script defer src="world-terrain.js?v=20261213-home1"></script>
-    <script defer src="world-camera.js?v=20261213-home1"></script>
-    <script defer src="world-collision.js?v=20261213-home1"></script>
-    <script defer src="world-walk.js?v=20261213-home1"></script>
-    <script defer src="world-map.js?v=20261213-home1"></script>
-    <script defer src="world-features.js?v=20261213-home1"></script>
-    <script defer src="world-motion.js?v=20261213-home1"></script>
-    <script defer src="world-pets.js?v=20261213-home1"></script>
-    <script defer src="world-joystick.js?v=20261213-home1"></script>
-    <script defer src="friends.js?v=20261213-home1"></script>
-    <script defer src="world.js?v=20261213-home1"></script>
-    <link rel="stylesheet" href="maison.css?v=20261213-home1">
-    <link rel="stylesheet" href="friends.css?v=20261213-home1">
+    <script defer src="world-interior.js?v=20261214-room1"></script>
+    <script defer src="world-art.js?v=20261214-room1"></script>
+    <script defer src="world-terrain.js?v=20261214-room1"></script>
+    <script defer src="world-camera.js?v=20261214-room1"></script>
+    <script defer src="world-collision.js?v=20261214-room1"></script>
+    <script defer src="world-walk.js?v=20261214-room1"></script>
+    <script defer src="world-stage.js?v=20261214"></script>
+    <script defer src="atelier-preview.js?v=20261128-ux"></script>
+    <script defer src="world-studio.js?v=20261214"></script>
+    <script defer src="world-map.js?v=20261214-room1"></script>
+    <script defer src="world-features.js?v=20261214-room1"></script>
+    <script defer src="world-motion.js?v=20261214-room1"></script>
+    <script defer src="world-pets.js?v=20261214-room1"></script>
+    <script defer src="world-joystick.js?v=20261214-room1"></script>
+    <script defer src="friends.js?v=20261214-room1"></script>
+    <script defer src="world.js?v=20261214-room1"></script>
+    <link rel="stylesheet" href="maison.css?v=20261214-room1">
+    <link rel="stylesheet" href="friends.css?v=20261214-room1">
   </head>
   <body>
     <header class="world-header">
@@ -46,7 +49,7 @@
       <canvas
         id="town"
         tabindex="0"
-        aria-label="地图。滚轮或双指缩放，拖动画面浏览。点地点进入，进入后可用方向键或 WASD 移动，E 互动。"
+        aria-label="小屋和地点内点地面或用摇杆、方向键行走，点家具或按 E 互动。只有地图能拖动和缩放。"
       ></canvas>
       <div id="arrival" hidden>正在打开小屋…</div>
       <div class="scene-badge">
@@ -56,9 +59,8 @@
           ><small id="scene-detail">先来逛逛，把喜欢装进生活里。</small></span
         >
       </div>
-      <div class="camera-controls">
-        <button id="camera-locate" type="button" hidden>找回角色</button>
-      </div>
+      <div id="street-exits" aria-label="附近的路口" aria-live="polite"></div>
+      <div id="room-actions" aria-label="小屋家具"></div>
       <button id="art-retry" hidden>重新加载插画</button>
       <div id="intro" class="welcome-card">
         <p class="eyebrow">娃衣小筑  ·  小衣镇</p>
@@ -97,6 +99,7 @@
         </button>
         <small>拖动行走</small>
       </div>
+      <button id="rise" hidden>起身</button>
       <button class="primary" id="venue-action" hidden></button>
       <button class="interact" id="interact" hidden>
         <kbd>E</kbd><span>互动</span>
@@ -106,7 +109,6 @@
     <footer class="world-dock" aria-label="小镇快捷操作">
       <button id="go-home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V20H15V14H9V20H3Z"/></svg>回家</button>
       <button id="go-city"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5 9 3 15 5 22 3V19L15 21 9 19 2 21Z M9 3V19M15 5V21"/></svg>地图</button>
-      <button id="my-wardrobe"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 4 3q-1 .5-1 2L3 17Q1 20 4 20H20Q23 20 21 17L12 11"/></svg>衣柜</button>
       <button id="dock-friends"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20a6 6 0 0 1 12 0M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 5a4 4 0 0 1 0 8M17 15q5 0 5 5"/></svg>好友<b id="friend-count"></b></button>
     </footer>
     <dialog id="town-panel" aria-labelledby="panel-title">

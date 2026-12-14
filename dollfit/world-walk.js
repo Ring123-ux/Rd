@@ -50,14 +50,6 @@
     return {view, side, turn, sway, dip, legs, weight, phase};
   }
 
-  // A bigger zoom must not make a small puppet run dozens of steps per second.
-  // The same maximum cadence applies to click routes, keyboard and analog input.
-  function pace(project, size, vx, vy, speed) {
-    const [x,y] = project(0,0), [a,b] = project(vx,vy);
-    const units = Math.hypot(a-x,(b-y)/depthScale)*height/size;
-    return Math.min(1, (cycle*1.48)/(units*speed || 1));
-  }
-
   function create() {
     const actors = new Map();
     let room;
@@ -78,14 +70,17 @@
       const pixels = Math.hypot(vx,vy);
       const dt = now-a.at;
       a.at=now; a.x=x; a.y=y;
-      const moving = now && pixels > .001 && pixels < size*.75;
+      const moving = now && pixels>.001 && pixels<size*.75 && !p.blocked;
       if (moving) {
         a.lastMove = now;
         a.dx = vx/pixels; a.dy = vy/pixels;
-        a.phase = (a.phase + pixels*height/(size*cycle)) % 1;
+        // Foreshortening a portrait floor can otherwise force ten steps a
+        // second. Limit cadence only; movement speed stays in world units.
+        const stride=pixels*height/(size*cycle);
+        a.phase = (a.phase + Math.min(stride,dt*.00245)) % 1;
         a.weight = Math.min(1,a.weight+dt/120);
       } else if ((!p.moving || !now || now-a.lastMove>60) && dt>0) {
-        a.weight = Math.max(0,a.weight-dt/160);
+        a.weight = p.blocked ? 0 : Math.max(0,a.weight-dt/110);
         if (!a.weight) { a.phase=.25; a.dx=a.dy=undefined; }
       }
       return pose(view,a.phase,smooth(a.weight),a.dx,a.dy);
@@ -244,7 +239,24 @@
         ctx.scale(scale,scale);
         ctx.translate(-origin,0);
         // A single intact drawing is also the exact neutral stance.
-        if (!state.weight) { original(); ctx.restore(); return; }
+        if (!state.weight) {
+          original();
+          if (state.sleeping && !side && !back) {
+            // Use the doll's own felt for closed eyelids.
+            const ey=boy?89:93;
+            for(const ex of boy?[57,97]:[66.5,105]) {
+              ctx.save();
+              ctx.beginPath();ctx.ellipse(ex,ey,7.5,9,0,0,TAU);ctx.clip();
+              ctx.drawImage(image,sx+(boy?69:77),sy+ey-9,16,18,ex-8,ey-9,16,18);
+              ctx.beginPath();ctx.moveTo(ex-5,ey);
+              ctx.quadraticCurveTo(ex,ey+5,ex+5,ey);
+              ctx.strokeStyle="#533327";ctx.lineWidth=2.3;ctx.lineCap="round";ctx.stroke();
+              ctx.restore();
+            }
+          }
+          ctx.restore();
+          return;
+        }
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(0,0);ctx.lineTo(w,0);ctx.lineTo(w,h-50);
@@ -277,10 +289,10 @@
           else sleeve();
           ctx.clip();
           // The heel of the hand is backed by the unembroidered panel at the hem.
-          const patchX = boy ? (turn===1?52:67) : (turn===1?48:83);
+          const patchX = boy ? (turn===1?87:37) : (turn===1?48:81);
           ctx.fillStyle = boy ? "#796642" : "#c5776c";
           ctx.fillRect(shoulderX-22,shoulderY-5,44,length+17);
-          ctx.drawImage(image,sx+patchX,sy+h-(boy?55:59),9,10,shoulderX-22,shoulderY-5,44,length+17);
+          ctx.drawImage(image,sx+patchX,sy+(boy?174:172),9,10,shoulderX-22,shoulderY-5,44,length+17);
           ctx.restore();
           ctx.save();
           ctx.translate(shoulderX,shoulderY);
@@ -308,7 +320,7 @@
             const d=l.sign, a=origin+d*32, swing=l.arm*(back?-1:1);
             ctx.save();
             ctx.translate(a,shoulderY);
-            ctx.rotate(d*(.023*state.weight-.050*swing));
+            ctx.rotate(d*(state.sitting?.24:.023*state.weight-.050*swing));
             ctx.scale(1,1+.068*swing);
             ctx.translate(-a,-shoulderY);
             ctx.beginPath();sideMask(d);ctx.clip();original();ctx.restore();
@@ -317,7 +329,7 @@
         ctx.restore();
         ctx.restore();
       }
-      function foot(l, farSide) {
+      function foot(l) {
         const {x,y,kneeX,kneeY,hipX,hipY} = l;
         // Draw the entire lower limb in the rotating shoe's coordinate system.
         // The ankle ends *inside* the shoe collar. No part of the leg (including
@@ -328,50 +340,53 @@
         const local = (a,b) => [(a-x)*c+(b-y)*s, (b-y)*c-(a-x)*s];
         const [hx,hy]=local(hipX,hipY), [kx,ky]=local(kneeX,kneeY);
         const midY=Math.min(-16,ky), midX=kx*.72+hx*.08;
-        const r=side ? 13.5 : 13;
+        const r=side ? 15.5 : 12.7;
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(-100,-120);ctx.lineTo(100,-120);ctx.lineTo(100,-18);
-        ctx.lineTo(r+1,-16);ctx.lineTo(11,-7);ctx.lineTo(9,-4);
-        ctx.lineTo(-9,-4);ctx.lineTo(-11,-7);ctx.lineTo(-r-1,-16);
+        ctx.lineTo(r+1,-16);ctx.lineTo(r,-11);ctx.lineTo(r-3,-7);
+        ctx.lineTo(-r+3,-7);ctx.lineTo(-r,-11);ctx.lineTo(-r-1,-16);
         ctx.lineTo(-100,-18);ctx.closePath();ctx.clip();
         // Taper the calf along the knee curve instead of ending a round stroke at the ankle.
         ctx.beginPath();
         ctx.moveTo(hx-r,hy-8);
         ctx.quadraticCurveTo(midX-r,midY,-r,-16);
-        ctx.lineTo(-10,0);ctx.lineTo(10,0);ctx.lineTo(r,-16);
+        ctx.lineTo(-r,-7);ctx.lineTo(r,-7);ctx.lineTo(r,-16);
         ctx.quadraticCurveTo(midX+r,midY,hx+r,hy-8);
         ctx.closePath();
-        ctx.fillStyle=farSide?"#bd9472":"#e1bf9d";ctx.fill();
-        ctx.strokeStyle="#8c664f";ctx.lineWidth=1;ctx.stroke();
+        // One knit colour for both legs, right into the original shoe.
+        // The previous texture sample included the dark edge of the shorts.
+        ctx.fillStyle="#f0d8b9";ctx.fill();
+        ctx.lineWidth=.7;ctx.strokeStyle="#ba9675";ctx.stroke();
         ctx.clip();
-        // Reuse the texture of the original sock above the shoe strap.
-        const [ox,oy] = atlas.frames[boy?"boy-front":"girl-front"];
-        ctx.drawImage(image,ox+(boy?44:55),oy+(boy?210:205),24,13,-16,-27,32,21);
         const tint=ctx.createLinearGradient(-r,0,r,0);
-        tint.addColorStop(0,"#60351d50");tint.addColorStop(.45,"#fff1ce36");tint.addColorStop(1,"#63311748");
-        ctx.fillStyle=tint;ctx.fillRect(-48,-62,96,64);
-        if (farSide) {ctx.fillStyle="#643b263a";ctx.fillRect(-48,-62,96,64);}
+        tint.addColorStop(0,"#99593418");tint.addColorStop(.45,"#fff8e71a");tint.addColorStop(1,"#99593418");
+        ctx.fillStyle=tint;ctx.fillRect(-48,-72,96,72);
         ctx.restore();
         if (side) {
           const width=boy?55:56;
           const shoeX = turn===1 ? (boy?51:58) : (boy?22:23);
-          const offset = turn===1 ? 19 : width-19;
+          const ankle = turn===1 ? (boy?72:80.5) : (boy?58:59.5);
+          const offset = (ankle-shoeX)*.97;
           ctx.drawImage(image,sx+shoeX,sy+h-25,width,25,-offset,-14,width*.97,24);
         } else {
-          const split = Math.round(origin);
+          // Register to the centre of each cuff in the atlas, not the centre
+          // of the shoe crop (the sprites have asymmetric transparent margins).
+          const [split,left,right]=boy ? (back?[70,50,89]:[73,55,90])
+                                      : (back?[75,59,90]:[83,67,98]);
           const start=l.sign===-1 ? split-36 : split;
-          ctx.drawImage(image,sx+start,sy+h-25,36,25,-17.5,-14,35,24);
+          const ankle=l.sign===-1 ? left : right;
+          ctx.drawImage(image,sx+start,sy+h-25,36,25,(start-ankle)*35/36,-14,35,24);
         }
         ctx.restore();
       }
-      if (state.weight) { foot(far,side); foot(near,false); }
+      if (state.weight) { foot(far); foot(near); }
       body();
     }
     ctx.save();ctx.translate(x,y);ctx.scale(size/height,size/height);
     ctx.lineCap="round"; ctx.lineJoin="round";
     const [far,near]=legs[0].depth < legs[1].depth ? legs : [legs[1],legs[0]];
-    for (const l of legs) oval(l.x,l.y+l.lift+8,side?20:15,4,"#49302022");
+    if (!state.sleeping && !state.sitting) for (const l of legs) oval(l.x,l.y+l.lift+8,side?20:15,4,"#49302022");
     if (!profile && image && frame) { felt(); ctx.restore(); return; }
     leg(far,side); leg(near,false);
     ctx.translate(sway,dip);
@@ -390,5 +405,5 @@
     }
     ctx.restore();
   }
-  return {create,pose,draw,pace,cycle,height,depthScale};
+  return {create,pose,draw,cycle,height,depthScale};
 });

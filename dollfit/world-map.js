@@ -8,6 +8,7 @@
       require("./world-terrain"),
       require("./world-collision"),
       require("./world-walk"),
+      require("./world-stage"),
     );
   else
     root.DollTown = factory(
@@ -17,10 +18,11 @@
       root.DollTownTerrain,
       root.DollTownCollision,
       root.DollWalk,
+      root.TownStage,
     );
 })(
   typeof window === "object" ? window : this,
-  function (Room, Art, Camera, Terrain, Collision, Walk) {
+  function (Room, Art, Camera, Terrain, Collision, Walk, Stage) {
     "use strict";
     const lots = Terrain.data.lots,
       shops = Terrain.data.shops;
@@ -39,11 +41,13 @@
       return {...p,name,description,action,host:{...p.host,line,reply,role:p.id==="housing"?"讲解员":p.host.role}};
     })};
     const places = new Map(town.places.map(p=>["place:"+p.id,p]));
+    const garden=(w,h)=>"/assets/places/portrait/"+(Stage.portrait(w,h)?"garden":"garden-wide")+".webp";
     const asset = id => "/assets/places/"+id+".webp";
-    function assets(s, layout) {
+    function assets(s, layout, width=1, height=1) {
       const p=places.get(s.room);
       const files=Art?.required(s, layout) || [];
-      return p ? [asset(p.id),asset(p.host.art),...(p.animal?[asset(p.animal.art)]:[]),...files] : files;
+      if (s.room.startsWith("home:")) files.push(garden(width,height));
+      return p ? [Stage.picture(p.id,width,height),asset(p.host.art),...(p.animal?[asset(p.animal.art)]:[]),...files] : files;
     }
     function resident(s, animal=false) {
       const p = places.get(s.room);
@@ -151,6 +155,7 @@
         }));
         return houses.concat(places);
       }
+      const actions={wardrobe:["wardrobe","打开衣柜"],desk:["design","设计衣服"],bookcase:["books","翻看设计集"],sofa:["sit","坐下"],bed:["sleep","躺下休息"]};
       return layout(s.room)
         .items
         .map((i) => {
@@ -168,8 +173,8 @@
                 (p[0] === s.x && p[1] === s.y),
             ) || [i.x, i.y + h];
           return {
-            kind: Room.catalog[i.type].action || "furniture",
-            title: Room.catalog[i.type].name,
+            kind: actions[i.type]?.[0] || Room.catalog[i.type].action || "furniture",
+            title: actions[i.type]?.[1] || Room.catalog[i.type].name,
             x: stand[0],
             y: stand[1],
             rect: [i.x, i.y, w, h],
@@ -192,7 +197,8 @@
         )[0];
     }
     function projection(s, width, height, view) {
-      return Camera.projection(s, width, height, view);
+      if (places.has(s.room)) return Stage.placeProjection(width,height);
+      return Camera.projection(s, width, height, s.room==="city"?view:Camera.initial(s));
     }
     const walkers = new WeakMap();
     function draw(ctx, s, width, height, opt = {}) {
@@ -202,7 +208,9 @@
         { u, v } = g,
         city = s.room === "city",
         place = places.get(s.room),
-        actorHeight = Math.max(76, Math.min(height * .38, u * (place ? 5.6 : 7.6))),
+        actorHeight = place
+          ? Math.min(height*.31,Math.max(74, Math.min(185, u*(g.stage.tall?9.4:6.1))))
+          : Math.max(68,Math.min(height*.28,u*9.1)),
         home = !city && !place,
         room = home && Room.withReference(
           opt.layout ||
@@ -214,8 +222,7 @@
       if (home) configure(s.room, room);
       ctx.imageSmoothingEnabled = true;
       ctx.fillStyle = city ? "#f4eddb" : "#f9efe2";
-      if (place && opt.transparentEdges) ctx.clearRect(0, 0, width, height);
-      else ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, width, height);
       function poly(ps, color, stroke) {
         if (
           Math.max(...ps.map((p) => p[0])) < 0 ||
@@ -269,6 +276,7 @@
             .join(""),
           w = ctx.measureText(t).width;
         ctx.fillStyle = background;
+        x=Math.max(w/2+8,Math.min(width-w/2-8,x));
         const left=x-w/2-6,top=y-12,right=left+w+12,bottom=top+17,r=6;
         ctx.beginPath();
         ctx.moveTo(left+r,top);
@@ -287,8 +295,8 @@
           plane(item.x,item.y,...Room.dimensions(item),.03,"#a6668344","#a66683");
       }
       if (place) {
-        const picture = opt.artImages?.get(asset(place.id));
-        if (picture) ctx.drawImage(picture,g.ox,g.oy,36*u,24*u);
+        const picture = opt.artImages?.get(Stage.picture(place.id,width,height));
+        if (picture) Stage.placeArt(ctx,picture,g.stage);
         else label("正在布置"+place.name+"…",width/2,height*.4);
         for (const point of points(s)) {
           const animal=point.kind==="animal", info=animal?place.animal:place.host;
@@ -301,7 +309,7 @@
           const bob = flutter? .7*Math.sin(time/520)-1.4 : 0;
           const x=cx+(animal? Math.sin(time/1710)*u*.32:0);
           const y=cy+u*(bob-wave*(animal ? .55 : .15)*Math.abs(Math.sin(age*8)));
-          const h=animal?Math.max(39,Math.min(height*.20,u*(flutter?1.5:2.35))):Math.max(70,Math.min(height*.35,u*5.3));
+          const h=animal?Math.max(36,actorHeight*(flutter?.35:.49)):actorHeight*.93;
           const w=h*(sprite?.width||.7)/(sprite?.height||1);
           entities.push({depth:point.y,paint() {
             disc(x,cy,w*.38,h*.053,"#5f382534");
@@ -367,6 +375,8 @@
           }
         }
       } else {
+        const landscape=opt.artImages?.get(garden(width,height));
+        if (landscape) Stage.yard(ctx,landscape,width,height,g);
         if (!Art.shell(ctx,room,g,opt.artImages)) label("正在载入房间…",width/2,height/2);
         const exit=roomExit(s), [x,y]=g.project(...Room.door);
         hits.push({left:x-u*3,top:y-u*.3,right:x+u*1.8,bottom:y+u*4.3,point:exit});
@@ -460,7 +470,14 @@
             });
           },
         });
-      for (const p of city ? [] : s.players || [])
+      for (const p of city ? [] : s.players || []) {
+        if (home && opt.rest && p.user?.id===opt.myId) {
+          entities.push({depth:Infinity,paint(){
+            const box=hits.find(h=>h.itemId===opt.rest.itemId);
+            if(box) Stage.rest(ctx,box,opt.rest,p,Walk,opt,g,colors[p.outfit]||colors.rose);
+          }});
+          continue;
+        }
         entities.push({
           depth: place ? (p.drawY ?? p.y) + .1 : (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
           paint() {
@@ -486,6 +503,7 @@
               mine?"#fff9ee":"#36544feb",mine?"#783b4a":"#fff");
           },
         });
+      }
       const self = (s.players || []).find((p) => p.user?.id === opt.myId);
       const foot =
         self &&
@@ -529,7 +547,8 @@
       }
       return {
         ...g,
-        pace: (vx, vy, speed) => Walk.pace(g.project, actorHeight, vx, vy, speed),
+        actorHeight,
+        furnishings:home ? hits.filter(h=>h.itemId) : null,
         tile: u * 2,
         offsetX: g.ox,
         offsetY: g.oy,
