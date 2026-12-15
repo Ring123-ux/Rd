@@ -94,3 +94,13 @@ test("mobile backdrops keep a single scale and the last walkable cell reaches th
     }
   }
 });
+
+test("every playable phone background has a high resolution file and a local fallback",()=>{
+  for(const key of Object.keys(Stage.atlas)){
+    if(key==="home")continue;
+    const asset=Stage.picture(key,402,572);
+    assert.ok(asset.includes("/portrait/hd/"));
+    for(const picture of [asset,asset.replace("/hd/","/")])
+      assert.ok(fs.statSync(path.join(__dirname,"..",picture)).size>1000);
+  }
+});

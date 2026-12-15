@@ -138,3 +138,29 @@ def test_concurrent_avatar_submissions_reserve_one_job(client,monkeypatch):
     assert result[0]['id']==result[1]['id']
     avatar.recover()
     assert avatar.read(result[0]['id'],owner)['status']=='failed'
+
+def test_eight_room_angles_save_and_reload(client):
+    import pytest
+    account(client)
+    token, state = join(client)
+    layout = state["visiting"]["room_layout"]
+    revision = state["visiting"]["layout_revision"]
+    sofa = next(i for i in layout["items"] if i["type"]=="sofa")
+    for rotation in (4, 1, 5, 2, 6, 3, 7, 0):
+        sofa["rotation"] = rotation
+        response = command(client, token, "room-save", layout=layout, revision=revision)
+        assert response.status_code == 200, response.text
+        revision = response.json()["layout_revision"]
+        assert command(client, token, "heartbeat").json()["visiting"]["room_layout"] == layout
+    for invalid in (-1, 8, True, 2.5):
+        sofa["rotation"] = invalid
+        with pytest.raises(ValueError):
+            room.validate(layout)
+
+
+def test_unchanged_starter_migrates_but_decorated_rooms_keep_their_positions():
+    import json
+    old = room.default(room.PREVIOUS_STARTER)
+    assert room.load({"layout": json.dumps(old)}) == room.default()
+    old["items"][0]["rotation"] = 1
+    assert room.load({"layout": json.dumps(old)}) == old

@@ -39,6 +39,25 @@
     spritePending = new Set();
   const artImages = new Map(),
     artPending = new Set();
+  // Keep the HD artwork at native resolution behind the moving layer.
+  // Only the last three visited places need to stay decoded in this tab.
+  const scenery=$("#scene-backdrop"), recentScenes=[];
+  function setScenery({width,height}) {
+    if(!scenery||!TownStage.portrait(width,height))return false;
+    const place=map.places.get(state.room);
+    const path=place?TownStage.picture(place.id,width,height):"/assets/places/portrait/hd/garden.webp";
+    const image=artImages.get(path);
+    if(!image?.src)return false;
+    if(scenery.dataset.path!==path){
+      scenery.dataset.path=path;
+      scenery.style.backgroundImage='url("'+image.src+'")';
+      const old=recentScenes.indexOf(path);
+      if(old>=0)recentScenes.splice(old,1);
+      recentScenes.push(path);
+      if(recentScenes.length>3)artImages.delete(recentScenes.shift());
+    }
+    return true;
+  }
   const artworkURL = url => url + "?v=knit1";
   function loadArtwork(url) {
     if (artImages.has(url) || artPending.has(url)) return;
@@ -46,6 +65,10 @@
     const img = new Image();
     img.onload = () => { artImages.set(url,img); artPending.delete(url); if(!choices.hidden)showEmotes(true); };
     img.onerror = () => {
+      if(url.includes("/portrait/hd/") && img.src.includes("/portrait/hd/")){
+        img.src=artworkURL(url.replace("/portrait/hd/","/portrait/"));
+        return;
+      }
       if (needed().includes(url)) $("#art-retry").hidden=false;
     };
     img.src = artworkURL(url);
@@ -1530,7 +1553,7 @@
   // Use the very same CSS box for projection, pixels and touch coordinates.
   function fitSceneCanvas({width, height}) {
     if (width <= 0 || height <= 0) return false;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(3000000/(width*height)));
     const w = Math.max(1, Math.round(width * dpr));
     const h = Math.max(1, Math.round(height * dpr));
     // Assigning a dimension, even its current value, clears the entire canvas.
@@ -1567,7 +1590,7 @@
         return;
       }
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
-        camera: camera.get(state), rest:resting,
+        camera: camera.get(state), rest:resting, externalScenery:setScenery(r),
         artImages,
         images: spriteImages,
         creatures,

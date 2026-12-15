@@ -60,3 +60,40 @@ test("a tabletop object moves and turns with its support, blocked moves do not m
  assert.deepEqual([lamp(layout).x,lamp(layout).y],[1,7]);
  assert.equal(Room.fits(layout,{...lamp(layout),x:4,y:3}),false);
 });
+
+test("all eight directions turn clockwise and return to the original occupied cells",()=>{
+ const layout=Room.initial();
+ for(const item of layout.items){
+   let current=item,plan=layout;
+   const directions=new Set();
+   for(let n=0;n<8;n++){
+     const angle=Room.heading(current);
+     directions.add(angle);
+     const next=Room.reposition(plan,current,{rotation:Room.nextTurn(current)});
+     assert.ok(next,item.type+" heading "+angle);
+     current=next.items.find(i=>i.id===item.id);
+     assert.equal(Room.heading(current),(angle+1)%8);
+     plan=next;
+   }
+   assert.equal(directions.size,8);
+   assert.deepEqual(plan,layout);
+ }
+ const bad={...layout.items[0],rotation:8};
+ assert.equal(Room.fits(layout,bad),false);
+});
+
+test("directional pieces show real elevations and preserve height in profile",()=>{
+ const images={get:()=>null},g={u:18,reference:{unit:18}};
+ for(const type of ["bed","sofa","wardrobe","bookcase","desk","nightstand","piano","fridge","chair","armchair","console","basin"]){
+   const frames=new Set();
+   for(let rotation=0;rotation<8;rotation++){
+     const item={type,rotation},view=Interior.view(item);
+     const file=atlas.frames[view.key][0];
+     frames.add(view.key+view.flip);
+     assert.ok(Interior.required([item]).some(url=>url.endsWith("/"+file+".webp")));
+     const box=Interior.furniture({},item,g,images,100,200,0,...Room.dimensions(item));
+     if(type==="bed"||type==="sofa")assert.ok(box.bottom-box.top>Room.actorUnits*18*.9);
+   }
+   assert.equal(frames.size,8,type);
+ }
+});

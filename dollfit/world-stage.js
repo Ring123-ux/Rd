@@ -4,12 +4,14 @@
   else root.TownStage=factory(root.DollTownData);
 })(typeof window==="object"?window:this, function(town){
   "use strict";
+  // Coordinates on the 1086×1448 meadow, pinned just under each door.
+  // The map and its hit targets share one element through WebView resizes.
   const atlas={
-    home:[.30,.152,"我的小屋"],greenhouse:[.772,.221,"灵感花房"],
-    "furniture-shop":[.224,.315,"家具工坊"],florist:[.601,.357,"种子铺"],
-    fountain:[.783,.449,"喷泉广场"],clinic:[.257,.486,"宠物商店"],
-    "photo-studio":[.634,.602,"娃友相馆"],river:[.77,.689,"花溪河"],
-    "middle-bridge":[.258,.689,"花溪木桥"],tailor:[.197,.898,"裁缝小铺"],park:[.702,.899,"风铃公园"]
+    home:[.310,.159,"我的小屋"],greenhouse:[.721,.225,"灵感花房"],
+    "furniture-shop":[.280,.338,"家具工坊"],florist:[.653,.359,"种子铺"],
+    fountain:[.759,.468,"喷泉广场"],clinic:[.263,.504,"宠物商店"],
+    "photo-studio":[.527,.604,"娃友相馆"],river:[.695,.698,"花溪河"],
+    "middle-bridge":[.318,.711,"花溪木桥"],tailor:[.273,.902,"裁缝小铺"],park:[.687,.899,"风铃公园"]
   };
   const routes=new Map(Object.keys(atlas).map(id=>[id,{}]));
   function road(row,dir,opposite) {
@@ -42,7 +44,8 @@
   }
   const portrait=(w,h)=>h>=w;
   function picture(id,w,h) {
-    if(id==="clinic" && portrait(w,h))return "/assets/places/portrait/petshop.webp";
+    if(portrait(w,h) && id!=="home" && atlas[id])
+      return "/assets/places/portrait/hd/"+(id==="clinic"?"petshop":id)+".webp";
     return "/assets/places/"+(portrait(w,h)?"portrait/":"")+id+".webp";
   }
   // One scale for both axes. Keep the roof and doorway in view and let the
@@ -92,7 +95,7 @@
     return [vx/len,vy/len];
   }
   function yard(ctx,image,width,height,g) {
-    ctx.drawImage(image,...backdrop(width,height,image.width,image.height,.18));
+    if(image)ctx.drawImage(image,...backdrop(width,height,image.width,image.height,.18));
     const k=g.u/g.reference.unit;
     ctx.save();
     ctx.translate(g.ox-452*k,g.oy-300*k);
@@ -105,7 +108,50 @@
 
   // Normalised anchors follow the actual cushion, pillow and foreground
   // silhouettes in the knitted atlas. Draw the doll at the furniture's depth.
+  // Straight-on and profile views have different cushion and quilt lines.
+  function axialRest(ctx,box,item,p,Walk,opt,colors){
+    const {key,angle,flip}=DollTownInterior.view(item);
+    const bed=item.type==="bed", side=angle===2||angle===6, back=angle===4;
+    const w=box.right-box.left,h=box.bottom-box.top;
+    const pose=Walk.pose(!bed&&back?"back":side&&!bed?"right":"front",0,0);
+    const portrait=(!p.avatar_style||p.avatar_style==="profile")&&opt.images?.get(p.avatar_images?.[pose.view]);
+    ctx.save();
+    ctx.translate(box.left+(flip?w:0),box.top);
+    if(flip)ctx.scale(-1,1);
+    if(bed){
+      const size=h*(side?.92:.68);
+      pose.sleeping=true;
+      ctx.save();
+      ctx.translate(w*(side?.32:.5),h*(side?.385:back?.115:.208));
+      if(side){
+        ctx.rotate(-1.28);
+        ctx.beginPath();ctx.rect(-size/2,-.31*size,size,.675*size);ctx.clip();
+      }
+      Walk.draw(ctx,p,pose,0,size*.73,size,opt.artImages,portrait,colors);
+      ctx.restore();
+      ctx.beginPath();
+      if(side){
+        ctx.moveTo(0,0);ctx.lineTo(.14*w,0);ctx.lineTo(.14*w,.6*h);
+        ctx.lineTo(.45*w,.6*h);ctx.lineTo(.5*w,.37*h);ctx.lineTo(w,.37*h);
+      }else{
+        ctx.moveTo(0,h*(back?.20:.49));ctx.quadraticCurveTo(.5*w,h*(back?-.12:.30),w,h*(back?.20:.49));
+      }
+    }else{
+      const size=h*(side?.92:.84);
+      pose.sitting=!back&&!side;
+      Walk.draw(ctx,p,pose,w*(side?.54:.5),h*(back?.66:side?.84:.815),size,opt.artImages,portrait,colors);
+      ctx.beginPath();
+      const edge=back?.065:side?.46:.86;
+      ctx.moveTo(0,h*edge);
+      ctx.quadraticCurveTo(.50*w,h*(edge-.06),w,h*edge);
+    }
+    ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
+    DollTownInterior.drawSprite(ctx,opt.artImages,key,0,0,w,h);
+    ctx.restore();
+  }
   function rest(ctx,box,item,p,Walk,opt,colors) {
+    if(item.rotation>=4 && typeof DollTownInterior!=="undefined")
+      return axialRest(ctx,box,item,p,Walk,opt,colors);
     const bed=item.type==="bed", rear=item.rotation>=2, mirror=!!(item.rotation%2);
     const w=box.right-box.left,h=box.bottom-box.top;
     const pose=Walk.pose(!bed&&rear?"back":"front",.25,0);

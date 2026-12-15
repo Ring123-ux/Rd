@@ -28,7 +28,8 @@
     const [w, h] = Room.dimensions(i),
       wall = Room.catalog[i.type].mount === "wall",
       p = support(l, i),
-      height = wall ? 3.4 : p ? Room.catalog[p.type].surface : 0;
+      height = wall ? 3.4 : p ? ({nightstand:2.58,roundtable:2.75,desk:2.9,table:2.5,
+        console:2.55,kitchen:3.05}[p.type]??Room.catalog[p.type].surface) : 0;
     let anchorX = wall && i.x === 1 && i.y !== 1 ? 1.16 : i.x + w / 2,
       anchorY = wall && i.y === 1 ? 1.16 : i.y + h / 2;
     if (p) {

@@ -1,22 +1,32 @@
 import json
+import secrets
 from pathlib import Path
 import pytest
 from test_cloud import client, account, auth, send
-from test_world import join, command
+from test_world import command
 from runtime import world_room as room
 
 def test_new_furniture_and_finishes_save_without_changing_old_footprints(client):
-    account(client);token,state=join(client);value=state['visiting']['room_layout']
+    account(client)
+    token = secrets.token_hex(16)
+    state = command(client,token,'join',edition='village',entry='floor').json()
+    value = state['visiting']['room_layout']
+    assert send(client,'social/world/life',dict(action='buy',item='piano',shop='furniture-shop')).is_success
     value['floor']='tile'
     value['items'].append(dict(id='my-piano',type='piano',x=17,y=12,rotation=0,tone='honey'))
     response=command(client,token,'room-save',layout=value,revision=0)
     assert response.status_code==200,response.text
     assert response.json()['room_layout']['items'][-1]['type']=='piano'
     assert room.dimensions(dict(type='wardrobe',rotation=0))==(5,3)
-    assert len(room.CATALOG)==36
+    assert len(room.CATALOG)==40
+    assert {'rose','iris','daisy','tulip'} <= room.CATALOG.keys()
 
 def test_hanging_art_uses_real_walls_and_does_not_cover_windows(client):
-    account(client);token,state=join(client);value=state['visiting']['room_layout']
+    account(client)
+    token = secrets.token_hex(16)
+    state = command(client,token,'join',edition='village',entry='floor').json()
+    value = state['visiting']['room_layout']
+    assert send(client,'social/world/life',dict(action='buy',item='painting',shop='furniture-shop')).is_success
     art=dict(id='my-wall-art',type='painting',x=6,y=1,rotation=0,tone='cream')
     value['items'].append(art)
     assert command(client,token,'room-save',layout=value,revision=0).status_code==400

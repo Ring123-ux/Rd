@@ -43,7 +43,7 @@
     for(const [id,art,name] of [["clinic","puppy","奶糖"],["photo-studio","cat","橙子"],["tailor","squirrel","松松"],["furniture-shop","sparrow","点点"]]){
       places.get("place:"+id).animal={art,name,action:"抚摸"};
     }
-    const garden=(w,h)=>"/assets/places/portrait/"+(Stage.portrait(w,h)?"garden":"garden-wide")+".webp";
+    const garden=(w,h)=>"/assets/places/portrait/"+(Stage.portrait(w,h)?"hd/garden":"garden-wide")+".webp";
     const asset = id => "/assets/places/"+id+".webp";
     function assets(s, layout, width=1, height=1) {
       const p=places.get(s.room);
@@ -223,7 +223,7 @@
         place = places.get(s.room),
         actorHeight = place
           ? .93*Math.min(height*.31,Math.max(74, Math.min(185, u*(g.stage.tall?9.4:6.1))))
-          : Math.min(height*.28,u*9.1),
+          : Math.min(height*.28,u*Room.actorUnits),
         home = !city && !place,
         room = home && Room.withReference(
           opt.layout ||
@@ -235,7 +235,8 @@
       if (home) configure(s.room, room);
       ctx.imageSmoothingEnabled = true;
       ctx.fillStyle = city ? "#e6f3fa" : "#eaf4ff";
-      ctx.fillRect(0, 0, width, height);
+      if(opt.externalScenery)ctx.clearRect(0,0,width,height);
+      else ctx.fillRect(0, 0, width, height);
       function poly(ps, color, stroke) {
         if (
           Math.max(...ps.map((p) => p[0])) < 0 ||
@@ -313,7 +314,7 @@
       }
       if (place) {
         const picture = opt.artImages?.get(Stage.picture(place.id,width,height));
-        if (picture) Stage.placeArt(ctx,picture,g.stage);
+        if (picture) { if(!opt.externalScenery)Stage.placeArt(ctx,picture,g.stage); }
         else label("正在布置"+place.name+"…",width/2,height*.4);
         for (const point of points(s)) {
           const animal=point.kind==="animal", info=animal?place.animal:place.host;
@@ -392,7 +393,7 @@
         }
       } else {
         const landscape=opt.artImages?.get(garden(width,height));
-        if (landscape) Stage.yard(ctx,landscape,width,height,g);
+        if (landscape) Stage.yard(ctx,opt.externalScenery?null:landscape,width,height,g);
         if (!Art.shell(ctx,room,g,opt.artImages)) label("正在载入房间…",width/2,height/2);
         const exit=roomExit(s), [x,y]=g.project(...Room.door);
         hits.push({left:x-u*3,top:y-u*.3,right:x+u*1.8,bottom:y+u*4.3,point:exit});

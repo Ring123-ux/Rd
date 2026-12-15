@@ -340,20 +340,23 @@
     catalog[type]={name,w:2,h:2,height:3,solid:true,category:"green"};
   // Place the new knitted pieces on real cells. Keep the lamp on the
   // nightstand, the stool in front of the desk and the wardrobe clear.
-  const starter = {desk:[14,1],wardrobe:[21,1],sofa:[5,12],tablelamp:[1,7],stool:[16,5],fern:[25,6]};
-  function initial() {
+  const previousStarter = {desk:[14,1],wardrobe:[21,1],sofa:[5,12],tablelamp:[1,7],stool:[16,5],fern:[25,6]};
+  const starter={...previousStarter,bed:[1,2],bookcase:[9,1],desk:[15,1],roundtable:[14,13]};
+  function initial(positions=starter) {
     return {
       items: reference.items.map(item=>{
-        const [x,y]=starter[item.type]||[item.x,item.y];
+        const [x,y]=positions[item.type]||[item.x,item.y];
         return {...item,x,y};
       }),
       wall:"cream",
       floor:"oak",
     };
   }
+  const originalLayouts=[reference.items,initial(previousStarter).items];
   function withReference(l) {
-    if(l?.items.length===reference.items.length && l.items.every((item,index)=>
-      Object.keys(reference.items[index]).every(k=>item[k]===reference.items[index][k])))
+    // Only migrate a complete, untouched starter. A player's own design wins.
+    if(l?.items.length===reference.items.length && originalLayouts.some(original=>
+      original.every((item,index)=>Object.keys(item).every(k=>item[k]===l.items[index][k]))))
       return {...l,items:initial().items};
     if (l?.wall === "cream" && l.floor === "oak" && l.items.length === defaults.length &&
       l.items.every((item, index) => {
@@ -363,9 +366,22 @@
       })) return initial();
     return l;
   }
+  // Keep the four original diagonal save codes. 4,5,6,7 are down,
+  // left, up and right. The illustrator drew some front views facing SW.
+  const sw = new Set(["bookcase","desk","nightstand","chair","piano","console","kitchen","fridge","basin","radio","bathtub","table"]);
+  const southeast=[4,1,5,2,6,3,7,0], southwest=[4,0,5,2,6,3,7,1];
+  const compass = item => sw.has(item.type) ? southwest : southeast;
+  const heading = item => compass(item).indexOf(item.rotation);
+  const nextTurn = item => compass(item)[(heading(item)+1)%8];
   function dimensions(item) {
-    const s = catalog[item.type];
-    return item.rotation % 2 ? [s.h, s.w] : [s.w, s.h];
+    const s=catalog[item.type];
+    if(item.rotation>=4 && s.w!==s.h && !s.mount){
+      // Halfway between the two diagonal axes. Preserve occupied area
+      // and keep the centre on the same whole/half-cell lattice.
+      const side=Math.round(Math.sqrt(s.w*s.h));
+      return [side,Math.ceil(s.w*s.h/side)];
+    }
+    return item.rotation%2 ? [s.h,s.w] : [s.w,s.h];
   }
   function covers(item,x,y) {
     const [w,h]=dimensions(item), dx=x-item.x,dy=y-item.y;
@@ -379,14 +395,23 @@
   }
   // Widths in illustration units. Use the same contact areas for placement
   // and for drawing both starter pieces and inventory copies.
-  const widths={bed:164,wardrobe:120,bookcase:102,desk:107,sofa:153,rug:173,
-    nightstand:60,tablelamp:34,roundtable:106,stool:42,fern:73};
+  // A standing doll is 9.1 units high. Calibrate the furnishings against
+  // that height, independent of device scale or inventory provenance.
+  const actorUnits=9.1;
+  const widths={bed:205,wardrobe:140,bookcase:122,desk:132,sofa:197,rug:202,
+    nightstand:70,tablelamp:46,roundtable:135,stool:58,fern:90,chair:86,armchair:145,
+    table:124,plant:88,lamp:92,console:121,catbed:98,wovenrug:193,rubber:92,
+    cactus:48,pothos:52,books:48,mug:38,radio:51,candle:33,painting:68,clock:64,
+    piano:164,kitchen:145,fridge:112,bathtub:178,basin:120,catfood:55};
+  function frontWidth(item){
+    return widths[item.type] || (catalog[item.type].small?38:90);
+  }
   function contact(i) {
-    const [w,h]=dimensions(i), spec=catalog[i.type];
+    const [w,h]=dimensions(i);
     const {axisX:[ax,ay],axisY:[bx,by]}=reference;
     const x=i.x+w/2-1, y=i.y+h/2-1;
     return {x:reference.origin[0]+x*ax+y*bx,y:reference.origin[1]+x*ay+y*by,
-      width:widths[i.type] || (spec.small?34:(w+h)*23),
+      width:frontWidth(i),
       depth:w*ay+h*by};
   }
   function layer(i) {
@@ -399,13 +424,34 @@
     return item.x>=parent.x && item.x<parent.x+w && item.y>=parent.y && item.y<parent.y+h;
   }
   function reposition(layout,item,change,occupied=[]) {
-    const next={...item,...change}, h=dimensions(item)[1];
+    const next={...item,...change}, [w,h]=dimensions(item), [nw,nh]=dimensions(next);
+    const turning=next.rotation!==item.rotation;
+    if(turning){
+      // Use differences of integer offsets so eight turns do not walk
+      // an odd-sized cabinet across the floor.
+      if(change.x==null)next.x=item.x===1?1:Math.max(1,Math.min(width-1-nw,item.x+Math.floor(w/2)-Math.floor(nw/2)));
+      if(change.y==null)next.y=item.y===1?1:Math.max(1,Math.min(height-1-nh,item.y+Math.floor(h/2)-Math.floor(nh/2)));
+    }
     const moved=layout.items.map(child=>{
       if(child.id===item.id)return next;
       if(!supports(item,child))return child;
-      const dx=child.x-item.x,dy=child.y-item.y;
-      const rot=next.rotation!==item.rotation;
-      return {...child,x:next.x+(rot?h-1-dy:dx),y:next.y+(rot?dx:dy)};
+      let dx=child.x-item.x,dy=child.y-item.y;
+      // A 45-degree turn of a square tabletop does not create a new
+      // grid cell. Change the decoration cell on each completed quarter.
+      if(turning){
+        const quarter=t=>Math.floor(((heading(t)+(sw.has(t.type)?7:1))%8)/2);
+        const turns=item.rotation<4 && next.rotation<4
+          ? (next.rotation-item.rotation+4)%4
+          : (quarter(next)-quarter(item)+4)%4;
+        let cw=w,ch=h;
+        for(let i=0;i<turns;i++){
+          [dx,dy]=[ch-1-dy,dx];
+          [cw,ch]=[ch,cw];
+        }
+        dx=Math.min(nw-1,Math.floor((dx+.5)*nw/cw));
+        dy=Math.min(nh-1,Math.floor((dy+.5)*nh/ch));
+      }
+      return {...child,x:next.x+dx,y:next.y+dy};
     });
     const result={...layout,items:moved};
     return moved.every((entry,i)=>entry===layout.items[i]||fits(result,entry,occupied)) ? result : null;
@@ -420,10 +466,11 @@
         if(covers(a,x,y)&&covers(b,x,y))return true;
     if(la!==lb || la==="rug")return false;
     const p=contact(a),q=contact(b);
-    return Math.hypot((p.x-q.x)/((p.width+q.width)*.48),
+    return Math.hypot((p.x-q.x)/((p.width+q.width)*.43),
       (p.y-q.y)/((p.depth+q.depth)*.42))<1;
   }
   function fits(layout, item, occupied = []) {
+    if(!Number.isInteger(item.rotation)||item.rotation<0||item.rotation>7)return false;
     const [w, h] = dimensions(item);
     if (item.x < 1 || item.y < 1 || item.x + w >= width || item.y + h >= height)
       return false;
@@ -467,7 +514,10 @@
         const gap=Math.min(100,...peers.map(q=>Math.hypot(c.x-q.x,(c.y-q.y)*1.15)-(c.width+q.width)/2));
         // Keep new pieces away from the foreground porch and railing.
         const left=c.x-c.width/2;
-        const score=gap-Math.hypot(x-14,y-9)*2-(left<185?150:0);
+        const [pw,ph]=dimensions(p);
+        const edge=Math.min(width-1-x-pw,height-1-y-ph);
+        const score=gap-Math.hypot(x-14,y-9)*2-(left<185?150:0)
+          - Math.max(0,2-edge)*c.width*.18;
         if(score>clearance){best=p;clearance=score}
       }
     return best;
@@ -507,7 +557,7 @@
     catalog,
     initial,
     withReference,
-    dimensions, covers, widths, supports, reposition,
+    dimensions, covers, widths, supports, reposition, heading, nextTurn, compass, actorUnits, frontWidth,
     blocked,
     fits,
     place,

@@ -149,7 +149,21 @@ window.TownLife=function(env){
    action.append(button("完成",save,true),button("取消",cancel));
    if(a){
      const [w,h]=DollRoom.dimensions(a);
-     action.append(node("small",name(a.type)+" "+w+"×"+h),button("旋转",()=>move({rotation:(a.rotation+1)%4})),button("收回",()=>{
+     const picker=node("select",null,"orientation");
+     picker.setAttribute("aria-label","家具朝向");
+     DollRoom.compass(a).forEach((rotation,index)=>{
+       const option=node("option","↓↙←↖↑↗→↘"[index]+["下","左下","左","左上","上","右上","右","右下"][index]);
+       option.value=rotation;
+       option.selected=rotation===a.rotation;
+       picker.append(option);
+     });
+     picker.onchange=()=>{
+       const rotation=Number(picker.value);
+       picker.value=String(a.rotation);
+       move({rotation});
+     };
+     action.append(button("旋转",()=>move({rotation:DollRoom.nextTurn(a)})),picker,
+       node("small",name(a.type)+" "+w+"×"+h),button("收回",()=>{
        draft.items=draft.items.filter(i=>i.id!==selected);selected=null;paintTray()
      }));
    }else action.append(node("small","点家具选中，点地板移动"));

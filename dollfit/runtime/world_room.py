@@ -168,20 +168,27 @@ def legacy_default():
                      for i,(t,x,y) in enumerate(entries)],'wall':'cream','floor':'oak'}
 
 
-STARTER = {'desk': (14, 1), 'wardrobe': (21, 1), 'sofa': (5, 12),
-           'tablelamp': (1, 7), 'stool': (16, 5), 'fern': (25, 6)}
+PREVIOUS_STARTER = {'desk': (14, 1), 'wardrobe': (21, 1), 'sofa': (5, 12),
+                    'tablelamp': (1, 7), 'stool': (16, 5), 'fern': (25, 6)}
+STARTER = {**PREVIOUS_STARTER, 'bed': (1, 2), 'bookcase': (9, 1), 'desk': (15, 1),
+           'roundtable': (14, 13)}
 
 
-def default():
+def default(positions=STARTER):
     items = [dict(item) for item in REFERENCE['items']]
     for item in items:
-        if item['type'] in STARTER:
-            item['x'], item['y'] = STARTER[item['type']]
+        position = positions.get(item['type'])
+        if position:
+            item['x'], item['y'] = position
     return {'items': items, 'wall': 'cream', 'floor': 'oak'}
 
 
 def dimensions(item):
     spec=CATALOG[item['type']]
+    if item['rotation'] >= 4 and spec['w'] != spec['h'] and not spec.get('mount'):
+        area = spec['w'] * spec['h']
+        side = int(area ** 0.5 + 0.5)
+        return side, (area + side - 1) // side
     return (spec['h'],spec['w']) if item['rotation']%2 else (spec['w'],spec['h'])
 
 
@@ -215,7 +222,7 @@ def validate(value,occupied=()):
         identifier=item['id']
         if not isinstance(identifier,str) or not 1<=len(identifier)<=48 or not all(c.isalnum() or c in '-_' for c in identifier):raise ValueError('家具编号无效。')
         if identifier in ids or not isinstance(item['type'],str) or item['type'] not in CATALOG or item['tone'] not in TONES:raise ValueError('家具类型或颜色无效。')
-        if any(type(item[k]) is not int for k in ('x','y','rotation')) or item['rotation'] not in (0,1,2,3):raise ValueError('家具位置无效。')
+        if any(type(item[k]) is not int for k in ('x','y','rotation')) or item['rotation'] not in range(8):raise ValueError('家具位置无效。')
         w,h=dimensions(item)
         if CATALOG[item['type']].get('mount')=='wall' and item['x']!=1 and item['y']!=1:raise ValueError('画框和挂钟请靠着后墙摆放。')
         if CATALOG[item['type']].get('mount')=='wall' and ((item['y']==1 and item['x']<9 and item['x']+w>5) or (item['x']==1 and item['y']<9 and item['y']+h>5)):raise ValueError('窗户前不能悬挂装饰，请移到完整墙面。')
@@ -258,6 +265,6 @@ def load(row):
     layout = json.loads(row['layout']) if row['layout'] else None
     if layout is None or layout == legacy_default():
         return default()
-    if layout['items'] == REFERENCE['items']:
+    if layout['items'] in (REFERENCE['items'], default(PREVIOUS_STARTER)['items']):
         layout['items'] = default()['items']
     return layout

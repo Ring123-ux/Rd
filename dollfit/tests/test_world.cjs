@@ -265,24 +265,24 @@ test("mobile town corrects the drawing buffer after layout settles without a win
     p.w.dispatchEvent(new p.w.Event("resize"));
     await p.advance(32);
     const pixels = () => [canvas.width, canvas.height];
-    assert.deepEqual(pixels(), [600,300]);
+    assert.deepEqual(pixels(), [900,450]);
 
     // The WeChat viewport can finish layout after the last window resize.
     box = {width:402,height:572};
     await p.advance(32);
-    assert.deepEqual(pixels(), [804,1144]);
+    assert.deepEqual(pixels(), [1206,1716]);
     p.click("#go-city");
     await p.settle();
     box = {width:402,height:616.5};
     p.click('[data-destination="photo-studio"]');
     await p.advance(32);
     assert.equal(p.w.document.querySelector("#scene-name").textContent, "娃友相馆");
-    assert.deepEqual(pixels(), [804,1233]);
+    assert.deepEqual(pixels(), [1206,1850]);
 
     // A collapsed view should retain its last usable buffer until layout recovers.
     box = {width:0,height:0};
     await p.advance(32);
-    assert.deepEqual(pixels(), [804,1233]);
+    assert.deepEqual(pixels(), [1206,1850]);
     p.w.devicePixelRatio = 1.5;
     box = {width:375,height:551};
     await p.advance(32);

@@ -37,22 +37,36 @@
 /* Both illustrated scenes have their own coordinate plane. Keep paths, labels and crops together. */
 #game .painted{position:absolute;inset:0;display:grid;place-items:center;z-index:8;background:radial-gradient(ellipse,#f0dfa8,#b9c687 68%,#879b5f);touch-action:none;user-select:none}
 #game .painted>div{position:relative;height:100%;width:min(100%,calc((100dvh - var(--top-bar) - var(--bottom-bar)) * .64));container-type:size;background-size:100% 100%;background-position:center;box-shadow:0 0 40px #56361d40}
-/* Adjust only the illustration, keeping label contrast independent. */
-#stops{isolation:isolate;--meadow-mix:.5}
+#scene-backdrop{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:center 7%/cover no-repeat;filter:saturate(.68) brightness(1.055);
+}
+#game[data-view=home] #scene-backdrop{background-position:center 18%;filter:saturate(.53) brightness(1.075)}
+#game[data-view=atlas] #scene-backdrop{display:none}
+/* Fit a single 3:4 painting to the actual game area, not to screen height.
+   The safe crop is foliage only. Extend its edges on extra wide/long phones. */
+#game #village-map{container:town-map / size;overflow:hidden;grid-template:100% / 100%}
+#game #stops{
+  --map-width:clamp(75cqh,100cqw,82cqh);
+  width:min(var(--map-width),154cqw);height:auto;aspect-ratio:3/4;
+  background:url(assets/places/portrait/meadow-wide.webp) center/100% 100% no-repeat;
+  box-shadow:none;isolation:isolate;filter:saturate(.76) brightness(1.025);justify-self:center;align-self:start;
+  top:calc((100cqh - min(var(--map-width),154cqw) * 4 / 3) * .18);
+}
 #stops:before,#stops:after{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:url(assets/places/portrait/bridge.webp?v=knit2) center/100% 100% no-repeat;
-  filter:contrast(1.08)
+  background:inherit;transform:translateX(-100%) scaleX(-1);z-index:-1
 }
-#stops:after{
-  background-image:url(assets/places/portrait/bridge-spring.webp?v=knit3);
-  opacity:var(--meadow-mix)
+#stops:after{transform:translateX(100%) scaleX(-1)}
+@container town-map (max-aspect-ratio:75/154){
+  #stops:before{transform:translateY(-100%) scaleY(-1)}
+  #stops:after{transform:translateY(100%) scaleY(-1)}
 }
 #game #stops button{z-index:1}
-#backyard>div{background-image:url(assets/places/portrait/backyard.webp?v=knit1)}
+#backyard>div{background-image:url(assets/places/portrait/hd/backyard.webp?v=mobile3)}
 #game :is(#stops button,#back-house,#house-tools button){border-radius:24px;border:1px solid #fffbe6;box-shadow:0 2px 0 #825426,0 3px 10px #6f401e63,inset 0 0 0 2px #f3daa4;background:linear-gradient(#fffae7,#ffebc0);color:#633719;font-weight:700;white-space:nowrap;line-height:1.3}
 #game #stops button{position:absolute;transform:translate(-50%,-50%);font-size:clamp(12px,3.7cqw,17px);min-height:31px;padding:6px 14px;overflow:visible}
-#stops button:before{content:"";position:absolute;bottom:-6px;left:-4cqw;right:-4cqw;height:12cqh}
+#stops button:before{content:"";position:absolute;bottom:-6px;left:-2cqw;right:-2cqw;height:max(44px,10cqh)}
 #stops [data-destination="middle-bridge"]:before,#stops [data-destination="river"]:before{height:9cqh!important}
 #game #stops button:active{background:#ffe5a9;box-shadow:0 1px 0 #825426}
 #back-house{position:absolute;left:12px;top:12px;font-size:14px;padding:8px 14px}
@@ -81,6 +95,9 @@
 .rail>*{flex:none}
 .rail button{display:flex;gap:4px;font-size:13px;padding:5px 11px;min-height:34px;align-items:center}
 .rail small{padding:4px;font-size:13px}
+.rail .orientation{min-width:54px;min-height:35px;font:600 15px system-ui;padding:3px 6px;border:1px solid #bbcdda;border-radius:14px;color:#254f86;background:#eef6fd}
+#decor-tray .rail:first-child{gap:4px}
+#decor-tray .rail:first-child button{padding-inline:8px}
 .item-img{display:inline-block;flex-shrink:0;background-repeat:no-repeat;width:72px;height:72px}
 .rail :is(.item-img,canvas){zoom:.55;width:72px;height:72px}
 .goods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,45%),1fr));gap:10px;margin:10px 0}
@@ -128,15 +145,11 @@ dialog.moment-zoom{padding:8px;background:#fffaf3;text-align:center}
  #game .painted>div{width:100%}
 }
 @media(max-width:760px) and (orientation:portrait){
- /* Keep all eleven map pins on the original 1:2 image. Measure the space
-    between the actual bars, including the phone's bottom safe area. */
  #game .painted{container-type:size}
- #game #stops{width:min(100cqw,50cqh);height:min(200cqw,100cqh)}
- #game #stops:before,#game #stops:after{background-size:contain}
  /* The garden door is 32% down a 441×885 painting. Keep the floor,
     walker and plots in a shared plane that starts at the same doorstep. */
  #game #backyard{--yard-w:min(100cqw,78cqh)}
- #backyard:before{content:"";position:absolute;inset:0;margin:auto;width:var(--yard-w);background:url(assets/places/portrait/backyard.webp?v=knit1) center top/cover no-repeat}
+ #backyard:before{content:"";position:absolute;inset:0;margin:auto;filter:saturate(.56) brightness(1.07);width:var(--yard-w);background:url(assets/places/portrait/hd/backyard.webp?v=mobile3) center top/cover no-repeat}
  #game #garden-ground{
    align-self:end;width:var(--yard-w);background:none;box-shadow:none;
    height:min(100cqh,calc((100cqh - var(--yard-w) * 885 / 441 * .32) / .68))
