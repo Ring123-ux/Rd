@@ -254,6 +254,50 @@ test("the home decoration rail lists inventory with the correct grid size", asyn
  }finally{p.close()}
 });
 
+test("mobile town corrects the drawing buffer after layout settles without a window resize", async () => {
+  const p = await page();
+  try {
+    const canvas = p.w.document.querySelector("#town");
+    p.w.devicePixelRatio = 3;
+    let box = {width:300,height:150};
+    canvas.getBoundingClientRect = () => ({left:0,top:0,...box});
+    p.click("#preview");
+    p.w.dispatchEvent(new p.w.Event("resize"));
+    await p.advance(32);
+    const pixels = () => [canvas.width, canvas.height];
+    assert.deepEqual(pixels(), [600,300]);
+
+    // The WeChat viewport can finish layout after the last window resize.
+    box = {width:402,height:572};
+    await p.advance(32);
+    assert.deepEqual(pixels(), [804,1144]);
+    p.click("#go-city");
+    await p.settle();
+    box = {width:402,height:616.5};
+    p.click('[data-destination="photo-studio"]');
+    await p.advance(32);
+    assert.equal(p.w.document.querySelector("#scene-name").textContent, "娃友相馆");
+    assert.deepEqual(pixels(), [804,1233]);
+
+    // A collapsed view should retain its last usable buffer until layout recovers.
+    box = {width:0,height:0};
+    await p.advance(32);
+    assert.deepEqual(pixels(), [804,1233]);
+    p.w.devicePixelRatio = 1.5;
+    box = {width:375,height:551};
+    await p.advance(32);
+    assert.deepEqual(pixels(), [563,827]);
+    let writes = 0;
+    const changes = new p.w.MutationObserver(records=>{writes+=records.length});
+    changes.observe(canvas, {attributes:true,attributeFilter:["width","height"]});
+    await p.advance(64);
+    assert.equal(writes+changes.takeRecords().length,0);
+    changes.disconnect();
+  } finally {
+    p.close();
+  }
+});
+
 test("guest preview never enrolls users or claims fabricated online players", async () => {
   const p = await page();
   try {

@@ -57,8 +57,7 @@
   let extras;
   let resting=null;
   const motion = DollTownMotion.create(state,(x,y)=>TownStage.pace(geometry,x,y));
-  function needed() {
-    const {width,height}=canvas.getBoundingClientRect();
+  function needed({width,height}=canvas.getBoundingClientRect()) {
     if(state.room==="city")return [];
     return map.requiredAssets(state,extras?.draft(),width,height);
   }
@@ -1520,17 +1519,23 @@
       if (e.pointerId === stickPointer) stopJoystick();
     });
   stick.addEventListener("contextmenu", (e) => e.preventDefault());
-  function resize() {
+  window.addEventListener("resize", () => {
     stopJoystick();
     cancelCameraGesture();
-    const r = canvas.getBoundingClientRect(),
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  });
+  // Mobile webviews can change the canvas layout without a window resize.
+  // Use the very same CSS box for projection, pixels and touch coordinates.
+  function fitSceneCanvas({width, height}) {
+    if (width <= 0 || height <= 0) return false;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(width * dpr));
+    const h = Math.max(1, Math.round(height * dpr));
+    // Assigning a dimension, even its current value, clears the entire canvas.
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+    return true;
   }
-  window.addEventListener("resize", resize);
-  resize();
   function frame(now) {
     frameId = 0;
     if (document.hidden) return;
@@ -1554,7 +1559,10 @@
             };
           }).map(p=>actPose(p,now));
       if(extras?.inGarden())yard.frame(now,players.find(p=>p.user.id===myId()),reduced.matches);
-      if(state.room==="city" || extras?.inGarden()){frameId=requestAnimationFrame(frame);return;}
+      if (state.room==="city" || extras?.inGarden() || !fitSceneCanvas(r)) {
+        frameId=requestAnimationFrame(frame);
+        return;
+      }
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
         camera: camera.get(state), rest:resting,
         artImages,
@@ -1569,7 +1577,7 @@
         reaction,
       });
       if(geometry.furnishings) alignFurniture(geometry,r.width,r.height);
-      for (const url of needed())
+      for (const url of needed(r))
         loadArtwork(url);
     }
     frameId = requestAnimationFrame(frame);
