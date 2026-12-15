@@ -11,13 +11,13 @@
   const streetUrl = "/assets/town-illustration/street.webp";
   function required(s, custom) {
     if (s.room === "city") return [streetUrl];
-    if (s.room.startsWith("place:")) return [Actors?.url].filter(Boolean);
+    if (s.room.startsWith("place:")) return [Actors?.url, Actors?.motion].filter(Boolean);
     const l =
       custom ||
       s.visiting?.room_layout ||
       s.home?.room_layout ||
       Room.initial();
-    return [Actors?.url, ...Interior.required(l.items)].filter(Boolean);
+    return [Actors?.url, Actors?.motion, ...Interior.required(l.items)].filter(Boolean);
   }
   function support(l, i) {
     if (!Room.catalog[i.type].small) return null;

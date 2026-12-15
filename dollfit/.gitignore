@@ -9,5 +9,6 @@ data/
 *.dpapi
 *.sqlite*
 models/bodym.onnx
+bundled/bodym.part*
 examples/model.glb
 *.assembling

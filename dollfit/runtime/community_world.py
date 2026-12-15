@@ -63,6 +63,10 @@ def init():
         guestbook.init(conn)
         houses.init(conn)
         columns = {r['name'] for r in conn.execute('PRAGMA table_info(world_presence)')}
+        if 'emote' not in columns:
+            conn.execute('ALTER TABLE world_presence ADD COLUMN emote TEXT')
+        if 'emote_at' not in columns:
+            conn.execute('ALTER TABLE world_presence ADD COLUMN emote_at REAL')
         if 'motion_sequence' not in columns:
             conn.execute('ALTER TABLE world_presence ADD COLUMN motion_sequence INTEGER NOT NULL DEFAULT 0')
         for name in ('precise_x', 'precise_y'):
@@ -210,7 +214,7 @@ def relocate(conn, viewer, room, neighborhood=0, *, floor_entry=False):
                     x,y = point
                     break
         remember_street(conn, viewer)
-    conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL WHERE user_id=?',
+    conn.execute('UPDATE world_presence SET room=?,neighborhood=?,x=?,y=?,seen=?,moved=?,precise_x=NULL,precise_y=NULL,emote=NULL,emote_at=NULL WHERE user_id=?',
                  (room, neighborhood, x, y, time.time(), time.time(), viewer))
 
 
@@ -271,6 +275,8 @@ def snapshot(conn, user, client_id):
                         'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
                         'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id']),
                         'pet':cottages.summary(conn,p['user_id'])['pet']})
+        if p['emote_at'] and 0 <= time.time()-p['emote_at'] < 4:
+            players[-1]['emote'] = {'name':p['emote'], 'at':p['emote_at']}
         profile=conn.execute("SELECT json_extract(data,'$.pets'),json_extract(data,'$.active') FROM town_accounts WHERE owner=?",(p['user_id'],)).fetchone()
         if profile:
             players[-1]['companions']=json.loads(profile[0] or '{}')
@@ -447,7 +453,7 @@ def write(path, body, user, request_id):
             remember_street(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
-                room=excluded.room,neighborhood=excluded.neighborhood,x=excluded.x,y=excluded.y,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL''',
+                room=excluded.room,neighborhood=excluded.neighborhood,x=excluded.x,y=excluded.y,seen=excluded.seen,moved=excluded.moved,motion_sequence=0,precise_x=NULL,precise_y=NULL,emote=NULL,emote_at=NULL''',
                          (viewer, client_id, 'home:' + viewer, own_address['neighborhood'], *rooms.ENTRY, time.time(), time.time()))
             if body.get('room') == 'city':
                 neighborhood = body.get('neighborhood', own_address['neighborhood'])
@@ -536,6 +542,11 @@ def write(path, body, user, request_id):
             budget = 1 + int(elapsed * rate)
             accepted = distance is not None and distance <= budget
             if accepted:
+                if 'emote' in body:
+                    if body['emote'] not in ('laugh', 'wink', 'wonder'):
+                        raise ValueError('请选择已有表情。')
+                    conn.execute('UPDATE world_presence SET emote=?,emote_at=? WHERE user_id=?',
+                                 (body['emote'], time.time(), viewer))
                 direction = body.get('direction', 'down')
                 if direction not in ('up', 'down', 'left', 'right'):
                     raise ValueError('行走方向无效。')

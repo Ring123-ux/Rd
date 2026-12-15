@@ -28,7 +28,7 @@ Rd/
 
 请替换仓库中同名文件。不要变成 `Rd/DollFit-Render-Upload/dollfit/`，也不要变成 `Rd/dollfit/dollfit/`。
 
-**必须上传 `bundled` 文件夹。** 尺寸预测模型已拆成20MB以内的分片，构建时会自动合并并校验SHA-256，无需自行下载模型，也无需Git LFS。整个文件夹上传失败时，先上传网页和源码，再到 `dollfit/bundled` 分批上传分片。不要把整个ZIP直接上传成仓库中的一个ZIP文件。
+当前网站已移除体型测量模型，默认关闭 AI 估测。`bundled/manifest.json` 仅保留空清单，兼容旧构建命令。
 
 GitHub网页上传可能不包含以点开头的文件。Python启动脚本会默认使用3.12兼容代码；在Render同时设置 `PYTHON_VERSION=3.12.12`，可避免遗漏 `.python-version` 的影响。`.env.example` 只是变量说明，不需要上传实际 `.env`。
 
@@ -114,7 +114,7 @@ Windows本机实测神经网络子进程约294MB峰值RSS，网页服务器内�
 ## 6. 常见问题
 
 - **Build提示找不到requirements.txt**：Root Directory应填 `dollfit`；检查是否多嵌套了一层文件夹。
-- **找不到bundled/manifest.json或分片**：完整上传 `dollfit/bundled`，不要只传网页和ZIP。
+- 网站构建不需要下载测量模型或补传模型分片。
 - **No open ports detected**：Start Command必须为 `python -m deployment.start`；已自动监听 `0.0.0.0:$PORT`。
 - **提示APP_SECRET缺失**：添加环境变量，至少32字符，重新部署。
 - **管理员密码不能登录**：用户名默认 `owner`；密码来自ADMIN_PASSWORD。免费服务重启后账号会重建。

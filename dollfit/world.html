@@ -7,37 +7,38 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#fffdf9" />
-    <meta name="dollfit-frontend-version" content="2026.12.15-yard2" />
-    <link rel="icon" href="assets/companion.svg"><title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261215-yard2" />
-    <script defer src="world-entry.js?v=20261215-yard2"></script>
-    <script defer src="world-town-data.js?v=20261215-yard2"></script>
-    <script defer src="world-room.js?v=20261215-yard2"></script>
-    <script defer src="world-felt-actors.js"></script>
-    <script defer src="world-illustration-data.js"></script>
-    <script defer src="world-interior.js?v=20261215-yard2"></script>
-    <script defer src="world-art.js?v=20261215-yard2"></script>
-    <script defer src="world-terrain.js?v=20261215-yard2"></script>
-    <script defer src="world-camera.js?v=20261215-yard2"></script>
-    <script defer src="world-collision.js?v=20261215-yard2"></script>
-    <script defer src="world-walk.js?v=20261215-yard2"></script>
-    <script defer src="world-stage.js?v=20261215-yard2"></script>
+    <meta name="dollfit-frontend-version" content="2026.12.15-knit1" />
+    <link rel="icon" href="assets/homepage/knit-cottage.webp"><title>小衣镇 · 娃衣小筑</title>
+    <link rel="stylesheet" href="world.css?v=20261215-knit1" />
+    <script defer src="world-entry.js?v=20261215-knit1"></script>
+    <script defer src="world-town-data.js?v=20261215-knit1"></script>
+    <script defer src="world-room.js?v=20261215-knit1"></script>
+    <script defer src="world-felt-actors.js?v=20261215-knit1"></script>
+    <script defer src="world-illustration-data.js?v=20261215-knit1"></script>
+    <script defer src="world-interior.js?v=20261215-knit1"></script>
+    <script defer src="world-art.js?v=20261215-knit1"></script>
+    <script defer src="world-terrain.js?v=20261215-knit1"></script>
+    <script defer src="world-camera.js?v=20261215-knit1"></script>
+    <script defer src="world-collision.js?v=20261215-knit1"></script>
+    <script defer src="world-walk.js?v=20261215-knit1"></script>
+    <script defer src="world-stage.js?v=20261215-knit1"></script>
     <script defer src="atelier-preview.js?v=20261128-ux"></script>
-    <script defer src="world-studio.js?v=20261215-yard2"></script>
-    <script defer src="world-map.js?v=20261215-yard2"></script>
-    <script defer src="village.js?v=20261215-yard2"></script>
-    <script defer src="town-life.js?v=20261215-yard2"></script>
-    <script defer src="town-creatures.js?v=20261215-yard2"></script>
-    <script defer src="town-feed.js?v=20261215-yard2"></script>
-    <script defer src="world-motion.js?v=20261215-yard2"></script>
-    <script defer src="town-garden.js?v=20261215-yard2"></script>
-    <script defer src="world-joystick.js?v=20261215-yard2"></script>
-    <script defer src="friends.js?v=20261215-yard2"></script>
-    <script defer src="world.js?v=20261215-yard2"></script>
-    <link rel="stylesheet" href="maison.css?v=20261215-yard2">
-    <link rel="stylesheet" href="friends.css?v=20261215-yard2">
-    <link rel="stylesheet" href="village.css?v=20261215-yard2">
-  </head>
+    <script defer src="world-studio.js?v=20261215-knit1"></script>
+    <script defer src="world-map.js?v=20261215-knit1"></script>
+    <script defer src="village.js?v=20261215-knit1"></script>
+    <script defer src="town-life.js?v=20261215-knit1"></script>
+    <script defer src="town-creatures.js?v=20261215-knit1"></script>
+    <script defer src="town-feed.js?v=20261215-knit1"></script>
+    <script defer src="world-motion.js?v=20261215-knit1"></script>
+    <script defer src="town-garden.js?v=20261215-knit1"></script>
+    <script defer src="world-joystick.js?v=20261215-knit1"></script>
+    <script defer src="friends.js?v=20261215-knit1"></script>
+    <script defer src="world.js?v=20261215-knit1"></script>
+    <link rel="stylesheet" href="maison.css?v=20261215-knit1">
+    <link rel="stylesheet" href="friends.css?v=20261215-knit1">
+    <link rel="stylesheet" href="village.css?v=20261215-knit1">
+    <link rel="stylesheet" href="knit.css?v=20261215-knit1">
+</head>
   <body>
     <header class="world-header">
       <a class="brand world-home-link" href="index.html"
@@ -62,6 +63,18 @@
         <canvas id="garden-walker" aria-label="我的娃娃"></canvas>
         <div class="garden-tip">点草地走动 · 点田垄种花</div>
       </div></section>
+      <div id="emotes" hidden>
+        <button id="emote-toggle" aria-label="表情" aria-expanded="false" aria-controls="emote-list" title="表情">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/><path d="M6.7 10q1.6-2.6 3.1 0m4.4 0q1.6-2.6 3.1 0M8.5 14q3.5 5 7 0"/>
+          </svg>
+        </button>
+        <div id="emote-list" role="group" aria-label="选择表情" hidden>
+          <button data-act="laugh"><canvas width="128" height="128" aria-hidden="true"></canvas>开心</button>
+          <button data-act="wink"><canvas width="128" height="128" aria-hidden="true"></canvas>招手</button>
+          <button data-act="wonder"><canvas width="128" height="128" aria-hidden="true"></canvas>惊喜</button>
+        </div>
+      </div>
       <div id="house-tools" hidden><button id="decorate">装饰小屋</button><button id="garden-door">后花园</button></div>
       <div id="decor-tray" hidden></div>
       <div id="arrival" hidden>正在打开小屋…</div>
@@ -108,7 +121,7 @@
           type="button"
           aria-label="按住拖动摇杆行走，轻推慢走；也可轻点地图移动"
         >
-          <span aria-hidden="true">✿</span>
+          <span aria-hidden="true">✦</span>
         </button>
         <small>拖动行走</small>
       </div>

@@ -5,25 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#fffaf3">
   <meta name="description" content="选择你的娃娃和出场造型，走进小衣镇。">
-  <link rel="icon" href="assets/companion.svg">
+  <link rel="icon" href="assets/homepage/knit-cottage.webp">
   <title>我的娃娃 · 娃衣小筑</title>
-  <link rel="preload" href="assets/homepage/atelier-backdrop.webp" as="image">
+  <link rel="preload" href="assets/homepage/jelly-sea.webp" as="image">
   <link rel="stylesheet" href="town-home.css?v=20261212-hub">
-  <script defer src="world-felt-actors.js"></script>
+  <script defer src="world-felt-actors.js?v=20261215-knit1"></script>
   <script defer src="world-entry.js?v=20261213-home1"></script>
-  <link rel="stylesheet" href="village.css?v=20261215-yard2">
-  <script defer src="world-walk.js?v=20261215-yard2"></script>
-  <script defer src="village.js?v=20261215-yard2"></script>
-  <script defer src="town-home.js?v=20261215-yard2"></script>
+  <link rel="stylesheet" href="village.css?v=20261215-knit1">
+  <script defer src="world-walk.js?v=20261215-knit1"></script>
+  <script defer src="village.js?v=20261215-knit1"></script>
+  <script defer src="town-home.js?v=20261215-knit1"></script>
+  <link rel="stylesheet" href="knit.css?v=20261215-knit1">
 </head>
-<body>
+<body class="knit-home">
   <header>
-    <div class="wordmark"><img src="assets/companion.svg" alt="">娃衣小筑</div>
+    <div class="wordmark"><img src="assets/homepage/knit-cottage.webp" alt="">娃衣小筑</div>
     <div class="wallet" aria-label="余额"></div><button id="account">登录 / 注册</button>
   </header>
   <main>
     <section class="room" aria-label="人物试衣镜">
-      <div class="figure"><img id="personal" hidden alt=""><canvas width="420" height="570" id="actor" role="img" aria-label="出场人物"></canvas></div>
+      <div class="figure"><img id="personal" hidden alt=""><canvas width="520" height="520" id="actor" role="img" aria-label="出场人物"></canvas></div>
       <div class="change">
         <button aria-label="上一个娃娃" hidden id="prev">‹</button>
         <strong id="actor-name" aria-live="polite">默认角色</strong>

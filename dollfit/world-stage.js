@@ -5,11 +5,11 @@
 })(typeof window==="object"?window:this, function(town){
   "use strict";
   const atlas={
-    home:[.238,.158,"我的小屋"],greenhouse:[.762,.158,"灵感花房"],
-    "furniture-shop":[.235,.357,"家具工坊"],florist:[.766,.357,"种子铺"],
-    fountain:[.5,.455,"喷泉广场"],clinic:[.22,.611,"宠物商店"],
-    "photo-studio":[.77,.611,"娃友相馆"],river:[.17,.71,"花溪河"],
-    "middle-bridge":[.5,.73,"花溪木桥"],tailor:[.216,.947,"裁缝小铺"],park:[.756,.947,"风铃公园"]
+    home:[.30,.152,"我的小屋"],greenhouse:[.772,.221,"灵感花房"],
+    "furniture-shop":[.224,.315,"家具工坊"],florist:[.601,.357,"种子铺"],
+    fountain:[.783,.449,"喷泉广场"],clinic:[.257,.486,"宠物商店"],
+    "photo-studio":[.634,.602,"娃友相馆"],river:[.77,.689,"花溪河"],
+    "middle-bridge":[.258,.689,"花溪木桥"],tailor:[.197,.898,"裁缝小铺"],park:[.702,.899,"风铃公园"]
   };
   const routes=new Map(Object.keys(atlas).map(id=>[id,{}]));
   function road(row,dir,opposite) {
@@ -19,10 +19,10 @@
       (routes.get(id)[opposite] ||= []).push(ids[i]);
     });
   }
-  for(const r of ["home greenhouse","furniture-shop florist","clinic fountain photo-studio","river middle-bridge","tailor park"])road(r,"right","left");
-  for(const r of ["home furniture-shop clinic river tailor","greenhouse florist photo-studio park",
-      "furniture-shop fountain middle-bridge park","florist fountain","middle-bridge tailor",
-      "clinic middle-bridge","photo-studio middle-bridge"])road(r,"down","up");
+  for(const r of ["home greenhouse","furniture-shop florist","clinic fountain","clinic photo-studio",
+      "middle-bridge river","tailor park"])road(r,"right","left");
+  for(const r of ["home furniture-shop clinic middle-bridge tailor","greenhouse florist fountain photo-studio river park",
+      "florist photo-studio","photo-studio middle-bridge","middle-bridge park"])road(r,"down","up");
   function pace(g,x,y) {
     if(!g?.project || !g.reference && !g.stage) return 1;
     const [a,b]=g.project(0,0),[c,d]=g.project(1,0),[e,f]=g.project(0,1);
@@ -42,7 +42,7 @@
   }
   const portrait=(w,h)=>h>w*1.06;
   function picture(id,w,h) {
-    if(id==="clinic")return "/assets/places/portrait/petshop.webp";
+    if(id==="clinic" && portrait(w,h))return "/assets/places/portrait/petshop.webp";
     return "/assets/places/"+(portrait(w,h)?"portrait/":"")+id+".webp";
   }
   // A fixed stage for each location. Preserve the horizontal field of view and
@@ -121,26 +121,13 @@
       pose.sleeping=true;
       Walk.draw(ctx,p,pose,0,size*.705,size,opt.artImages,profile,colors);
       ctx.restore();
-      const original=opt.artImages?.get("/assets/town-illustration/room-original.webp");
-      const base=point.itemId==="default-0" && Math.abs(w/g.u-199/18)<.01;
-      if(original && base) {
-        // Redraw the original gingham quilt over the doll, retaining its real
-        // edge, lace hem and highlights. Only the head rests above the fold.
-        ctx.scale(w/199,h/178);
-        ctx.beginPath();ctx.moveTo(40,104);ctx.quadraticCurveTo(61,82,124,58);
-        ctx.lineTo(185,92);ctx.lineTo(196,140);ctx.lineTo(130,175);
-        ctx.lineTo(38,140);ctx.closePath();ctx.clip();
-        ctx.drawImage(original,298,228,199,178,0,0,199,178);
-      } else {
-        ctx.scale(w,h);
-        ctx.beginPath();ctx.moveTo(.09,.59);ctx.quadraticCurveTo(.34,.38,.59,.34);
-        ctx.lineTo(.94,.58);ctx.lineTo(.92,.81);ctx.lineTo(.49,.96);ctx.lineTo(.09,.8);
-        ctx.closePath();ctx.fillStyle="#c77c72";ctx.fill();
-        ctx.clip();ctx.strokeStyle="#ffeacf88";ctx.lineWidth=.04;
-        for(let i=-.5;i<1.6;i+=.14){
-          ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(1,i+.45);
-          ctx.moveTo(0,i);ctx.lineTo(1,i-.45);ctx.stroke();
-        }
+      // Mask the lower body with the front of the actual bed, at any position.
+      if(typeof DollTownInterior!=="undefined"){
+        ctx.beginPath();ctx.moveTo(.07*w,.64*h);
+        ctx.quadraticCurveTo(.34*w,.36*h,.58*w,.30*h);
+        ctx.lineTo(w,.48*h);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
+        const bed=(opt.roomItems||[]).find(i=>i.id===point.itemId);
+        DollTownInterior.drawSprite(ctx,opt.artImages,bed?.rotation>=2?"bed-back":"bed",0,0,w,h,!!(bed?.rotation%2));
       }
     }
     ctx.restore();

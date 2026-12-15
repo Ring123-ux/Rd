@@ -2,7 +2,7 @@
 (()=>{
 const $=s=>document.querySelector(s), dialog=$("#dolls"), body=$("#doll-body"),frame=$("iframe"),editor=$("#editor");
 const {node,coin}=Village, atlas=new Image(),images=new Map([[DollFeltActors.url,atlas]]);
-const defaults=[["dress","莓果","rose","brown"],["overalls","松果","sage","brown"],["mint","薄荷","sage","cream"],["blue","海盐","sky","black"]].map(([kind,name,outfit,hair],i)=>({kind,name,outfit,hair,avatar_style:i<2?kind:"custom"}));
+const defaults=[["dress","铃兰","rose","brown"],["overalls","星屿","sage","brown"],["mint","晴雪","sage","cream"],["blue","青果","sky","black"]].map(([kind,name,outfit,hair],i)=>({kind,name,outfit,hair,avatar_style:i<2?kind:"custom"}));
 let account={},pending,epoch=0;
 async function api(path,data,id){
   const res=await fetch("/api/"+path,{cache:"no-store",...(data?{method:"POST",headers:{"Content-Type":"application/json","X-DollFit-Token":account.token,"Idempotency-Key":id||""},body:JSON.stringify(data)}:{})});
@@ -17,9 +17,9 @@ function btn(text,fn,c){
 function draw(c,p){
  const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(!atlas.naturalWidth)return;
  const colors={sky:["#7995b5","#dce9e9","#4b6488"],sage:["#809780","#dce5cc","#596e59"],rose:["#ac7288","#eed5d8","#795366"],honey:["#b59465","#f1e1be","#856547"]};
- DollWalk.draw(ctx,p,DollWalk.pose("front",.25,0),c.width/2,c.height*.975,Math.min(c.height*.95,c.width*1.38),images,null,colors[p.outfit]||colors.rose);
+ DollWalk.draw(ctx,p,DollWalk.pose("front",.25,0),c.width/2,c.height*.975,Math.min(c.height*.95,c.width*1.04),images,null,colors[p.outfit]||colors.rose);
 }
-function preview(p){const c=node("canvas");c.width=170;c.height=200;draw(c,p);if(!atlas.naturalWidth)atlas.addEventListener("load",()=>draw(c,p),{once:true});return c}
+function preview(p){const c=node("canvas");c.width=200;c.height=200;draw(c,p);if(!atlas.naturalWidth)atlas.addEventListener("load",()=>draw(c,p),{once:true});return c}
 function main(){
  const d=Village.data,p=d?.dolls.find(a=>a.id===d.active);
  draw($("#actor"),p||defaults[0]);
@@ -27,7 +27,7 @@ function main(){
  $("#hint").textContent=p?"已选好出场人物，出发吧。":"还没建娃娃也可以直接出发。";
  $("#prev").hidden=$("#next").hidden=!(d?.dolls.length>1);
 }
-atlas.onload=main;atlas.src=DollFeltActors.url;
+atlas.onload=main;atlas.src=DollFeltActors.url+"?v=knit1";
 function show(title){
  $("#doll-title").textContent=title;body.replaceChildren();$("#doll-error").textContent="";
  if(!dialog.open)dialog.showModal()

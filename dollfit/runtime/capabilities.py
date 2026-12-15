@@ -7,7 +7,7 @@ def generation_enabled():
 
 
 def measurement_enabled():
-    return os.environ.get('DOLLFIT_MEASUREMENT', 'true').lower() == 'true'
+    return os.environ.get('DOLLFIT_MEASUREMENT', 'false').lower() == 'true'
 
 
 def creation_path(path):

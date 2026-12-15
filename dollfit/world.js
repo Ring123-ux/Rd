@@ -43,11 +43,11 @@
     if (artImages.has(url) || artPending.has(url)) return;
     artPending.add(url);
     const img = new Image();
-    img.onload = () => { artImages.set(url,img); artPending.delete(url); };
+    img.onload = () => { artImages.set(url,img); artPending.delete(url); if(!choices.hidden)showEmotes(true); };
     img.onerror = () => {
       if (needed().includes(url)) $("#art-retry").hidden=false;
     };
-    img.src = url;
+    img.src = url+"?v=knit1";
   }
   $("#art-retry").onclick=()=>{
     $("#art-retry").hidden=true;
@@ -282,6 +282,50 @@
     };
   }
   const myId = () => (mode === "live" ? account.user?.id : "preview");
+  // Render previews with the selected player, never a second avatar catalogue.
+  const emotes=$("#emotes"), emoteToggle=$("#emote-toggle"), choices=$("#emote-list");
+  const peerActs=new Map();
+  let localAct=null, pendingAct=null;
+  function showEmotes(open) {
+    choices.hidden=!open;
+    emoteToggle.setAttribute("aria-expanded",String(open));
+    if(!open)return;
+    const player=state.players.find(p=>p.user.id===myId())||{};
+    for(const button of choices.querySelectorAll("button")){
+      const c=button.querySelector("canvas"), ctx=c.getContext("2d");
+      ctx.clearRect(0,0,c.width,c.height);
+      const acting={name:button.dataset.act,age:500,reduced:true};
+      DollWalk.draw(ctx,{...player,moving:false,acting},DollWalk.pose("front",0,0),
+        c.width/2,c.height-3,c.height-6,artImages);
+    }
+  }
+  emoteToggle.onclick=()=>showEmotes(choices.hidden);
+  choices.onclick=e=>{
+    const button=e.target.closest("button[data-act]");
+    if(!button||choices.hidden)return;
+    stopJoystick();motion.stop();yard.stop();pathReset();
+    const name=button.dataset.act;
+    localAct={name,since:performance.now()};
+    showEmotes(false);
+    emoteToggle.focus({preventScroll:true});
+    if(mode==="live" && !netOffline && !extras?.inGarden())pendingAct=name;
+  };
+  document.addEventListener("pointerdown",e=>{
+    if(!choices.hidden&&!emotes.contains(e.target))showEmotes(false);
+  });
+  emotes.addEventListener("focusout",e=>{
+    if(e.relatedTarget&&!emotes.contains(e.relatedTarget))showEmotes(false);
+  });
+  function actPose(p,now){
+    const self=p.user.id===myId(), a=self?localAct:peerActs.get(p.user.id);
+    if(!a)return p;
+    const age=now-a.since;
+    if(age<0 || age>=DollWalk.duration || p.moving){
+      if(self)localAct=null;
+      return p;
+    }
+    return {...p,acting:{name:a.name,age,reduced:reduced.matches}};
+  }
   function useState(next, hard = false) {
     if (!next) return;
     next = DollTownMotion.snapshot(next);
@@ -312,6 +356,9 @@
         stopJoystick();
         cancelCameraGesture();
         visuals.clear();
+        localAct=pendingAct=null;
+        peerActs.clear();
+        showEmotes(false);
         sceneEpoch++;
       }
       if (next.motion_corrected && !next.ejected)
@@ -319,10 +366,14 @@
     }
     for (const p of next.players) {
       if (p.user.id === myId()) continue;
+      if(p.emote && peerActs.get(p.user.id)?.at!==p.emote.at)
+        peerActs.set(p.user.id,{...p.emote,since:now});
       visuals.set(p.user.id, DollTownMotion.peerSample(visuals.get(p.user.id),p,now));
     }
     const ids = new Set(next.players.map((p) => p.user.id));
-    for (const id of visuals.keys()) if (!ids.has(id)) visuals.delete(id);
+    for (const id of visuals.keys()) if (!ids.has(id)) {
+      visuals.delete(id);peerActs.delete(id);
+    }
     state = { ...next };
     for (const p of next.players)
       for (const url of Object.values(p.avatar_images || {})) {
@@ -460,6 +511,8 @@
     const city=state.room==="city", place=map.places.get(state.room), own=state.room==="home:"+myId();
     const game=$("#game");
     $("#village-map").hidden=!active||!city;
+    emotes.hidden=!active||city||!!resting||extras?.editing();
+    if(emotes.hidden&&!choices.hidden)showEmotes(false);
     $("#house-tools").hidden=!own||!active||extras?.editing()||extras?.inGarden()||!!resting;
     game.dataset.view=city?"atlas":place?"place":"home";
     game.classList.toggle("welcome",!active);
@@ -1357,6 +1410,9 @@
       /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
     )
       return;
+    if(e.key==="Escape"&&!choices.hidden){
+      showEmotes(false);emoteToggle.focus({preventScroll:true});return;
+    }
     const direction = directions[e.key] || directions[e.key.toLowerCase()];
     if (direction) {
       e.preventDefault();
@@ -1496,7 +1552,7 @@
               drawY: at.y,
               moving: at.moving,
             };
-          });
+          }).map(p=>actPose(p,now));
       if(extras?.inGarden())yard.frame(now,players.find(p=>p.user.id===myId()),reduced.matches);
       if(state.room==="city" || extras?.inGarden()){frameId=requestAnimationFrame(frame);return;}
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
@@ -1537,15 +1593,17 @@
     const local = motion.position(Date.now()),
       stamp = [state.room, state.neighborhood, local.x, local.y].join(":");
     const interval=extras.inGarden()||state.room==="city"?12000:2800;
-    if (!force && stamp === lastSent && Date.now() - lastSync < interval) return;
+    if (!force && !pendingAct && stamp === lastSent && Date.now() - lastSync < interval) return;
     if (!force && Date.now() - lastSend < 800) return;
     syncing = true;
     lastSend = Date.now();
     const epoch = sceneEpoch,
-      packet = motion.packet();
+      packet = motion.packet(), sending=pendingAct;
+    pendingAct=null;
     try {
       const next = state.room==="city" ? await worldCall("heartbeat") : await worldCall("sync", {
         motion_mode: "continuous-v1",metric:"screen",
+        ...(sending?{emote:sending}:{}),
         origin: packet.origin,
         trail: packet.trail,
         room: state.room,

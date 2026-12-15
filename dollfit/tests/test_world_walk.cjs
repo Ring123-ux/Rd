@@ -63,6 +63,26 @@ test("stop, teleport, reduced motion and scene changes return to an even stance"
   idle(step({...player,x:1.1},"other",plain,120,0));
 });
 
+test("each gesture has anticipation, extension, hold and return poses for all four dolls",()=>{
+  const poses=require('../world-felt-actors');
+  const canvas=[];
+  const ctx=new Proxy({drawImage(...a){canvas.push(a)}},{get:(o,k)=>o[k]||(()=>{})});
+  const images=new Map([[poses.url,{width:1800}],[poses.motion,{width:896}]]);
+  const pose=Walk.pose("front",.25,0);
+  for (const name of ['laugh','wink','wonder']) {
+    const sequence=[0,165,276,354,420,1490,1550,1700,1900].map(age=>Walk.frameFor({kind:"mint",acting:{name,age}},pose));
+    assert.deepEqual(sequence,["",name+"1",name+"2",name+"3",name,name+"3",name+"2",name+"1",""]);
+    const acting={name,age:110,reduced:true};
+    assert.equal(Walk.frameFor({acting},pose),name);
+    assert.equal(Walk.frameFor({acting,moving:true},pose),"");
+    for (const [col,kind] of ['dress','overalls','mint','blue'].entries()){
+      Walk.draw(ctx,{acting,kind},pose,0,0,80,images);
+      assert.equal(canvas.at(-1)[1],224*col);
+      assert.equal(canvas.at(-1)[2],224*poses.rows.indexOf(name));
+    }
+  }
+});
+
 test("knees bend, the advancing boot rolls to land and arms oppose each leg",()=>{
   const start=Walk.pose("right",0,1), mid=Walk.pose("right",.25,1);
   for(const l of start.legs) assert.ok(l.travel*l.arm < 0);

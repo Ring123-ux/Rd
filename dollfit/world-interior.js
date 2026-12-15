@@ -55,21 +55,17 @@
     const [file,x,y,w,h] = Atlas.frames[type] || [];
     if (!file) return null;
     const scale = 72 / Math.max(w,h);
-    return { src:url(file), width:Atlas.sizes[file][0]*scale,height:Atlas.sizes[file][1]*scale,
+    return { src:url(file)+"?v=knit1", width:Atlas.sizes[file][0]*scale,height:Atlas.sizes[file][1]*scale,
       left:(72-w*scale)/2-x*scale,top:(72-h*scale)/2-y*scale };
   }
   function required(items) {
-    return [url("room-original"), url("room-clean"), ...new Set(items.flatMap(item => {
+    return [url("room-clean"), ...new Set(items.flatMap(item => {
       const front = Atlas.frames[item.type], back = Atlas.frames[item.type+"-back"];
       return [front, ...(back && item.rotation >= 2 ? [back] : [])].filter(Boolean).map(f=>url(f[0]));
     }))];
   }
   const walls = {sage:"#73833e38",rose:"#c56b8036",sky:"#738cb34a"};
   const floors = {walnut:"#4e2c2350",ivory:"#fff4d157",honey:"#f2bb4650",tile:"#dcd5b969",terracotta:"#b2574050"};
-  function hasOriginal(item, g) {
-    const original = g.reference.items.find(entry => entry.id === item.id);
-    return original && !g.redraw?.has(item.id) && ["type","x","y","rotation","tone"].every(key => original[key] === item[key]);
-  }
   function artwork(g) {
     const scale = g.u / g.reference.unit;
     const [px,py] = g.reference.origin;
@@ -85,65 +81,19 @@
     });
     ctx.closePath();
   }
-  function imageAt(ctx, image, art, outline) {
-    if (outline) {
-      ctx.save();
-      polygon(ctx,outline,art);
-      ctx.clip();
-    }
-    ctx.drawImage(image,art.left,art.top,art.width,art.height);
-    if (outline) ctx.restore();
-  }
   function tint(ctx, art, outline, color) {
     if (!color) return;
     polygon(ctx,outline,art);
     ctx.fillStyle=color;
     ctx.fill();
   }
-  function mask(ctx,art) {
-    ctx.translate(art.left,art.top);
-    ctx.scale(art.scale,art.scale);
-    ctx.clip(new Path2D("M10 316 Q3 295 54 264 L416 25 Q453 -1 489 28 L589 88 L588 37 L628 21 L686 43 L687 147 L844 248 Q878 272 857 302 L842 297 L842 523 L848 526 L844 552 L405 807 L329 770 L301 791 L200 747 L200 720 L13 637 L11 574 L26 561 L27 457 L15 443 L20 418 L31 411 L31 320 Q12 332 10 316 Z"));
-    ctx.scale(1/art.scale,1/art.scale);
-    ctx.translate(-art.left,-art.top);
-  }
-  function shell(ctx, layout, g, images) {
-    const original = images?.get(url("room-original")), clean = images?.get(url("room-clean"));
-    if (!original || (g.garden && !clean)) return false;
-    const art = artwork(g), {items,outlines} = g.reference;
-    // Mask the paper outside the roof and porch, leaving the interior in
-    // its original pixel coordinates for hit testing and layering.
-    if(g.garden && clean && !layout.items.some(i=>hasOriginal(i,g))){
-      ctx.save();
-      mask(ctx,art);
-      imageAt(ctx,clean,art);
-      ctx.restore();
-      g.redraw=new Set();
-      return true;
-    }
-    if (g.garden) {
-      ctx.save();
-      mask(ctx,art);
-      imageAt(ctx,original,art);
-      ctx.restore();
-    } else imageAt(ctx,original,art);
-    // Some painted objects overlap, e.g. the table is visible inside the rug.
-    // Switch that group to separate sprites when any of its parts is moved.
-    g.redraw = new Set();
-    if (clean) {
-      const changed = new Set(items.filter(base => {
-        const saved = layout.items.find(item=>item.id===base.id);
-        return !saved || !hasOriginal(saved,g);
-      }).map(base=>base.id));
-      for (const group of [["default-5","default-6","reference-table"],
-        ["default-3","reference-stool"],["default-0","default-15","default-17"]]) {
-        if (group.some(id=>changed.has(id))) for (const id of group) g.redraw.add(id);
-      }
-      for (const base of items) {
-        const saved = layout.items.find(item => item.id === base.id);
-        if (!saved || !hasOriginal(saved,g)) imageAt(ctx,clean,art,outlines[base.id]);
-      }
-    }
+  function shell(ctx,layout,g,images) {
+    const room=images?.get(url("room-clean"));
+    if(!room)return false;
+    const art=artwork(g);
+    // The knitted shell has real transparency. All the furnishings now occupy
+    // their own depth layers, even before a user edits the room.
+    ctx.drawImage(room,art.left,art.top,art.width,art.height);
     tint(ctx,art,[[49,328],[449,73],[454,298],[47,553]],walls[layout.wall]);
     tint(ctx,art,[[455,73],[816,288],[821,516],[454,298]],walls[layout.wall]);
     tint(ctx,art,[[455,299],[835,516],[409,770],[26,568]],floors[layout.floor]);
@@ -152,25 +102,21 @@
   function originalFurniture(ctx,item,g,images) {
     const original = g.reference.items.find(entry => entry.id === item.id);
     if (!original || !["type","x","y","rotation","tone"].every(k=>original[k]===item[k])) return null;
-    const image=images?.get(url("room-original"));
-    if (!image) return null;
     const outline=g.reference.outlines[item.id], art=artwork(g);
     const xs=outline.map(point=>point[0]), ys=outline.map(point=>point[1]);
     const box = {left:art.left+Math.min(...xs)*art.scale, top:art.top+Math.min(...ys)*art.scale,
       right:art.left+Math.max(...xs)*art.scale, bottom:art.top+Math.max(...ys)*art.scale};
-    if (g.redraw?.has(item.id)) {
-      // Keep the dimensions of the surrounding furniture as it switches layers.
-      drawSprite(ctx,images,item.type,box.left,box.top,box.right-box.left,box.bottom-box.top);
-    } else imageAt(ctx,image,art,outline);
+    drawSprite(ctx,images,item.type,box.left,box.top,box.right-box.left,box.bottom-box.top);
     return box;
   }
   function foreground(ctx,g,images) {
-    const image = images?.get(url("room-original"));
-    if (!image) return;
-    const art = artwork(g);
-    ctx.save(); if(g.garden)mask(ctx,art);
-    for (const outline of g.reference.foreground) imageAt(ctx,image,art,outline);
-    ctx.restore();
+    const room=images?.get(url("room-clean"));
+    if(!room)return;
+    const art=artwork(g);
+    for(const outline of g.reference.foreground){
+      ctx.save();polygon(ctx,outline,art);ctx.clip();
+      ctx.drawImage(room,art.left,art.top,art.width,art.height);ctx.restore();
+    }
   }
-  return { required, shell, furniture, originalFurniture, foreground, thumbnail };
+  return { drawSprite, required, shell, furniture, originalFurniture, foreground, thumbnail };
 });

@@ -47,7 +47,7 @@ test("portrait venues use their own art and all four corners of the floor fit", 
     const g=Stage.placeProjection(w,h);
     for (const p of town.places) {
       const url=Stage.picture(p.id,w,h);
-      assert.equal(url.includes("/portrait/"),h>w||p.id==="clinic");
+      assert.equal(url.includes("/portrait/"),h>w);
       assert.ok(fs.statSync(path.join(__dirname,"..",url)).size>1000);
       const [top,bottom,e]=p.floor;
       for(const x of [e,28-e]) for(const y of [top,bottom]) {

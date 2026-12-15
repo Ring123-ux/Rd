@@ -133,3 +133,35 @@ def test_private_updates_and_designs(client,monkeypatch):
         assert not action(other,'delete',post=msg['id']).is_success
         ok(client,'delete',post=msg['id'])
         assert other.get(image).status_code==404
+
+
+def test_knit_companions(client):
+    account(client)
+    for item in ('cloud-kitten', 'snow-bluebird'):
+        ok(client, 'buy', item=item, shop='clinic')
+        assert ok(client, 'pet', item=item, mode='follow')['pets'][item] == 'follow'
+        assert ok(client, 'stroke', item=item)['affection'][item] == 1
+
+
+def test_knit_emotes(client):
+    from test_world import command, join
+    account(client)
+    with TestClient(cloud.app) as other:
+        account(other)
+        token, _ = join(client)
+        second, _ = join(other)
+        here = command(client, token, 'enter', room='place:park').json()
+        command(other, second, 'enter', room='place:park', neighborhood=here['neighborhood']).raise_for_status()
+        packet = dict(sequence=1, room='place:park', neighborhood=here['neighborhood'],
+                      target=[here['x'], here['y']], direction='down')
+        assert command(client, token, 'sync', **packet, emote='wink').is_success
+        def active():
+            return [p['emote']['name'] for p in command(other, second, 'heartbeat').json()['players'] if 'emote' in p]
+        assert active() == ['wink']
+        packet['sequence'] += 1
+        assert command(client, token, 'sync', **packet, emote='invalid').status_code == 400
+        with auth.db() as conn:
+            conn.execute('UPDATE world_presence SET emote_at=emote_at-6')
+        assert not active()
+        command(client, token, 'leave').raise_for_status()
+        command(other, second, 'leave').raise_for_status()

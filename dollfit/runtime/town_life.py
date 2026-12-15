@@ -8,7 +8,8 @@ from collections import Counter
 from PIL import Image, ImageStat
 from . import community as social, world_room as rooms
 
-PETS = {'golden':180, 'labrador':180, 'lamb':160, 'kitten':140, 'rabbit':120, 'puppy':150, 'duckling':90, 'squirrel':110}
+PETS = {'golden':180, 'labrador':180, 'lamb':160, 'kitten':140, 'rabbit':120, 'puppy':150, 'duckling':90, 'squirrel':110,
+        'cloud-kitten':140, 'snow-bluebird':110}
 FLOWERS = {'rose':(12,36,28), 'daisy':(6,20,14), 'tulip':(10,30,22), 'iris':(15,45,35)}
 FURNITURE = {k: 12 + 4*v['w']*v['h'] + 3*v['height'] for k,v in rooms.CATALOG.items()
              if k not in ('mailbox','flowers',*FLOWERS)}

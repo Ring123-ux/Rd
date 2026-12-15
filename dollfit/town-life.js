@@ -3,9 +3,9 @@ window.TownFlowers=(()=>{
  // Each row is a separate growth phase. Source rectangles follow the
  // transparent gutters of the felt artwork, including the taller pot row.
  const atlas=new Image();
- atlas.src="/assets/places/blooms.webp";
+ atlas.src="/assets/places/blooms.webp?v=knit1";
  const ids=["rose","tulip","daisy","iris"];
- const xs=[0,317,620,928,1254],ys=[0,289,595,884,1254];
+ const xs=[0,315,620,919,1254],ys=[0,286,593,879,1254];
  const scales=[.52,.54,.65,.69,.72,.82,.91,.88,1];
  function draw(ctx,type,stage,x,y,size,pot=false){
    if(!atlas.naturalWidth||!ctx)return;
@@ -26,12 +26,12 @@ window.TownFlowers=(()=>{
 window.TownLife=function(env){
  const {yard,$,node,button,image,open,toast,run,ensure,visit,api,worldCall,state,me,scene,stop}=env;
  const {read,post}=Village.connect(api), data=()=>Village.data;
- const pets={golden:"金毛",labrador:"拉布拉多",lamb:"小羊",kitten:"橘猫",rabbit:"垂耳兔",puppy:"卷毛犬",duckling:"小黄鸭",squirrel:"花栗鼠"};
+ const pets={golden:"金毛",labrador:"拉布拉多",lamb:"小羊",kitten:"橘猫",rabbit:"垂耳兔",puppy:"卷毛犬",duckling:"小黄鸭",squirrel:"花栗鼠","cloud-kitten":"云纹猫","snow-bluebird":"雪蓝雀"};
  const flowers=["rose","tulip","daisy","iris"], cat=DollRoom.catalog;
  const close=()=>$("#world-dialog").close();
  const name=k=>k==="desk"?"缝纫台":pets[k]||cat[k]?.name||cat[k.slice(5)]?.name+"种子";
  const thumb=k=>{
-   if(pets[k])return image("/assets/places/"+k+".webp",pets[k]);
+   if(pets[k])return image("/assets/places/"+k+".webp?v=knit1",pets[k]);
    if(k.startsWith("seed-"))return TownFlowers.icon(k.slice(5),8,false);
    if(flowers.includes(k))return TownFlowers.icon(k);
    const t=DollTownInterior.thumbnail(k),el=node("span",undefined,"item-img");

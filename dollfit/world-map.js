@@ -222,7 +222,7 @@
         place = places.get(s.room),
         actorHeight = place
           ? Math.min(height*.31,Math.max(74, Math.min(185, u*(g.stage.tall?9.4:6.1))))
-          : Math.max(68,Math.min(height*.28,u*9.1)),
+          : Math.max(77,Math.min(height*.28,u*9.8)),
         home = !city && !place,
         room = home && Room.withReference(
           opt.layout ||
@@ -233,7 +233,7 @@
         entities = [];
       if (home) configure(s.room, room);
       ctx.imageSmoothingEnabled = true;
-      ctx.fillStyle = city ? "#f4eddb" : "#f9efe2";
+      ctx.fillStyle = city ? "#e6f3fa" : "#eaf4ff";
       ctx.fillRect(0, 0, width, height);
       function poly(ps, color, stroke) {
         if (
@@ -308,8 +308,7 @@
       }
       if (place) {
         const picture = opt.artImages?.get(Stage.picture(place.id,width,height));
-        if (picture && place.id==="clinic" && !g.stage.tall) ctx.drawImage(picture,0,0,picture.width,picture.height*.52,g.stage.left,g.stage.top,g.stage.width,g.stage.height);
-        else if (picture) Stage.placeArt(ctx,picture,g.stage);
+        if (picture) Stage.placeArt(ctx,picture,g.stage);
         else label("正在布置"+place.name+"…",width/2,height*.4);
         for (const point of points(s)) {
           const animal=point.kind==="animal", info=animal?place.animal:place.host;
@@ -487,7 +486,7 @@
         if (home && opt.rest && p.user?.id===opt.myId) {
           entities.push({depth:Infinity,paint(){
             const box=hits.find(h=>h.itemId===opt.rest.itemId);
-            if(box) Stage.rest(ctx,box,opt.rest,p,Walk,opt,g,colors[p.outfit]||colors.rose);
+            if(box) Stage.rest(ctx,box,opt.rest,p,Walk,{...opt,roomItems:room.items},g,colors[p.outfit]||colors.rose);
           }});
           continue;
         }
@@ -513,7 +512,7 @@
               player: p,
             });
             label((p.user?.display_name || "旅行者")+(mine?" · 我":""), a, b - size - 8,
-              mine?"#fff9ee":"#36544feb",mine?"#783b4a":"#fff");
+              mine?"#f7fcff":"#274f7eef",mine?"#164976":"#fff");
           },
         });
       }

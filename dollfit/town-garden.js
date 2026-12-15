@@ -55,10 +55,11 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
    const p={...player,drawX:x*24-.5,drawY:y*24-.5,direction:face,moving,blocked:!!len&&!moving};
    const step=gait(p,"garden",(a,b)=>[a*w/24,b*h/24],size,reduced?0:now);
    const image=(!p.avatar_style||p.avatar_style==="profile")&&spriteImages.get(p.avatar_images?.[step.view]);
+   loadArtwork(DollFeltActors.motion);
    const sheet=artImages.get(DollFeltActors.url);
    if(!sheet)loadArtwork(DollFeltActors.url);
    const side=Math.ceil(size*1.26),dpr=Math.min(2,devicePixelRatio||1);
-   const key=[x,y,w,h,face,p.avatar_style,p.kind,p.swatch,p.outfit,p.hair,p.skin,side,dpr].join("/");
+   const key=[x,y,w,h,face,p.avatar_style,p.kind,p.swatch,p.outfit,p.hair,p.skin,side,dpr,p.acting?.age,artImages.has(DollFeltActors.motion)].join("/");
    if(previous?.key===key&&!step.weight&&!previous.weight&&previous.image===image&&previous.sheet===sheet)return;
    previous={key,weight:step.weight,image,sheet};
    const pixels=Math.round(side*dpr);

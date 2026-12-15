@@ -1,0 +1,81 @@
+/* The same cotton and sky palette on both sides of the town entrance. */
+:root{
+  --ink:#294360; --muted:#536d83; --wine:#305d8e; --rose:#386599;
+  --line:#cadae7; --edge:#d2e1eb; --paper:#fffefb;
+  --sky-panel:#fffefaf5; --sky-shadow:0 4px 12px #1c42521c;
+}
+body.knit-home,body:has(#game){
+  color:var(--ink);
+  background:linear-gradient(135deg,#fafaf2db,#e2f1fbe8),url(assets/homepage/wool.webp) center/175px;
+}
+body.knit-home main{box-shadow:0 16px 55px #32547720;border-color:#fff}
+.knit-home .wordmark img{object-fit:contain}
+.knit-home .room{background:#bfe7f9 url(assets/homepage/jelly-sea.webp) center center/cover}
+.knit-home .room:before{background:linear-gradient(#f6fdff18,#c4edff17 60%,#16387430)}
+.knit-home .figure{height:66%;width:82%;bottom:24%;container-type:size}
+.knit-home .figure:before{
+  width:min(100%,110cqh);height:auto;aspect-ratio:3;bottom:0;transform:translateY(60%);
+  background:url(assets/homepage/cloud-plinth.webp) center/contain no-repeat
+}
+.knit-home #actor{filter:drop-shadow(0 5px 3px #41312933)}
+.knit-home .change,.knit-home .change button{background:var(--sky-panel);box-shadow:var(--sky-shadow);color:var(--ink)}
+.knit-home .picker{background:linear-gradient(130deg,#fffefb 48%,#f1f8fb)}
+.knit-home :is(.greeting span,#hint,#note,.tailor-options small,.tailor-options p){color:#4b6580}
+.knit-home .hub-buttons #new,.knit-home .tailor-options,#doll-body button[aria-pressed=true]{
+  background:#e7f1fb;color:#285886;border-color:#5881ac
+}
+#doll-body button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #5183b2}
+.knit-home :is(button,select,input),body:has(#game) .world-header button{background:var(--paper);border-color:var(--edge);color:#2c4d6f}
+body :is(#depart,button.primary,#interact,#rise){
+  background:linear-gradient(120deg,#4377a7,#315b8c);color:white;
+  box-shadow:0 3px 0 #274d77,0 6px 14px #27466a18;border:1px solid #7396bf
+}
+body :is(#depart,button.primary):not(:disabled):hover{background:#2b527f}
+body :is(#dolls,#world-dialog,#world-tools,#identity){color:var(--ink);background:#fffefb}
+body .world-header,body .world-dock{background:#fffefbf7;border-color:#d7e4ef;color:var(--ink)}
+body .world-header .brand,body .world-dock button,body .world-header .brand span{color:#385675}
+body .world-dock button[aria-pressed=true]{color:#254f86;background:#e1effd}
+body .world-dock button svg{stroke:currentColor}
+body .scene-badge,body .map-caption,body .welcome-card{background:var(--sky-panel);color:var(--ink);border:1px solid #fcffff;box-shadow:var(--sky-shadow)}
+body .scene-badge{max-width:calc(100% - 285px)}
+body .scene-flower,body .virtual-joystick .stick-knob{background:#e9f4ff;color:#476f9b;border-color:#bed7f2}
+body .wallet{color:#425973}
+#game .painted{background:linear-gradient(90deg,#d6ebe5e8,#e9f3f7e6,#d6ebe5e8),url(assets/homepage/wool.webp) center/180px}
+#game :is(#stops button,#back-house,#house-tools button,#emote-toggle){
+  background:linear-gradient(#fffefb,#f7f9f6);border:1px solid #fff;
+  box-shadow:0 2px 0 #7691a0,0 4px 8px #384f5e36,inset 0 0 0 1px #ccdeeb;
+  color:#2e506b;font-weight:650
+}
+#game #stops button{font-size:clamp(12px,3.48cqw,16px);min-height:28px;padding:4px 11px}
+#game #stops button:active{background:#dceeff}
+#game #house-tools{right:65px}
+#emotes{position:absolute;z-index:13;right:13px;top:16px}
+#game #emote-toggle{display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%}
+#game #emote-toggle[aria-expanded=true]{background:#356294;color:#fff}
+#emote-list{
+  position:absolute;display:flex;gap:5px;right:0;top:52px;background:#fffefbf7;
+  padding:8px;border-radius:22px;border:1px solid white;box-shadow:0 9px 26px #16385436
+}
+#emote-list button{width:75px;display:grid;place-items:center;padding:5px 2px;gap:3px;font-size:14px;
+  background:#edf5fa;border:1px solid transparent;color:#294562;border-radius:16px}
+#emote-list button:hover,#emote-list button:focus-visible{border-color:#739ac5;background:#dfecff}
+#emote-list canvas{width:62px;height:62px;pointer-events:none}
+body :is(button,a,input,select,summary):focus-visible{outline:3px solid #316498;outline-offset:2px}
+@media(max-width:760px){
+  #emotes{top:10px;right:9px}
+  #game #house-tools{right:59px}
+  #game .scene-badge{max-width:calc(100% - 76px)}
+  #game[data-view=home] .scene-badge{max-width:calc(100% - 245px)}
+  #game[data-view=home] .scene-badge small,#game[data-view=home] .scene-flower{display:none}
+  .knit-home .figure{bottom:max(20%,68px);height:min(68%,calc(100% - 80px));width:89%}
+  .knit-home .figure:before{width:min(100%,115cqh)}
+}
+@media(max-width:450px){
+  #game[data-view=home] .scene-badge{display:none}
+}
+
+#game #street-exits:not([data-side="left"]){top:65px;right:12px}
+#game #street-exits button{background:#385e82;border:1px solid #e6f2fc}
+#game[data-view=home] .scene-badge{max-width:calc(100% - 292px)}
+#game #room-actions button:before{background:#36597bd9;border-color:#fffbef}
+#game #arrival{color:#27466a;background:#f1f6fa}
