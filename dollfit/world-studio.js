@@ -1,4 +1,4 @@
-// In-room sketch pad and a read-only collection of public clothing designs.
+// In-room sketch pad, public design collection and private bookmarks.
 (function(root){
   "use strict";
   const styles=["连衣裙","衬衫","背带裤"];
@@ -59,7 +59,13 @@
         toast("草稿已保存，下次打开缝纫机会接着编辑。");
       },true);
       submit.className+=" sew-save";
-      box.append(body,submit);render();
+      const publish=button("发布到设计集",async()=>{
+        if(!confirm("款式、配色、作品名和备注将对所有小镇玩家公开，确定发布吗？"))return;
+        name.value=name.value.trim()||fabrics[tone][0]+styles[kind];
+        await Village.connect(api).post("publish",{scope:"design",kind,tone,name:name.value,body:notes.value.trim()});
+        toast("已发布到娃衣设计集");return shelf();
+      },true);
+      box.append(body,submit,publish);render();
     }
     function shelf(){
       const box=open("娃衣设计集","小屋 · 书架");
@@ -71,6 +77,7 @@
         id:p.id,cover:p.photos[0],title:p.text,by:"站内示例 · "+p.look.style,description:p.description
       }));
       const published=[];
+      const cover=e=>e.sketch?garment(e.sketch.kind,fabrics[e.sketch.tone][1]):image(e.cover,e.title);
       let offset=0, mine=false, more=false, loading=false, error=false;
       box.append(page);
       function detail(entry) {
@@ -89,7 +96,11 @@
         refresh();
         const bar=node("div",undefined,"book-pages");
         bar.append(button("返回设计集",render),mark);
-        sheet.append(image(entry.cover,entry.title),node("h3",entry.title),node("small",entry.by));
+        if(entry.owner===identity())bar.append(button("撤下作品",async()=>{
+          if(!confirm("确定从公开设计集撤下这件衣服吗？"))return;
+          await Village.connect(api).post("delete",{post:entry.post});return shelf();
+        }));
+        sheet.append(cover(entry),node("h3",entry.title),node("small",entry.by));
         if(entry.description) sheet.append(node("p",entry.description));
         page.replaceChildren(sheet,bar);
       }
@@ -103,7 +114,7 @@
         list.replaceChildren();footer.replaceChildren();
         for(const entry of rows) {
           const b=button("",()=>detail(entry));
-          b.append(image(entry.cover,entry.title),node("strong",entry.title),node("small",entry.by));
+          b.append(cover(entry),node("strong",entry.title),node("small",entry.by));
           list.append(b);
         }
         if(!rows.length) footer.append(node("p","点开喜欢的作品，收录到这本设计集。"));
@@ -117,12 +128,10 @@
         if(loading) return;
         loading=true;error=false;render();
         try {
-          const data=await api("catalog/products?offset="+offset);
-          offset+=data.products.length;
-          more=data.has_more && data.products.length>0;
-          for(const row of data.products){
-            if(!row.cover || row.seller.id===identity() || published.some(p=>p.id===row.id)) continue;
-            published.push({id:row.id,title:row.title,cover:row.cover,by:row.seller.name});
+          const data=await api("social/world/life/feed?scope=design"+(offset?"&before="+offset:""));
+          more=!!data.next;offset=data.next;
+          for(const r of data.items){
+            published.push({id:"design-"+r.id,post:r.id,title:r.sketch.name,by:r.by.name,owner:r.by.id,description:r.body,sketch:r.sketch});
           }
         } catch {error=true;}
         loading=false;

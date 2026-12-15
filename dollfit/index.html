@@ -11,12 +11,15 @@
   <link rel="stylesheet" href="town-home.css?v=20261212-hub">
   <script defer src="world-felt-actors.js"></script>
   <script defer src="world-entry.js?v=20261213-home1"></script>
-  <script defer src="town-home.js?v=20261213-home1"></script>
+  <link rel="stylesheet" href="village.css?v=1215">
+  <script defer src="world-walk.js?v=1215"></script>
+  <script defer src="village.js?v=1215"></script>
+  <script defer src="town-home.js?v=1215"></script>
 </head>
 <body>
   <header>
     <div class="wordmark"><img src="assets/companion.svg" alt="">娃衣小筑</div>
-    <button id="account">登录 / 注册</button>
+    <div class="wallet" aria-label="余额"></div><button id="account">登录 / 注册</button>
   </header>
   <main>
     <section class="room" aria-label="人物试衣镜">
@@ -30,23 +33,17 @@
     <section class="picker">
       <div class="greeting"><span>出门准备</span>
       <h1>我的娃娃</h1></div>
-      <div class="profile">
-        <span class="flower" aria-hidden="true">✿</span>
-        <div><label for="doll">出场人物</label>
-          <select id="doll" aria-label="选择娃娃档案"><option>默认角色</option></select>
-        </div>
-        <button id="details">档案设置</button>
-      </div>
-      <div class="choose">
-        <button id="new" hidden>＋ 新建娃娃档案</button>
-        <div id="views" hidden aria-label="我的角色四面预览"></div>
-        <p id="hint">还没建档也能用默认角色逛小镇。</p>
-      </div>
+      <div class="hub-buttons"><button id="new">＋ 新建娃娃</button><button id="details">切换人物</button></div>
+      <p id="hint">还没建娃娃也可以直接出发。</p>
       <div class="depart"><p id="note" role="status"></p>
         <a class="primary" href="world.html?start=1" id="depart">进入小衣镇 <span aria-hidden="true">→</span></a>
       </div>
     </section>
   </main>
+  <dialog id="dolls" class="paper">
+    <div class="bar"><strong id="doll-title">我的娃娃</strong><button id="dismiss" aria-label="关闭">×</button></div>
+    <div id="doll-body"></div><p id="doll-error" role="alert"></p>
+  </dialog>
   <dialog id="identity" aria-labelledby="signed-name">
     <div class="bar"><strong id="signed-name">我的账号</strong><button id="account-close" aria-label="关闭账号">×</button></div>
     <button id="logout">退出登录</button>

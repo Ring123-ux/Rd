@@ -336,6 +336,8 @@
     ["catbed", 18, 14],
     ["catfood", 20, 14],
   ];
+  for (const [type,name] of Object.entries({rose:"蔷薇",daisy:"小雏菊",tulip:"郁金香",iris:"鸢尾"}))
+    catalog[type]={name,w:2,h:2,height:3,solid:true,category:"green"};
   function initial() {
     return {
       items: reference.items.map(item=>({...item})),
@@ -356,15 +358,19 @@
     const s = catalog[item.type];
     return item.rotation % 2 ? [s.h, s.w] : [s.w, s.h];
   }
+  function covers(item,x,y) {
+    const [w,h]=dimensions(item), dx=x-item.x,dy=y-item.y;
+    if(dx<0||dy<0||dx>=w||dy>=h)return false;
+    if(["roundtable","rug","fern"].includes(item.type))
+      return ((dx+.5)/w-.5)**2+((dy+.5)/h-.5)**2<=.211;
+    return true;
+  }
   function blocked(layout, x, y) {
     return layout.items.some((i) => {
       const [w, h] = dimensions(i);
       return (
         catalog[i.type].solid &&
-        x >= i.x &&
-        x < i.x + w &&
-        y >= i.y &&
-        y < i.y + h
+        covers(i,x,y)
       );
     });
   }
@@ -383,6 +389,7 @@
     if (!catalog[item.type].solid) return true;
     for (let x = item.x; x < item.x + w; x++)
       for (let y = item.y; y < item.y + h; y++) {
+        if(!covers(item,x,y))continue;
         if (
           (x === entry[0] && y >= entry[1]) ||
           occupied.some((p) => p[0] === x && p[1] === y) ||
@@ -445,7 +452,7 @@
     catalog,
     initial,
     withReference,
-    dimensions,
+    dimensions, covers,
     blocked,
     fits,
     place,

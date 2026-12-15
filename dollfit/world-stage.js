@@ -4,43 +4,45 @@
   else root.TownStage=factory(root.DollTownData);
 })(typeof window==="object"?window:this, function(town){
   "use strict";
-  // Connect facing edges. Multiple streets may lead out of one side of a square.
-  const routes = new Map(town.places.map(p=>[p.id,{}]));
-  const center = ([a,b,c,d]) => [(a+c)/2,(b+d)/2];
-  const opposite = {left:"right",right:"left",up:"down",down:"up"};
-  function connect(a,b) {
-    const [x,y]=center(town.places.find(p=>p.id===a).box);
-    const [xx,yy]=center(town.places.find(p=>p.id===b).box);
-    const edge = Math.abs(xx-x)>=Math.abs(yy-y) ? xx>x?"right":"left" : yy>y?"down":"up";
-    (routes.get(a)[edge] ||= []).push(b);
-    (routes.get(b)[opposite[edge]] ||= []).push(a);
+  const atlas={
+    home:[.238,.158,"我的小屋"],greenhouse:[.762,.158,"灵感花房"],
+    "furniture-shop":[.235,.357,"家具工坊"],florist:[.766,.357,"种子铺"],
+    fountain:[.5,.455,"喷泉广场"],clinic:[.22,.611,"宠物商店"],
+    "photo-studio":[.77,.611,"娃友相馆"],river:[.17,.71,"花溪河"],
+    "middle-bridge":[.5,.73,"花溪木桥"],tailor:[.216,.947,"裁缝小铺"],park:[.756,.947,"风铃公园"]
+  };
+  const routes=new Map(Object.keys(atlas).map(id=>[id,{}]));
+  function road(row,dir,opposite) {
+    const ids=row.split(" ");
+    ids.slice(1).forEach((id,i)=>{
+      (routes.get(ids[i])[dir] ||= []).push(id);
+      (routes.get(id)[opposite] ||= []).push(ids[i]);
+    });
   }
-  // Follow the roads on the map, crossing water at the three bridges.
-  for (const road of [
-    "orchard housing greenhouse florist clinic",
-    "orchard library stone-bridge fountain board greenhouse",
-    "housing fountain river middle-bridge photo-studio greenhouse",
-    "housing board photo-studio cafe bakery post tailor",
-    "florist cafe", "clinic post", "clinic tailor",
-    "library garden-street furniture-shop", "stone-bridge garden-street",
-    "garden-street river", "fountain photo-studio",
-    "middle-bridge cafe river-street pond-bridge park",
-    "bakery river-street", "post river-street", "middle-bridge park",
-    "furniture-shop middle-bridge"
-  ]) {
-    const stops=road.split(" ");
-    stops.slice(1).forEach((id,i)=>connect(stops[i],id));
+  for(const r of ["home greenhouse","furniture-shop florist","clinic fountain photo-studio","river middle-bridge","tailor park"])road(r,"right","left");
+  for(const r of ["home furniture-shop clinic river tailor","greenhouse florist photo-studio park",
+      "furniture-shop fountain middle-bridge park","florist fountain","middle-bridge tailor",
+      "clinic middle-bridge","photo-studio middle-bridge"])road(r,"down","up");
+  function pace(g,x,y) {
+    if(!g?.project || !g.reference && !g.stage) return 1;
+    const [a,b]=g.project(0,0),[c,d]=g.project(1,0),[e,f]=g.project(0,1);
+    const xx=c-a,xy=d-b,yx=e-a,yy=f-b;
+    const step=Math.hypot(xx*x+yx*y,xy*x+yy*y);
+    const mean=(Math.hypot(xx,xy)+Math.hypot(yx,yy))/2;
+    const minAxis=Math.abs(xx*yy-xy*yx)/Math.hypot(xx,xy,yx,yy);
+    return step?Math.min(mean,minAxis*2.12)/step:1;
   }
   function exits(place,x,y) {
     if(!place) return [];
     const [top,bottom,edge]=place.floor;
     const distance={left:x-edge,right:28-edge-x,up:y-top,down:bottom-y};
-    return Object.entries(routes.get(place.id)).flatMap(([dir,ids])=>
+    return Object.entries(routes.get(place.id)||{}).flatMap(([dir,ids])=>
       distance[dir] <= (dir==="up" || dir==="down" ? .85 : 1.25)
         ? ids.map(id=>({dir,id})) : []);
   }
   const portrait=(w,h)=>h>w*1.06;
   function picture(id,w,h) {
+    if(id==="clinic")return "/assets/places/portrait/petshop.webp";
     return "/assets/places/"+(portrait(w,h)?"portrait/":"")+id+".webp";
   }
   // A fixed stage for each location. Preserve the horizontal field of view and
@@ -143,5 +145,5 @@
     }
     ctx.restore();
   }
-  return {routes,exits,portrait,picture,placeProjection,placeArt,steer,yard,rest};
+  return {atlas,pace,routes,exits,portrait,picture,placeProjection,placeArt,steer,yard,rest};
 });

@@ -21,17 +21,33 @@
     if (flip) ctx.restore();
     return true;
   }
+  function paintedSize(type,geometry) {
+    const ref=geometry.reference;
+    const base=ref.items.find(i=>i.type===type);
+    if(!base)return null;
+    const outline=ref.outlines[base.id],k=geometry.u/ref.unit;
+    return [0,1].map(axis=>{
+      const v=outline.map(p=>p[axis]);return (Math.max(...v)-Math.min(...v))*k;
+    });
+  }
   function furniture(ctx, i, geometry, images, x, y, lift, width, depth) {
+    if(["rose","tulip","iris","daisy"].includes(i.type) && typeof TownFlowers!=="undefined"){
+      const s=geometry.u*5;
+      TownFlowers.draw(ctx,i.type,8,x-s/2,y-s,s,true);
+      return {left:x-s/2,top:y-s,right:x+s/2,bottom:y};
+    }
     const appearance = i.rotation >= 2 && Atlas.frames[i.type+"-back"] ? i.type+"-back" : i.type;
     const frame = Atlas.frames[appearance];
     if (!frame) return null;
     const spec = Room.catalog[i.type], u = geometry.u;
     const floor = !spec.height, wall = spec.mount === "wall", small = spec.small;
-    const maxWidth = u * (wall ? width * .96 : small ? 1.4 : (width+depth) * .79);
-    const maxHeight = u * (floor ? (width+depth)*.4 : wall ? 1.92 : spec.height+(width+depth)*.22);
-    const scale = Math.min(maxWidth/frame[3],maxHeight/frame[4]);
-    const w = frame[3]*scale, h = frame[4]*scale;
-    const left = x-w/2, top = y-(floor ? h/2 : h)+u*(floor || wall ? 0 : depth*.16)-lift*u;
+    const factor=small?2.5:wall?2.2:1.68;
+    const maxWidth=u*(width+depth)*factor*.83;
+    const maxHeight=u*(floor?(width+depth)*.78:spec.height*factor+(width+depth)*.36);
+    const front=Atlas.frames[i.type];
+    const scale=Math.min(maxWidth/front[3],maxHeight/front[4]);
+    const [w,h]=paintedSize(i.type,geometry)||[front[3]*scale,front[4]*scale];
+    const left=x-w/2, top=y-(floor?h/2:h)+u*(floor||wall?0:(width+depth)*.21)-lift*u;
     const drawn = drawSprite(ctx,images,appearance,left,top,w,h,i.rotation%2===1);
     return drawn ? { left, top, right:left+w, bottom:top+h } : null;
   }
@@ -84,18 +100,31 @@
     ctx.fillStyle=color;
     ctx.fill();
   }
+  function mask(ctx,art) {
+    ctx.translate(art.left,art.top);
+    ctx.scale(art.scale,art.scale);
+    ctx.clip(new Path2D("M10 316 Q3 295 54 264 L416 25 Q453 -1 489 28 L589 88 L588 37 L628 21 L686 43 L687 147 L844 248 Q878 272 857 302 L842 297 L842 523 L848 526 L844 552 L405 807 L329 770 L301 791 L200 747 L200 720 L13 637 L11 574 L26 561 L27 457 L15 443 L20 418 L31 411 L31 320 Q12 332 10 316 Z"));
+    ctx.scale(1/art.scale,1/art.scale);
+    ctx.translate(-art.left,-art.top);
+  }
   function shell(ctx, layout, g, images) {
     const original = images?.get(url("room-original")), clean = images?.get(url("room-clean"));
-    if (!original) return false;
+    if (!original || (g.garden && !clean)) return false;
     const art = artwork(g), {items,outlines} = g.reference;
     // Mask the paper outside the roof and porch, leaving the interior in
     // its original pixel coordinates for hit testing and layering.
+    if(g.garden && clean && !layout.items.some(i=>hasOriginal(i,g))){
+      ctx.save();
+      mask(ctx,art);
+      imageAt(ctx,clean,art);
+      ctx.restore();
+      g.redraw=new Set();
+      return true;
+    }
     if (g.garden) {
       ctx.save();
-      ctx.translate(art.left,art.top);
-      ctx.scale(art.scale,art.scale);
-      ctx.clip(new Path2D("M5 312 Q9 283 56 257 L416 23 Q452 -3 488 24 L586 79 L586 35 L624 20 L689 42 L693 144 L851 253 Q879 279 858 304 L846 301 L844 482 L851 503 L845 545 L410 810 L338 768 L303 793 L198 751 L198 720 L10 639 L9 596 L19 565 L28 552 L24 460 L11 445 L19 418 L26 412 L27 324 Q10 335 5 312 Z"));
-      ctx.drawImage(original,0,0,874,818);
+      mask(ctx,art);
+      imageAt(ctx,original,art);
       ctx.restore();
     } else imageAt(ctx,original,art);
     // Some painted objects overlap, e.g. the table is visible inside the rug.
@@ -139,7 +168,9 @@
     const image = images?.get(url("room-original"));
     if (!image) return;
     const art = artwork(g);
+    ctx.save(); if(g.garden)mask(ctx,art);
     for (const outline of g.reference.foreground) imageAt(ctx,image,art,outline);
+    ctx.restore();
   }
   return { required, shell, furniture, originalFurniture, foreground, thumbnail };
 });

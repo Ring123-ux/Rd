@@ -56,11 +56,14 @@ def test_guest_note_survives_offline_host_and_retries(client, isolated_auth_atte
                'allow_guestbook':True}).status_code == 200
     command(client,token,'leave')
     with TestClient(cloud.app) as visitor:
-        account(visitor)
+        guest=account(visitor)
         visit,_ = join(visitor)
         key=secrets.token_hex(16)
         payload={'owner_id':owner['id'],'client_id':visit,'text':'小猫真可爱'}
         assert send(visitor,'social/world/guestbook-write',payload,key).status_code==403
+        assert visitor.get('/api/social/world/visit/'+owner['id']).status_code==403
+        assert send(client,'social/friend',dict(peer_id=guest['id'],action='request')).is_success
+        assert send(visitor,'social/friend',dict(peer_id=owner['id'],action='accept')).is_success
         assert visitor.get('/api/social/world/visit/'+owner['id']).status_code==200
         assert command(visitor,visit,'enter',room='home:'+owner['id']).status_code==200
         one=send(visitor,'social/world/guestbook-write',payload,key)

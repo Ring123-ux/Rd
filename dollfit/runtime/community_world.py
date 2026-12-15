@@ -9,7 +9,7 @@ import time
 from . import auth, community as social, world_room as rooms, world_avatar as avatars, world_town as town, world_physics as physics, world_cottage as cottages, world_house as houses
 from .world_room_import import import_untouched
 from . import world_addresses as addresses
-from . import world_guestbook as guestbook
+from . import world_guestbook as guestbook, town_life as life, capabilities
 
 WIDTH, HEIGHT = town.WIDTH, town.HEIGHT
 LOTS = town.DATA['lots']
@@ -58,6 +58,7 @@ def init():
                 levels INTEGER NOT NULL, skipped_ids TEXT NOT NULL
             );
         ''')
+        life.init(conn)
         cottages.init(conn)
         guestbook.init(conn)
         houses.init(conn)
@@ -270,6 +271,13 @@ def snapshot(conn, user, client_id):
                         'user': social.find_user(conn, viewer, p['user_id'], allow_self=True),
                         'avatar_images':avatars.public_images(p['user_id'],p['avatar_job_id']),
                         'pet':cottages.summary(conn,p['user_id'])['pet']})
+        profile=conn.execute("SELECT json_extract(data,'$.pets'),json_extract(data,'$.active') FROM town_accounts WHERE owner=?",(p['user_id'],)).fetchone()
+        if profile:
+            players[-1]['companions']=json.loads(profile[0] or '{}')
+            if profile[1]:
+                outfit=conn.execute("SELECT json_extract(value,'$.swatch') FROM town_accounts, json_each(data,'$.dolls') WHERE owner=? AND json_extract(value,'$.id')=?", (p['user_id'],profile[1])).fetchone()
+                if outfit and outfit[0]:
+                    players[-1]['swatch']=outfit[0]
     return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': addresses.districts(conn),
             'x': me['x'], 'y': me['y'], 'houses': houses, 'players': players,
             'vacancies': addresses.choices(conn, me['neighborhood']),
@@ -284,6 +292,8 @@ def snapshot(conn, user, client_id):
 def read(path, user, query):
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN')
+        if path == 'life' or path.startswith('life/'):
+            return life.read(conn,user['id'],path,query)
         if path == 'guestbook':
             return guestbook.inbox(conn,user['id'],social.number(query.get('before'),default=social.LAST_ID))
         if path == 'guestbook-unread':
@@ -362,6 +372,8 @@ def write(path, body, user, request_id):
         return avatars.view(job)
     with closing(auth.db()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')
+        if path == 'life':
+            return life.write(conn,viewer,body,request_id)
         if path == 'guestbook-write':
             here = current(conn,viewer,body.get('client_id'))
             owner = body.get('owner_id')
@@ -409,9 +421,12 @@ def write(path, body, user, request_id):
                       for p in physics.cells(r['precise_x'] if r['precise_x'] is not None else r['x'],
                                              r['precise_y'] if r['precise_y'] is not None else r['y'])]
             value=rooms.validate(body.get('layout'),occupied)
+            purchased=life.inventory(conn,viewer,value)
             previous = {i['id']:i for i in rooms.load(own)['items']}
             updated = {i['id']:i for i in value['items']}
             for key, item in updated.items():
+                if purchased:
+                    continue
                 old = previous.get(key)
                 if old and any(item[k] != old[k] for k in ('x','y','type')):
                     raise ValueError('已有家具的位置和类型不能修改。')
@@ -425,6 +440,8 @@ def write(path, body, user, request_id):
                 raise ValueError('进入凭证无效。')
             # Only an explicit Join creates a public doorplate, never a passive page visit.
             own_address = addresses.enroll(conn, viewer)
+            if body.get('edition')=='village' or not capabilities.community_enabled():
+                life.setup_home(conn,viewer)
             remember_street(conn, viewer)
             conn.execute('''INSERT INTO world_presence(user_id,client_id,room,neighborhood,x,y,seen,moved)
                 VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET client_id=excluded.client_id,
@@ -511,14 +528,17 @@ def write(path, body, user, request_id):
             else:
                 distance = route_distance(me['room'], (me['x'], me['y']), target,layout) if same_room else None
             elapsed = min(60, max(0, time.time() - me['moved']))
-            budget = 1 + int(elapsed * 8)
+            # The portrait map projects a vertical step much farther than a
+            # horizontal one. Allow the web client's screen-normalised stride.
+            rate = 14 if continuous and body.get('metric')=='screen' else 8
+            budget = 1 + int(elapsed * rate)
             accepted = distance is not None and distance <= budget
             if accepted:
                 direction = body.get('direction', 'down')
                 if direction not in ('up', 'down', 'left', 'right'):
                     raise ValueError('行走方向无效。')
                 # Retain unused elapsed walking time; idle heartbeats don't erase distance credit.
-                moved = max(time.time() - 60, me['moved'] + distance / 8)
+                moved = max(time.time() - 60, me['moved'] + distance / rate)
                 cell = [math.floor(v+.5) for v in target]
                 precise = target if continuous else [None, None]
                 conn.execute('UPDATE world_presence SET x=?,y=?,precise_x=?,precise_y=?,direction=?,moved=? WHERE user_id=?',

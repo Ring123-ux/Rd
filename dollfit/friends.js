@@ -143,6 +143,7 @@ window.DollFriends = function ({$, read, write, node, image, button, key, run, t
     $("#chat-title").textContent = peer ? title(peer) : next === "new" ? "添加好友" : "好友";
     $("#friend-back").hidden = next === "list";
     $("#friend-add").hidden = next !== "list";
+    for(const id of ["#friend-square","#friend-circle"])if($(id))$(id).hidden=next!=="list";
     for (const id of ["list","new","thread"]) $("#friend-"+id).hidden = next !== id;
     if (!modal.open) {
       pause();

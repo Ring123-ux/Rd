@@ -9,25 +9,37 @@ const Motion = require("../world-motion");
 test("every venue has a return street on the correct side of the town map", () => {
   const inverse = {left:"right", right:"left", up:"down", down:"up"};
   const places = new Map(town.places.map(p=>[p.id,p]));
-  const seen = new Set([town.places[0].id]);
-  const center = ([a,b,c,d]) => [(a+c)/2,(b+d)/2];
-  for (const source of seen) {
-    const p = places.get(source), [x,y] = center(p.box);
-    const [top,bottom,edge] = p.floor;
-    const edges = {left:[edge,5], right:[28-edge,5], up:[14,top], down:[14,bottom]};
-    assert.deepEqual(Stage.exits(p,14,5), []);
-    for (const [side,xy] of Object.entries(edges)) {
-      for (const {dir,id} of Stage.exits(p,...xy)) {
-        assert.equal(dir,side);
-        const [xx,yy] = center(places.get(id).box);
-        const actual = Math.abs(xx-x)>=Math.abs(yy-y) ? xx>x?"right":"left" : yy>y?"down":"up";
-        assert.equal(side,actual);
-        assert.ok(Stage.routes.get(id)[inverse[side]].includes(source));
-        seen.add(id);
-      }
+  const seen = new Set(["home"]);
+  for(const source of seen){
+    const [x,y]=Stage.atlas[source];
+    for(const [dir,list] of Object.entries(Stage.routes.get(source))) for(const id of list){
+      const [xx,yy]=Stage.atlas[id];
+      assert.ok({left:xx<x,right:xx>x,up:yy<y,down:yy>y}[dir]);
+      assert.ok(Stage.routes.get(id)[inverse[dir]].includes(source));
+      seen.add(id);
+    }
+    if(source==="home")continue;
+    const p=places.get(source), [top,bottom,edge]=p.floor;
+    assert.deepEqual(Stage.exits(p,14,5),[]);
+    for(const [side,point] of Object.entries({left:[edge,5],right:[28-edge,5],up:[14,top],down:[14,bottom]})){
+      assert.deepEqual(Stage.exits(p,...point).map(e=>e.id),Stage.routes.get(source)[side]||[]);
     }
   }
-  assert.equal(seen.size,places.size);
+  assert.equal(seen.size,11);
+  assert.equal(seen.size,Object.keys(Stage.atlas).length);
+});
+
+test("portrait, desktop and diagonal movement cover equal distances on screen",()=>{
+ for(const wh of [[390,720],[1360,720],[320,600]]){
+   const g=Stage.placeProjection(...wh);
+   const distances=[[1,0],[0,1],[.6,.8],[-.8,.6]].map(([x,y])=>{
+     const m=Motion.create({room:"place:clinic",x:14,y:5},(a,b)=>Stage.pace(g,a,b));
+     m.steer(x,y,1,0);m.advance(0);
+     const p=m.advance(90),start=g.project(14,5),end=g.project(p.x,p.y);
+     return Math.hypot(start[0]-end[0],start[1]-end[1]);
+   });
+   assert.ok(distances[0]>0 && Math.max(...distances)-Math.min(...distances)<1e-6);
+ }
 });
 
 test("portrait venues use their own art and all four corners of the floor fit", () => {
@@ -35,7 +47,7 @@ test("portrait venues use their own art and all four corners of the floor fit", 
     const g=Stage.placeProjection(w,h);
     for (const p of town.places) {
       const url=Stage.picture(p.id,w,h);
-      assert.equal(url.includes("/portrait/"),h>w);
+      assert.equal(url.includes("/portrait/"),h>w||p.id==="clinic");
       assert.ok(fs.statSync(path.join(__dirname,"..",url)).size>1000);
       const [top,bottom,e]=p.floor;
       for(const x of [e,28-e]) for(const y of [top,bottom]) {

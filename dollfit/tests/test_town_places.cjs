@@ -11,7 +11,7 @@ test("each venue has matching local artwork, a resident and a path from the spaw
     const host = Town.resident(s);
     assert.equal(host.placeId,place.id);
     assert.ok(Town.path(room,[14,5],[host.x,host.y]).length>0,place.id);
-    if (place.animal) assert.ok(Town.response(place,true));
+    if (place.animal) assert.equal(Town.resident(s,true).title,"抚摸");
     for(const url of Town.requiredAssets(s)){
       assert.ok(fs.existsSync(path.join(__dirname,'..',url)),url);
     }

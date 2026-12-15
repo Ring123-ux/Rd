@@ -28,19 +28,21 @@
       shops = Terrain.data.shops;
     // Web interactions use the same artwork and coordinates as existing saves.
     const activities = {
-      library:["小镇图书馆","阳光落在书架上，找一本喜欢的书。","窗边的小猫睡着了。要翻一页花草图鉴吗？","翻开图鉴","干燥的紫罗兰从书页间滑了出来。"],
-      board:["小镇告示牌","一起来看看镇上的新鲜事。","今天的散步路线贴在右下角。","读一读","沿着花溪走过木桥，就能闻到新煮的咖啡香。"],
-      post:["小镇邮局","一座收藏着旧邮戳的小邮局。","今日的花溪纪念章刻着一朵铃兰。","盖个纪念章","咔哒，纸上留下了一朵铃兰。"],
-      housing:["小镇展馆","这里收藏着小镇最早的建筑草图。","想知道河边的老房子原来是什么样吗？","翻看图纸","在褪色的图纸上，第一间小屋有一扇圆窗。"],
-      "garden-street":["花园住宅街","沿着花篱，享受午后的阳光。","花园里的玫瑰正开得好呢。","闻闻花香","空气中有一丝蜂蜜的甜味。"],
-      greenhouse:["灵感花房","在玻璃穹顶下寻找配色灵感。","要试试今天的花瓣配色吗？","抽取配色","奶白配鼠尾草绿|落日橙配杏黄|雾蓝配樱粉"],
+      "furniture-shop":["家具工坊","挑件家具，带回小屋。","挑好款式后，回家点「装饰小屋」就能摆放。","购买家具",""],
+      greenhouse:["灵感花房","挑选鲜花或出售收获。","花儿开得正好，想带哪一盆回去？","买花 / 卖花",""],
+      florist:["种子铺","在后花园种下花籽。","每三小时长大一点，一天就能开花。","购买种子",""],
+      clinic:["宠物商店","挑一只可爱的伙伴。","想带谁一起回家？","购买宠物",""],
+      "middle-bridge":["花溪木桥","沿木桥前往河对岸。","过了木桥就到风铃公园啦。","去风铃公园",""]
     };
     const town = {...Terrain.data, places: Terrain.data.places.map(p => {
-      if (!activities[p.id]) return p;
+      if (!activities[p.id]) return {...p};
       const [name,description,line,action,reply]=activities[p.id];
-      return {...p,name,description,action,host:{...p.host,line,reply,role:p.id==="housing"?"讲解员":p.host.role}};
+      return {...p,name,description,action,host:{...p.host,line,reply,role:p.id==="clinic"?"饲养员":p.host.role}};
     })};
     const places = new Map(town.places.map(p=>["place:"+p.id,p]));
+    for(const [id,art,name] of [["clinic","puppy","奶糖"],["photo-studio","cat","橙子"],["tailor","squirrel","松松"],["furniture-shop","sparrow","点点"]]){
+      places.get("place:"+id).animal={art,name,action:"抚摸"};
+    }
     const garden=(w,h)=>"/assets/places/portrait/"+(Stage.portrait(w,h)?"garden":"garden-wide")+".webp";
     const asset = id => "/assets/places/"+id+".webp";
     function assets(s, layout, width=1, height=1) {
@@ -52,7 +54,7 @@
     function resident(s, animal=false) {
       const p = places.get(s.room);
       if (!p || (animal && !p.animal)) return null;
-      return {kind:animal?"animal":"host",placeId:p.id,title:animal?p.animal.action:p.action,
+      return {kind:animal?"animal":"host",placeId:p.id,title:animal?"抚摸":p.action,
         x:animal?18:10,y:animal?7:2,rect:animal?[18,7,1,1]:[10,2,1,1]};
     }
     function response(p, animal=false) {
@@ -137,7 +139,7 @@
       const [doorX,doorY] = Room.door;
       const [x,y] = [[doorX,doorY],[doorX-1,doorY],[doorX+1,doorY],[doorX,doorY-1],Room.entry]
         .find(([a,b])=>walkable(s.room,a,b)) || Room.entry;
-      return {kind:"exit",title:"出门逛逛",x,y,rect:[doorX-1,doorY,3,1]};
+      return {kind:"exit",title:"后花园",x,y,rect:[doorX-1,doorY,3,1]};
     }
     function points(s) {
       if (places.has(s.room)) return [resident(s),resident(s,true)].filter(Boolean);
@@ -183,9 +185,19 @@
         })
         .concat(roomExit(s));
     }
-    function nearest(s) {
+    // The same cell can be much taller than it is wide on a phone.
+    function inReach(s,p,g) {
+      if(g?.stage && g.actorHeight) {
+        const range=p.kind==="host"?.82:.63;
+        return Math.hypot((s.x-p.x)*g.u,(s.y-p.y)*g.v*2)<=g.actorHeight*range;
+      }
+      return Math.hypot(s.x-p.x,s.y-p.y)<=2.15;
+    }
+    function nearest(s,g) {
       if (s.room === "city") return null;
-      if (places.has(s.room)) return resident(s);
+      if (places.has(s.room)) return points(s)
+        .filter(p=>inReach(s,p,g))
+        .sort((a,b)=>Math.hypot(s.x-a.x,s.y-a.y)-Math.hypot(s.x-b.x,s.y-b.y))[0] || null;
       return points(s).filter(p=>p.kind!=="furniture")
         .filter((p) => Math.abs(p.x - s.x) + Math.abs(p.y - s.y) <= 2)
         .sort(
@@ -296,7 +308,8 @@
       }
       if (place) {
         const picture = opt.artImages?.get(Stage.picture(place.id,width,height));
-        if (picture) Stage.placeArt(ctx,picture,g.stage);
+        if (picture && place.id==="clinic" && !g.stage.tall) ctx.drawImage(picture,0,0,picture.width,picture.height*.52,g.stage.left,g.stage.top,g.stage.width,g.stage.height);
+        else if (picture) Stage.placeArt(ctx,picture,g.stage);
         else label("正在布置"+place.name+"…",width/2,height*.4);
         for (const point of points(s)) {
           const animal=point.kind==="animal", info=animal?place.animal:place.host;
@@ -311,12 +324,13 @@
           const y=cy+u*(bob-wave*(animal ? .55 : .15)*Math.abs(Math.sin(age*8)));
           const h=animal?Math.max(36,actorHeight*(flutter?.35:.49)):actorHeight*.93;
           const w=h*(sprite?.width||.7)/(sprite?.height||1);
-          entities.push({depth:point.y,paint() {
+          entities.push({depth:animal&&opt.creatures?.reacting('wild-'+info.art,opt.time)?1000:point.y,paint() {
             disc(x,cy,w*.38,h*.053,"#5f382534");
-            if(sprite) ctx.drawImage(sprite,x-w/2,y-h,w,h);
-            label(animal?info.name:info.role+" · "+info.name,x,y-h-9,
+            if(animal && opt.creatures) opt.creatures.paint(ctx,info.art,x,cy,h,"wild-"+info.art,opt.time);
+            else if(sprite) ctx.drawImage(sprite,x-w/2,y-h,w,h);
+            if(!animal || !opt.creatures?.reacting("wild-"+info.art,time))label(animal?info.name:info.role+" · "+info.name,x,y-h-9,
               animal?"#fcf6e4f5":"#554134eb",animal?"#65452d":"#fffaf2");
-            if(wave) label("♥",x,y-h-34-wave*12,"#fff9f1","#993750");
+            if(wave && !animal) label("♥",x,y-h-34-wave*12,"#fff9f1","#993750");
             hits.push({left:x-Math.max(w/2,32),right:x+Math.max(w/2,32),top:y-h-27,bottom:y+6,point});
           }});
         }
@@ -399,6 +413,7 @@
           }
         }
       }
+      if(!city && opt.creatures) opt.creatures.add(ctx,s,g,actorHeight,opt,entities,hits);
       for (const pet of city ? [] : opt.pets || [])
         entities.push({
           // A companion crossing a player's path should pass behind their boots.
@@ -491,6 +506,7 @@
               img = (!p.avatar_style || p.avatar_style === "profile") &&
                 opt.images?.get(p.avatar_images?.[step.view]);
             disc(a,b,size*.24,size*.054,"#613e2c30");
+            if(mine)opt.creatures?.reach(ctx,step,a,b,size,opt.time);
             Walk.draw(ctx, p, step, a, b, size, opt.artImages, img, colors[p.outfit] || colors.rose);
             hits.push({
               left: a - size * 0.4,
@@ -577,7 +593,7 @@
       closestStreet: Terrain.closest,
       path,
       points,
-      nearest,
+      nearest, inReach,
       occupied: (players) => players.flatMap((p) => Collision.cells(p.x, p.y)),
       projection,
       draw,

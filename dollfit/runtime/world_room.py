@@ -152,6 +152,9 @@ CATALOG = {'bed': {'name': '森林好梦床', 'w': 4, 'h': 4, 'height': 3, 'soli
  'bathtub': {'name': '泡泡浴缸', 'w': 4, 'h': 2, 'height': 2, 'solid': True, 'category': 'kitchen'},
  'basin': {'name': '清晨洗手台', 'w': 2, 'h': 2, 'height': 2, 'solid': True, 'category': 'kitchen'},
  'catfood': {'name': '奶糖的饭碗', 'w': 1, 'h': 1, 'height': 1, 'solid': True, 'category': 'objects'}}
+for flower, name in [('rose','蔷薇'), ('tulip','郁金香'), ('iris','鸢尾'), ('daisy','小雏菊')]:
+    CATALOG[flower] = dict(name=name, w=2, h=2, height=3, solid=True, category='green')
+
 TONES = ('rose','sage','sky','honey','cream')
 WALLS = ('cream','sage','rose','sky')
 FLOORS = ('oak', 'walnut', 'ivory', 'honey', 'tile', 'terracotta')
@@ -174,11 +177,18 @@ def dimensions(item):
     return (spec['h'],spec['w']) if item['rotation']%2 else (spec['w'],spec['h'])
 
 
+def covers(item,x,y):
+    w,h=dimensions(item)
+    dx,dy=x-item['x'],y-item['y']
+    if not (0<=dx<w and 0<=dy<h):
+        return False
+    return item['type'] not in ('roundtable','rug','fern') or ((dx+.5)/w-.5)**2+((dy+.5)/h-.5)**2<=.211
+
+
 def blocked(layout,x,y):
     for item in layout['items']:
         if not CATALOG[item['type']]['solid']:continue
-        w,h=dimensions(item)
-        if item['x']<=x<item['x']+w and item['y']<=y<item['y']+h:return True
+        if covers(item,x,y):return True
     return False
 
 
@@ -192,7 +202,7 @@ def validate(value,occupied=()):
         if not isinstance(item,dict) or set(item)!= {'id','type','x','y','rotation','tone'}:raise ValueError('家具记录无效。')
         identifier=item['id']
         if not isinstance(identifier,str) or not 1<=len(identifier)<=48 or not all(c.isalnum() or c in '-_' for c in identifier):raise ValueError('家具编号无效。')
-        if identifier in ids or item['type'] not in CATALOG or item['tone'] not in TONES:raise ValueError('家具类型或颜色无效。')
+        if identifier in ids or not isinstance(item['type'],str) or item['type'] not in CATALOG or item['tone'] not in TONES:raise ValueError('家具类型或颜色无效。')
         if any(type(item[k]) is not int for k in ('x','y','rotation')) or item['rotation'] not in (0,1,2,3):raise ValueError('家具位置无效。')
         w,h=dimensions(item)
         if CATALOG[item['type']].get('mount')=='wall' and item['x']!=1 and item['y']!=1:raise ValueError('画框和挂钟请靠着后墙摆放。')
@@ -200,7 +210,7 @@ def validate(value,occupied=()):
         if item['x']<1 or item['y']<1 or item['x']+w>=WIDTH or item['y']+h>=HEIGHT:raise ValueError('家具超出了房间地板。')
         ids.add(identifier)
         if CATALOG[item['type']]['solid']:
-            covered={(x,y) for x in range(item['x'],item['x']+w) for y in range(item['y'],item['y']+h)}
+            covered={(x,y) for x in range(item['x'],item['x']+w) for y in range(item['y'],item['y']+h) if covers(item,x,y)}
             if covered&cells:raise ValueError('家具不能互相重叠；地毯可以铺在家具下。')
             if covered&({(ENTRY[0], y) for y in range(ENTRY[1], HEIGHT-1)}|set(occupied)):raise ValueError('请留出人物、入户点与门前的通道。')
             cells|=covered

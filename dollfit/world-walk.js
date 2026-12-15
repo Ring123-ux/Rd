@@ -91,7 +91,7 @@
     const {side, turn, view, sway, dip, legs} = state;
     const back = view === "back", boy = p.avatar_style === "overalls";
     const custom = p.avatar_style === "custom";
-    const [cloth, trim, seam] = custom ? colors :
+    const [cloth, trim, seam] = custom ? (p.swatch?[p.swatch,colors[1],colors[2]]:colors) :
       boy ? ["#91845f","#b6a776","#675436"] : ["#cd796d","#efa48e","#9a5546"];
     const skin = (custom && {peach:"#f5d6bd",tan:"#cda17e",cocoa:"#98735c"}[p.skin]) || "#f5cfa9";
     const hair = {brown:"#654638",black:"#453943",cream:"#b39461"}[p.hair] || "#744830";
@@ -134,7 +134,7 @@
     function arm(l) {
       const d=l.sign;
       const sx=side ? -turn*3 : d*29, sy=-103;
-      const reach=l.arm*(side?24:0)*turn;
+      const reach=(state.petting?state.petting*44:l.arm*(side?24:0))*turn;
       const elbowX=side ? sx+reach*.48-turn*4 : d*(44+l.arm*3);
       const handX=side ? sx+reach+turn*4 : d*(51+l.arm*4);
       const handY=-54 + (side ? -l.arm*l.arm*7 : (back?-1:1)*l.arm*10);
@@ -296,7 +296,7 @@
           ctx.restore();
           ctx.save();
           ctx.translate(shoulderX,shoulderY);
-          ctx.rotate(-near.arm*turn*.32);
+          ctx.rotate(-turn*(state.petting||near.arm*.32));
           ctx.translate(-shoulderX,-shoulderY);
           sleeve();ctx.clip();original();ctx.restore();
         } else {
@@ -384,6 +384,7 @@
       body();
     }
     ctx.save();ctx.translate(x,y);ctx.scale(size/height,size/height);
+    if(state.petting)ctx.rotate(turn*state.petting*.14);
     ctx.lineCap="round"; ctx.lineJoin="round";
     const [far,near]=legs[0].depth < legs[1].depth ? legs : [legs[1],legs[0]];
     if (!state.sleeping && !state.sitting) for (const l of legs) oval(l.x,l.y+l.lift+8,side?20:15,4,"#49302022");

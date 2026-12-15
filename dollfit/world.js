@@ -56,19 +56,20 @@
   let previousStreet = null, returningToStreet = false;
   let extras;
   let resting=null;
-  const motion = DollTownMotion.create(state);
+  const motion = DollTownMotion.create(state,(x,y)=>TownStage.pace(geometry,x,y));
   function needed() {
     const {width,height}=canvas.getBoundingClientRect();
+    if(state.room==="city")return [];
     return map.requiredAssets(state,extras?.draft(),width,height);
   }
-  const companions = DollTownPets.create();
+  const lifeAPI=Village.connect(api);
+  const creatures=TownCreatures({myId:()=>myId(),artImages,loadArtwork,post:lifeAPI.post,toast});
   const stick = $("#joystick");
   let stickPointer = null,
     stickBounds = null;
   const camera = DollTownCamera.create(),
     cameraGesture = DollTownCamera.gesture({
-      pan(s,...args){if(s.room==="city") camera.pan(s,...args);},
-      zoomAt(s,...args){if(s.room==="city") camera.zoomAt(s,...args);}
+      pan(){}, zoomAt(){}
     }),
     pointers = new Map();
   let motionSequence = 0,
@@ -118,7 +119,7 @@
     if (open) open.append(n);
     toastTimer = setTimeout(
       () => (open ? n.remove() : (n.hidden = true)),
-      3500,
+      2100,
     );
   }
   function connection(text) {
@@ -182,9 +183,9 @@
     stopJoystick();
     camera.clear();
     resting=null;
-    companions.clear();
     cancelCameraGesture();
     active = false;
+    Village.show(null);extras?.endGarden();creatures.reset();
     mode = "preview";
     path = [];
     held = "";
@@ -246,7 +247,7 @@
         owner: user,
         mine: true,
         can_visit: true,
-        title: "体验小家", room_layout: DollRoom.initial(),
+        title: "体验小家", room_layout: {wall:"cream",floor:"oak",items:[]},
         access: "private",
         show_wardrobe: false,
         palette: "rose",
@@ -283,7 +284,7 @@
   function useState(next, hard = false) {
     if (!next) return;
     next = DollTownMotion.snapshot(next);
-    if (state.room !== next.room && extras?.editing()) extras.cancel();
+    if(state.room!==next.room){extras?.endGarden();creatures.reset();if(extras?.editing())extras.cancel()}
     const revised =
       state.visiting?.layout_revision !== next.visiting?.layout_revision;
     if (!extras?.editing())
@@ -300,6 +301,7 @@
       destination = null;
       pendingPoint = null;
       if (changed) {
+        $("#toast").hidden=true;
         preferredItem="";
         reaction=null;
         geometry=null;
@@ -351,7 +353,7 @@
     );
   }
   function advanceLocal(now) {
-    if (state.room==="city") return;
+    if (state.room==="city"||extras?.inGarden()) return;
     if (
       !active ||
       transitioning ||
@@ -385,7 +387,7 @@
       const point = pendingPoint;
       pendingPoint = null;
       destination = null;
-      run(null, () => interact(point));
+      run(null, () => interact(point.target||point));
     }
   }
   function interpolate(p, now) {
@@ -408,9 +410,8 @@
     holder.dataset.side=exits.find(e=>e.dir==="left"||e.dir==="right")?.dir||"";
     holder.replaceChildren();
     for(const {dir,id} of exits){
-      const dest=map.places.get("place:"+id);
-      const link=button(({left:"←",right:"→",up:"↑",down:"↓"})[dir]+" "+dest.name,()=>{
-        if(TownStage.exits(map.places.get(state.room),state.x,state.y).some(e=>e.id===id)) return visitPlace(dest);
+      const link=button(({left:"←",right:"→",up:"↑",down:"↓"})[dir]+" "+TownStage.atlas[id][2],()=>{
+        if(TownStage.exits(map.places.get(state.room),state.x,state.y).some(e=>e.id===id)) return goto(id);
       });
       link.dataset.to=id;
       link.dataset.side=dir;
@@ -457,6 +458,8 @@
   function updateScene() {
     const city=state.room==="city", place=map.places.get(state.room), own=state.room==="home:"+myId();
     const game=$("#game");
+    $("#village-map").hidden=!active||!city;
+    $("#house-tools").hidden=!own||!active||extras?.editing()||extras?.inGarden()||!!resting;
     game.dataset.view=city?"atlas":place?"place":"home";
     game.classList.toggle("welcome",!active);
     edgeActions(active && place);
@@ -469,12 +472,10 @@
 
     $("#scene-name").textContent=city?"小衣镇 · 第 "+(state.neighborhood+1)+" 街区":place?.name || state.visiting?.title || "我的小家";
     $("#scene-detail").textContent=city?"点选地点，开启一段漫游":place?.description || state.visiting?.welcome || (own?"轻点家具上的星光，看看能做什么":"好友小家 · 欢迎来做客");
-    $("#map-caption").textContent=city?"点选地点进入  ·  拖动浏览  ·  滚轮或双指缩放":place?"点地面行走  ·  点角色互动":"点衣架打开衣柜  ·  点家具互动";
-    const venue = TownEntry.stops[place?.id];
-    $("#venue-action").hidden = !venue || !active;
-    $("#venue-action").textContent = venue?.label || "";
-    const near = active && !city ? map.nearest(state) : null;
-    $("#interact").hidden=!near || !!resting;
+    $("#map-caption").textContent=city?"点选地点进入":place?"靠近角色互动":"点家具互动";
+    $("#venue-action").hidden=true;
+    const near=active&&!city?nearby():null;
+    $("#interact").hidden=!near || !!resting || extras?.editing() || extras?.inGarden();
     $("#interact span").textContent=near ? near.kind==="host" ? "与"+place.host.name+"交谈" : near.title : "互动";
     $("#go-city").setAttribute("aria-pressed",String(city));
     $("#go-home").setAttribute("aria-pressed",String(own));
@@ -523,11 +524,12 @@
     sceneEpoch++;
     let next;
     try {
-      next = await worldCall("join",{entry:"floor"});
+      next = await worldCall("join",{entry:"floor",edition:"village"});
+      await lifeAPI.read();
       const selectionKey=TownEntry.key(account.user.id);
       let role;
       try { role = sessionStorage.getItem(selectionKey); } catch (_) {}
-      if (role==="default" || /^[a-f0-9]{32}$/.test(role || "")) {
+      if (!Village.data.active && (role==="default" || /^[a-f0-9]{32}$/.test(role || ""))) {
         if (role==="default") await write("world/avatar-style",{style:"dress"});
         else await write("world/avatar-use",{job_id:role,confirmed:true});
         sessionStorage.removeItem(selectionKey);
@@ -802,45 +804,13 @@
     pendingPoint = point || null;
     advanceLocal(Date.now());
   }
-  async function openPet() {
-    return ensure(async () => {
-      const {pet} = await read("world/pet");
-      const box = open("我的猫咪","小家伙伴");
-      const name = node("input"), coat = node("select");
-      name.maxLength=16;
-      name.value=pet.name;
-      for (const [value, label] of [["honey","奶糖橘"],["cream","奶油白"],["gray","雾灰色"]])
-        coat.add(new Option(label,value));
-      coat.value=pet.coat;
-      function field(title,input) {
-        const label = node("label",title,"housing-field");
-        label.append(input);
-        box.append(label);
-      }
-      function check(title,value) {
-        const input = node("input");
-        input.type="checkbox";
-        input.checked=value;
-        field(title,input);
-        return input;
-      }
-      field("猫咪名字",name);
-      field("毛色",coat);
-      const enabled=check("让猫咪住在小家里",pet.enabled), follow=check("出门跟随我",pet.follow);
-      box.append(node("p","互动 " + pet.interactions + " 次 · 喂食 " + pet.feeds + " 次","muted"));
-      const action = async data => {
-        await write("world/cottage-pet",data);
-        useState(await worldCall("heartbeat"));
-        await openPet();
-      };
-      controls(box,[
-        ["抚摸猫咪", () => action({action:"pet"})],
-        ["喂食", () => action({action:"feed"})],
-        ["保存设置", () => action({action:"settings",name:name.value,coat:coat.value,enabled:enabled.checked,follow:follow.checked}),true],
-      ]);
-    });
+  function nearby(){return map.nearest(state,geometry)||creatures.nearest(state)}
+  function goto(id){
+    if(id==="home"){ $("#go-home").click();return }
+    return visitPlace(map.places.get("place:"+id));
   }
   async function interact(point) {
+    if(!point)return;
     if (!point || transitioning) return;
     stopJoystick();
     motion.stop();
@@ -854,7 +824,20 @@
     standUp();
     if(point.kind==="books") return studio.shelf();
     if(point.kind==="design") return studio.design();
-    if(point.kind==="animal" || point.kind==="host") return talk(point);
+    if(point.kind==="animal"||point.kind==="companion"||point.kind==="host"){
+      if(!point.follow && !map.inReach(state,point,geometry)){
+        const gap=geometry?.stage?Math.max(1,Math.floor(geometry.actorHeight*(point.kind==="host"?.79:.6)/geometry.u)):1;
+        let options=[[point.x-gap,point.y],[point.x+gap,point.y]];
+        if(!geometry?.stage)options.push([point.x,point.y-1],[point.x,point.y+1]);
+        const spot=options.filter(p=>map.walkable(state.room,...p)).sort((a,b)=>Math.hypot(a[0]-state.x,a[1]-state.y)-Math.hypot(b[0]-state.x,b[1]-state.y))[0];
+        if(!spot)return toast("再靠近一点吧");
+        const target={...point};
+        if(!motion.route(spot,Date.now()))return toast("请走近一些");
+        pendingPoint={...target,x:spot[0],y:spot[1],target};destination=spot;return;
+      }
+      if(point.kind==="host")return talk(point);
+      return creatures.pet(point,state,geometry,mode==="live");
+    }
     if(point.kind==="furniture") {
       preferredItem=point.itemId;
       toast(point.title);
@@ -877,7 +860,7 @@
       return;
     }
     if (point.kind === "exit") {
-      await enter("city");
+      await ensure(extras.startGarden);
       return;
     }
     if (point.kind === "wardrobe") {
@@ -909,23 +892,20 @@
   function talk(point) {
     const p=map.places.get(state.room);
     if(!p) return;
-    const animal=point.kind==="animal", info=animal?p.animal:p.host;
-    const box=open(info.name,animal?p.name+" · 小动物":p.name+" · "+info.role);
+    const info=p.host;
+    const box=open(info.name,p.name+" · "+info.role);
     const row=node("div",undefined,"resident-card");
-    row.append(image(map.asset(info.art),info.name),node("p",animal?"轻轻靠近，和"+info.name+"打个招呼吧。":info.line));
+    row.append(image(map.asset(info.art),info.name),node("p",info.line));
     box.append(row);
-    controls(box,[[animal?info.action:p.action, async()=>{
+    controls(box,[[p.action, async()=>{
       $("#world-dialog").close();
       if(map.places.get(state.room)!==p) return;
       reaction={kind:point.kind,at:performance.now()};
-      if(animal) return toast(map.response(p,true));
+      if(["furniture-shop","florist","greenhouse","clinic"].includes(p.id))return ensure(()=>extras.shop(p.id));
       if(TownEntry.stops[p.id]) return openVenue();
-      const dest={"stone-bridge":"library","middle-bridge":"cafe","pond-bridge":"park"}[p.id];
-      if(dest) return visitPlace(map.places.get("place:"+dest));
-      if(p.id==="clinic") return tools("profile");
-      if(p.id==="furniture-shop") return extras.decorate();
+      if(p.id==="middle-bridge")return visitPlace(map.places.get("place:park"));
       if(p.id==="photo-studio"){
-        if(!artImages.has(map.asset(p.id))) return toast("请等画面加载好再拍。");
+        if(!artImages.has(TownStage.picture(p.id,canvas.clientWidth,canvas.clientHeight))) return toast("请等画面加载好再拍。");
         const link=node("a","保存照片");
         link.download="小衣镇-纪念照.png";
         link.href=canvas.toDataURL("image/png");
@@ -1083,11 +1063,15 @@
       ],
       [
         "视角与小家",
-        "只有地图能拖动和缩放。到达路口后点地名换场景。小屋里点沙发坐下，点床盖被休息，点起身或移动就能继续走。",
+        "地图全屏显示，直接点地点进入。到达路口后点地名换场景。小屋里点沙发坐下，点床盖被休息，点起身或移动就能继续走。",
+      ],
+      [
+        "种花与宠物",
+        "在种子铺买种子，回家进后花园，点空地播种。每 3 小时长大一次，24 小时后可收获。在花房卖花赚小衣币，或带回家摆放。在宠物商店选伙伴，点宠物可以切换跟随或留家。",
       ],
       [
         "我的衣柜",
-        "点小屋右侧的衣架收纳衣服，仅自己可见。点缝纫机画设计稿，点书架翻看小镇作品。",
+        "在家具工坊买好衣橱，回家点装饰小屋摆放，就能收纳衣服。点缝纫机画设计稿，点书架翻看小镇作品。",
       ],
       [
         "好友与聊天",
@@ -1156,8 +1140,8 @@
             }),
           true,
         ],
-        ["我的猫咪", openPet],
-        ["布置家具", () => extras.decorate()],
+        ["我的宠物", extras.petList],
+        ["装饰小屋", () => extras.decorate()],
         [
           "退出登录",
           async () => {
@@ -1172,6 +1156,7 @@
     });
   $("#go-home").onclick = () =>
     run($("#go-home"), () => {
+      extras.endGarden();if(extras.editing())extras.cancel();
       if (mode === "preview" && active) return enter("home:preview");
       return ensure(() => enter("home:" + account.user.id));
     });
@@ -1200,6 +1185,7 @@
   }
   $("#go-city").onclick = () =>
     run($("#go-city"), async () => {
+      extras.endGarden();if(extras.editing())extras.cancel();
       const bridge = await miniBridge;
       if (bridge) {
         const returned = await new Promise((resolve) => {
@@ -1221,7 +1207,7 @@
   $("#venue-action").onclick = () => run(null, openVenue);
   $("#help").onclick = help;
   $("#interact").onclick = () =>
-    run($("#interact"), () => interact(map.nearest(state)));
+    run($("#interact"), () => interact(nearby()));
   $("#reconnect").onclick = () =>
     run($("#reconnect"), async () => {
       await bootstrap();
@@ -1239,31 +1225,16 @@
     });
   function tapMap(px, py) {
     if (!active || document.querySelector("dialog[open]")) return;
-    if (extras?.editing() || !geometry) return;
+    if (!geometry||extras?.inGarden()) return;
+    if(extras?.editing())return extras.tap(geometry,px,py);
     const [x, y] = geometry.at(px, py),
       hit = geometry.hit?.(px, py);
-    if (state.room==="city") {
-      if(hit?.point?.placeId) return run(null,()=>visitPlace(map.places.get("place:"+hit.point.placeId)));
-      if(hit?.point?.kind==="house") {
-        if (hit.point.home?.can_visit) return run(null,()=>interact(hit.point));
-        if (hit.point.home && mode==="live") return run(null,()=>person(hit.point.home.owner.id));
-        return run(null,()=>visitPlace(map.places.get("place:garden-street")));
-      }
-      toast("点建筑、桥或地名进入。");
-      return;
-    }
+    if(state.room==="city")return;
+    if(hit?.point?.kind==="companion")return run(null,()=>interact(hit.point));
     if (hit?.point?.placeId) return run(null,()=>interact(hit.point));
     if (map.places.has(state.room) && !hit?.player && !hit?.pet) {
       if(!map.walkable(state.room,x,y)) return toast("点空地走动，点角色互动。");
       return route([x,y]);
-    }
-    if (hit?.pet) {
-      run(null, () =>
-        hit.pet.ownerId === myId()
-          ? openPet()
-          : person(hit.pet.ownerId),
-      );
-      return;
     }
     if (hit?.player && hit.player.user.id !== myId()) {
       run(null, () => person(hit.player.user.id));
@@ -1354,19 +1325,6 @@
     (e) => {
       if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
-      if(state.room!=="city") return;
-      const p = pointerPosition(e),
-        [w, h] = cameraSize();
-      const delta =
-        e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1);
-      camera.zoomAt(
-        state,
-        w,
-        h,
-        Math.exp(-Math.max(-600, Math.min(600, delta)) * 0.002),
-        p.x,
-        p.y,
-      );
     },
     { passive: false },
   );
@@ -1391,7 +1349,7 @@
   }
   window.addEventListener("keydown", (e) => {
     if (
-      !active || state.room==="city" ||
+      !active || state.room==="city" || extras?.inGarden() || extras?.editing() ||
       document.querySelector("dialog[open]") ||
       /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
     )
@@ -1402,7 +1360,7 @@
       if (!e.repeat) beginDirection(direction);
     } else if (e.key.toLowerCase() === "e") {
       e.preventDefault();
-      if (!e.repeat) resting ? standUp() : run(null, () => interact(map.nearest(state)));
+      if (!e.repeat) resting ? standUp() : run(null, () => interact(nearby()));
     } else if (e.key === "Escape") {
       standUp();
       stopJoystick();
@@ -1530,18 +1488,12 @@
               moving: at.moving,
             };
           });
-      if (state.room==="city") {
-        const initial=!camera.get(state).ready;
-        camera.prepare(state,r.width,r.height);
-        if(initial) camera.zoomAt(state,r.width,r.height,.85);
-      }
+      if(state.room==="city" || extras?.inGarden()){frameId=requestAnimationFrame(frame);return;}
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
         camera: camera.get(state), rest:resting,
         artImages,
         images: spriteImages,
-        pets: document.querySelector("dialog[open]")
-          ? []
-          : companions.update({ ...state, players }, myId(), Date.now()),
+        creatures,
         layout: extras?.draft(),
         selected: extras?.selected(),
         myId: myId(),
@@ -1574,7 +1526,8 @@
     if (!force && Date.now() < retryAt) return;
     const local = motion.position(Date.now()),
       stamp = [state.room, state.neighborhood, local.x, local.y].join(":");
-    if (!force && stamp === lastSent && Date.now() - lastSync < 2800) return;
+    const interval=extras.inGarden()||state.room==="city"?12000:2800;
+    if (!force && stamp === lastSent && Date.now() - lastSync < interval) return;
     if (!force && Date.now() - lastSend < 800) return;
     syncing = true;
     lastSend = Date.now();
@@ -1582,7 +1535,7 @@
       packet = motion.packet();
     try {
       const next = state.room==="city" ? await worldCall("heartbeat") : await worldCall("sync", {
-        motion_mode: "continuous-v1",
+        motion_mode: "continuous-v1",metric:"screen",
         origin: packet.origin,
         trail: packet.trail,
         room: state.room,
@@ -1672,27 +1625,15 @@
         if (account.user) await join();
       }
     });
-  extras = DollTownFeatures.mount({
-    nearbyItem: () => DollRoom.nearby(state,preferredItem)[0],
-    getState: () => state,
-    getAccount: () => account,
-    ensure,
-    write,
-    read,
-    api,
-    worldCall,
-    enter,
-    useState,
-    open,
-    controls,
-    node,
-    button,
-    image,
-    toast,
-    run,
-    canvas,
-    getGeometry: () => geometry,
-    pause: () => motion.pause(),
+  extras=TownLife({$,node,button,image,open,toast,run,ensure,visit:goto,api,worldCall,state:()=>state,me:myId,scene:updateScene,
+    stop(){stopJoystick();motion.pause();pathReset();standUp()}});
+  for(const [id,[x,y,label]] of Object.entries(TownStage.atlas)){
+    const b=button(label,()=>goto(id));
+    b.dataset.destination=id;b.style.left=x*100+"%";b.style.top=y*100+"%";
+    $("#stops").append(b);
+  }
+  for(const scope of ["circle","square"])$("#friend-"+scope).onclick=()=>run(null,()=>{
+     $("#world-chat").close();return TownFeed({scope,node,button,api,open,toast,me:myId,post:lifeAPI.post,run,image});
   });
   updateScene();
   (async () => {
