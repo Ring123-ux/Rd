@@ -40,35 +40,49 @@
       distance[dir] <= (dir==="up" || dir==="down" ? .85 : 1.25)
         ? ids.map(id=>({dir,id})) : []);
   }
-  const portrait=(w,h)=>h>w*1.06;
+  const portrait=(w,h)=>h>=w;
   function picture(id,w,h) {
     if(id==="clinic" && portrait(w,h))return "/assets/places/portrait/petshop.webp";
     return "/assets/places/"+(portrait(w,h)?"portrait/":"")+id+".webp";
   }
-  // A fixed stage for each location. Preserve the horizontal field of view and
-  // spread the same rows over the taller illustrated floor on a phone.
-  function placeProjection(w,h) {
+  // One scale for both axes. Keep the roof and doorway in view and let the
+  // bottom of the open ground run offscreen when browser bars take up space.
+  function backdrop(w,h,imageWidth,imageHeight,anchor) {
+    const scale=Math.max(w/imageWidth,h/imageHeight);
+    const width=imageWidth*scale,height=imageHeight*scale;
+    return [(w-width)/2,(h-height)*anchor,width,height];
+  }
+  const horizon={park:.42,fountain:.43,river:.43,"middle-bridge":.40,clinic:.455,"furniture-shop":.45};
+  const venueAnchor=.07;
+  function placeProjection(w,h,place) {
     const tall=portrait(w,h);
     const width=tall?w:Math.min(w,h*1.5), height=tall?h:Math.min(h,width/1.5);
     const left=(w-width)/2, top=(h-height)/2;
-    const u=width/36, row=tall ? height*.038 : height/24;
-    const ox=left, oy=top+height*(tall?.415:12.5/24);
+    const u=width/36, ox=left;
+    let row=height/24,oy=top+12.5*row;
+    const [first,last]=place?.floor || [1,9];
+    if(tall) {
+      // The venues are painted on 1:2 sheets. Anchor the first playable row
+      // near the shop threshold, and keep the nearest row above the dock.
+      const [,sky,,artHeight]=backdrop(width,height,1,2,venueAnchor);
+      const rear=Math.min(height*.68,Math.max(height*.445,sky+artHeight*(horizon[place?.id]??.48)));
+      // The last half-cell includes the joystick's fractional travel. Leave
+      // only a shadow margin. Tap and joystick still use the server's grid.
+      row=(height-6-rear)/(last-first+.5);
+      oy=rear-(first+.5)*row;
+    }
     return {
       u,v:row/2,ox,oy,reference:null,stage:{left,top,width,height,tall},
       project(x,y,z=0) {return [ox+(x+3.5)*u, oy+y*row-z*u];},
-      at(px,py) {return [Math.floor((px-ox)/u-3.5), Math.floor((py-oy)/row)];}
+      at(px,py) {
+        const y=Math.floor((py-oy)/row);
+        return [Math.floor((px-ox)/u-3.5), tall?Math.min(last,y):y];
+      }
     };
   }
   function placeArt(ctx,picture,{left,top,width,height,tall}) {
-    // Fit tablet and compact phone ratios by adjusting the open floor, keeping
-    // furniture, rooftops and small foreground props at their painted proportions.
     if (!tall) return ctx.drawImage(picture,left,top,width,height);
-    const w=picture.width, h=picture.height;
-    const unit=Math.min(width*h/w, height/.77);
-    const skyline=.38, border=.16, a=unit*skyline, b=unit*border;
-    ctx.drawImage(picture,0,0,w,h*skyline,0,0,width,a);
-    ctx.drawImage(picture,0,h*skyline,w,h*(1-skyline-border),0,a-.5,width,height-a-b+1);
-    ctx.drawImage(picture,0,h*(1-border),w,h*border,0,height-b,width,b);
+    ctx.drawImage(picture,...backdrop(width,height,picture.width,picture.height,venueAnchor));
   }
   // Inverse of the painted floor axes, also for steering diagonally.
   function steer(room,x,y) {
@@ -78,7 +92,7 @@
     return [vx/len,vy/len];
   }
   function yard(ctx,image,width,height,g) {
-    ctx.drawImage(image,0,0,width,height);
+    ctx.drawImage(image,...backdrop(width,height,image.width,image.height,.18));
     const k=g.u/g.reference.unit;
     ctx.save();
     ctx.translate(g.ox-452*k,g.oy-300*k);
@@ -89,46 +103,60 @@
     g.garden=true;
   }
 
-  // The rest poses are attached to actual furniture bounds, including moved pieces.
-  function rest(ctx,box,point,p,Walk,opt,g,colors) {
-    const sleep=point.kind==="sleep";
-    const w=box.right-box.left, h=box.bottom-box.top;
-    const profile=(!p.avatar_style || p.avatar_style==="profile") && opt.images?.get(p.avatar_images?.front);
-    const pose=Walk.pose("front",.25,0);
+  // Normalised anchors follow the actual cushion, pillow and foreground
+  // silhouettes in the knitted atlas. Draw the doll at the furniture's depth.
+  function rest(ctx,box,item,p,Walk,opt,colors) {
+    const bed=item.type==="bed", rear=item.rotation>=2, mirror=!!(item.rotation%2);
+    const w=box.right-box.left,h=box.bottom-box.top;
+    const pose=Walk.pose(!bed&&rear?"back":"front",.25,0);
+    const X=f=>(mirror?1-f:f)*w;
+    const profile=(!p.avatar_style || p.avatar_style==="profile") && opt.images?.get(p.avatar_images?.[pose.view]);
     ctx.save();
     ctx.translate(box.left,box.top);
-    if(!sleep) {
-      // Hip on the cushion, lower legs hanging over its front edge, toes tipped up.
-      const size=Math.min(w*.83,h*.96);
-      ctx.translate(w*.50,h*.60);
-      ctx.fillStyle="#52311f50";
-      ctx.beginPath();ctx.ellipse(0,0,size*.29,size*.06,-.19,0,Math.PI*2);ctx.fill();
-      pose.weight=1;
-      pose.sitting=true;
-      for(const leg of pose.legs) {
-        leg.kneeX=leg.sign*19+21; leg.kneeY=-35;
-        leg.x=leg.sign*21+24; leg.y=-14-leg.sign*4;
-        leg.pitch=-.30; leg.arm=0;
-      }
-      ctx.rotate(-.065);
-      Walk.draw(ctx,p,pose,0,size*.166,size,opt.artImages,profile,colors);
+    if(!bed) {
+      const size=Math.min(w*.65,h*.78);
+      const x=X(rear?.51:.48);
+      ctx.fillStyle="#513c4942";
+      ctx.beginPath();ctx.ellipse(x,h*.608,size*.32,size*.063,mirror?.18:-.18,0,Math.PI*2);ctx.fill();
+      pose.sitting=!rear;
+      Walk.draw(ctx,p,pose,x,h*(rear?.70:.785),size,opt.artImages,profile,colors);
     } else {
-      // Pillow at the headboard, body foreshortened down the bed's diagonal.
-      const size=Math.min(w*.71,h*.85);
-      ctx.save();ctx.translate(w*.32,h*.30);
-      ctx.rotate(-.99);
-      ctx.scale(1,.87);
+      const size=Math.min(w*.69,h*.66);
       pose.sleeping=true;
-      Walk.draw(ctx,p,pose,0,size*.705,size,opt.artImages,profile,colors);
+      ctx.save();
+      ctx.translate(X(rear?.57:.318),h*(rear?.21:.285));
+      ctx.rotate((mirror?-1:1)*(rear?1.02:-.91));
+      // Hide the part inside the quilt even where its far edge is transparent.
+      ctx.beginPath();ctx.rect(-size/2,-size*.34,size,size*.66);ctx.clip();
+      Walk.draw(ctx,p,pose,0,size*.73,size,opt.artImages,profile,colors);
       ctx.restore();
-      // Mask the lower body with the front of the actual bed, at any position.
-      if(typeof DollTownInterior!=="undefined"){
-        ctx.beginPath();ctx.moveTo(.07*w,.64*h);
-        ctx.quadraticCurveTo(.34*w,.36*h,.58*w,.30*h);
-        ctx.lineTo(w,.48*h);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
-        const bed=(opt.roomItems||[]).find(i=>i.id===point.itemId);
-        DollTownInterior.drawSprite(ctx,opt.artImages,bed?.rotation>=2?"bed-back":"bed",0,0,w,h,!!(bed?.rotation%2));
+    }
+    // Repaint just the quilt, headboard or near armrest over the matching
+    // part of the pose. A flipped piece has the same mask in local space.
+    if(typeof DollTownInterior!=="undefined"){
+      if(mirror){ctx.translate(w,0);ctx.scale(-1,1)}
+      ctx.beginPath();
+      if(bed&&!rear) {
+        ctx.moveTo(0,.68*h);
+        ctx.bezierCurveTo(.21*w,.54*h,.40*w,.283*h,.645*w,.304*h);
+        ctx.lineTo(w,.56*h);
+      } else if(bed) {
+        ctx.moveTo(0,.41*h);
+        ctx.quadraticCurveTo(.22*w,.20*h,.474*w,.20*h);
+        ctx.lineTo(.50*w,.16*h);
+        ctx.bezierCurveTo(.56*w,.065*h,.72*w,.066*h,.82*w,.08*h);
+        ctx.lineTo(w,.05*h);
+      } else if(rear) {
+        ctx.moveTo(0,.48*h);ctx.lineTo(.22*w,.27*h);
+        ctx.quadraticCurveTo(.34*w,.11*h,.66*w,.077*h);
+        ctx.lineTo(w,.24*h);
+      } else {
+        ctx.moveTo(0,.36*h);ctx.lineTo(.27*w,.55*h);
+        ctx.lineTo(.36*w,.685*h);ctx.lineTo(.37*w,h);
+        ctx.lineTo(w,h);
       }
+      ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
+      DollTownInterior.drawSprite(ctx,opt.artImages,item.type+(rear?"-back":""),0,0,w,h);
     }
     ctx.restore();
   }

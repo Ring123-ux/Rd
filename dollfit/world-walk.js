@@ -133,6 +133,25 @@
     dyes.set(key,tile);
     return tile;
   }
+  // The atlas has only one lifted rear boot. Make its partner once, below
+  // each doll's hem. The hair, hat, jacket and ribbons never swap sides.
+  // [first row of stride, horizontal seam centre] in the 176px motion cells.
+  const rearSeams = [[135,85],[137,87],[140,88.5],[127,91.5]];
+  const rearSteps = new WeakMap();
+  function oppositeStride(source,sx,sy,cell,col) {
+    let steps=rearSteps.get(source);
+    if(!steps) rearSteps.set(source,steps=[]);
+    if(steps[col])return steps[col];
+    const [line,centre]=rearSeams[col], cut=Math.round(cell*line/176);
+    const tile=document.createElement("canvas");
+    tile.width=tile.height=cell;
+    const c=tile.getContext("2d");
+    c.drawImage(source,sx,sy,cell,cut,0,0,cell,cut);
+    c.translate(Math.round(2*centre*cell/176),0);
+    c.scale(-1,1);
+    c.drawImage(source,sx,sy+cut,cell,cell-cut,0,cut,cell,cell-cut);
+    return steps[col]=tile;
+  }
   function sparkles(ctx,name,t,size) {
     for(let i=0;i<6;i++) {
       const u=(t-310-i*126)/700;
@@ -164,7 +183,7 @@
     if(!source && !profile)return;
     const col=columns[p.kind]??columns[p.avatar_style]??(p.hair==="cream"?2:p.hair==="black"?1:0);
     const action=!p.moving && !state.sleeping && !state.sitting && p.acting?.age<duration && p.acting;
-    const flip=!action && (state.view==="left" || (key==="away" && Math.round(state.phase*4)===2));
+    const flip=!action && state.view==="left";
     ctx.save();
     ctx.translate(x,y);
     if(action && !action.reduced) {
@@ -187,9 +206,12 @@
       if(flip)ctx.scale(-1,1);
       const cell=(source.naturalWidth||source.width)/4;
       const sx=col*cell,sy=key?atlas.rows.indexOf(key)*cell:0;
-      if(/^#[\da-f]{6}$/i.test(p.swatch)&&typeof document!=="undefined")
-        ctx.drawImage(dye(source,sx,sy,cell,p.swatch),-size/2,-size,size,size);
-      else ctx.drawImage(source,sx,sy,cell,cell,-size/2,-size,size,size);
+      const tinted=/^#[\da-f]{6}$/i.test(p.swatch)&&typeof document!=="undefined";
+      const sheet=tinted?dye(source,sx,sy,cell,p.swatch):source;
+      const tx=tinted?0:sx,ty=tinted?0:sy;
+      if(key==="away" && Math.round(state.phase*4)===2 && typeof document!=="undefined")
+        ctx.drawImage(oppositeStride(sheet,tx,ty,cell,col),-size/2,-size,size,size);
+      else ctx.drawImage(sheet,tx,ty,cell,cell,-size/2,-size,size,size);
     }
     ctx.restore();
   }

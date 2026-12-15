@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi.testclient import TestClient
 from PIL import Image,ImageDraw
 from test_cloud import account,client,cloud,auth,profile,send
-from test_world import join,command,settings
+from test_world import join,command,settings,make_friends
 from runtime import world_room as room,world_avatar as avatar
 
 def test_nickname_entry_persists_and_never_takes_over_existing_name(client):
@@ -44,10 +44,11 @@ def test_layout_revision_collisions_and_owner_permissions(client):
     bad={**value,'items':[dict(i) for i in value['items']]}
     bad['items'][0].update(x=11,y=14)
     assert command(client,token,'room-save',layout=bad,revision=1).status_code==400
-    settings(client,access='public')
+    settings(client,access='friends')
     with TestClient(cloud.app) as other:
-        account(other);ot,_=join(other)
-        command(other,ot,'enter',room='home:'+a['id'])
+        guest=account(other);ot,_=join(other)
+        make_friends(client,a,other,guest)
+        assert command(other,ot,'enter',room='home:'+a['id']).is_success
         assert command(other,ot,'room-save',layout=value,revision=1).status_code==403
 
 def test_layout_rugs_can_overlap_but_solid_furniture_and_doors_cannot():
@@ -59,9 +60,21 @@ def test_layout_rugs_can_overlap_but_solid_furniture_and_doors_cannot():
     with pytest.raises(ValueError):room.validate(value)
     with pytest.raises(ValueError):room.validate({'items':[],'floor':'not-a-floor','wall':'cream'})
 
+def test_layers_allow_tabletop_items_but_reject_stacked_objects_and_blocked_doors():
+    import pytest
+    layout = room.default()
+    lamp = next(i for i in layout['items'] if i['type']=='tablelamp')
+    assert room.validate(layout) == layout
+    for item in (dict(lamp,id='second'),dict(lamp,id='in-bed',x=2,y=4),
+                 dict(lamp,type='plant',x=18,y=18,id='door')):
+        with pytest.raises(ValueError):
+            room.validate(dict(layout,items=layout['items']+[item]))
+
 def test_existing_home_can_save_furniture_on_the_expanded_floor(client):
     account(client)
-    token, state = join(client)
+    token = secrets.token_hex(16)
+    state = command(client,token,'join',edition='village',entry='floor').json()
+    assert send(client,'social/world/life',dict(action='buy',item='plant',shop='furniture-shop')).is_success
     old = state['visiting']['room_layout']
     plant = dict(id='new-corner', type='plant', x=room.WIDTH-2, y=room.HEIGHT-2,
                  rotation=0, tone='sage')

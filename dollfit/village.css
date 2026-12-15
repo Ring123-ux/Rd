@@ -127,6 +127,21 @@ dialog.moment-zoom{padding:8px;background:#fffaf3;text-align:center}
  #dolls.paper{padding:12px}
  #game .painted>div{width:100%}
 }
+@media(max-width:760px) and (orientation:portrait){
+ /* Keep all eleven map pins on the original 1:2 image. Measure the space
+    between the actual bars, including the phone's bottom safe area. */
+ #game .painted{container-type:size}
+ #game #stops{width:min(100cqw,50cqh);height:min(200cqw,100cqh)}
+ #game #stops:before,#game #stops:after{background-size:contain}
+ /* The garden door is 32% down a 441×885 painting. Keep the floor,
+    walker and plots in a shared plane that starts at the same doorstep. */
+ #game #backyard{--yard-w:min(100cqw,78cqh)}
+ #backyard:before{content:"";position:absolute;inset:0;margin:auto;width:var(--yard-w);background:url(assets/places/portrait/backyard.webp?v=knit1) center top/cover no-repeat}
+ #game #garden-ground{
+   align-self:end;width:var(--yard-w);background:none;box-shadow:none;
+   height:min(100cqh,calc((100cqh - var(--yard-w) * 885 / 441 * .32) / .68))
+ }
+}
 @media(orientation:landscape) and (max-height:570px){
  #game .painted>div{width:min(88vw,440px)}
  #game #stops button{font-size:11px;padding:3px 7px;min-height:22px}

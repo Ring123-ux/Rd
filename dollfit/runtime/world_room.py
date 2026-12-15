@@ -168,8 +168,16 @@ def legacy_default():
                      for i,(t,x,y) in enumerate(entries)],'wall':'cream','floor':'oak'}
 
 
+STARTER = {'desk': (14, 1), 'wardrobe': (21, 1), 'sofa': (5, 12),
+           'tablelamp': (1, 7), 'stool': (16, 5), 'fern': (25, 6)}
+
+
 def default():
-    return {'items': [dict(item) for item in REFERENCE['items']], 'wall': 'cream', 'floor': 'oak'}
+    items = [dict(item) for item in REFERENCE['items']]
+    for item in items:
+        if item['type'] in STARTER:
+            item['x'], item['y'] = STARTER[item['type']]
+    return {'items': items, 'wall': 'cream', 'floor': 'oak'}
 
 
 def dimensions(item):
@@ -198,6 +206,10 @@ def validate(value,occupied=()):
     items=value.get('items')
     if not isinstance(items,list) or len(items)>40:raise ValueError('房间最多摆放40件家具。')
     result={'items':[],'wall':value['wall'],'floor':value['floor']};ids=set();cells=set()
+    layers = {'wall':set(), 'rug':set(), 'object':set(), 'floor':cells}
+    surfaces = set()
+    reserved = set(occupied) | {tuple(REFERENCE['door'])}
+    reserved.update((ENTRY[0],y) for y in range(ENTRY[1],HEIGHT-1))
     for item in items:
         if not isinstance(item,dict) or set(item)!= {'id','type','x','y','rotation','tone'}:raise ValueError('家具记录无效。')
         identifier=item['id']
@@ -209,12 +221,27 @@ def validate(value,occupied=()):
         if CATALOG[item['type']].get('mount')=='wall' and ((item['y']==1 and item['x']<9 and item['x']+w>5) or (item['x']==1 and item['y']<9 and item['y']+h>5)):raise ValueError('窗户前不能悬挂装饰，请移到完整墙面。')
         if item['x']<1 or item['y']<1 or item['x']+w>=WIDTH or item['y']+h>=HEIGHT:raise ValueError('家具超出了房间地板。')
         ids.add(identifier)
-        if CATALOG[item['type']]['solid']:
-            covered={(x,y) for x in range(item['x'],item['x']+w) for y in range(item['y'],item['y']+h) if covers(item,x,y)}
-            if covered&cells:raise ValueError('家具不能互相重叠；地毯可以铺在家具下。')
-            if covered&({(ENTRY[0], y) for y in range(ENTRY[1], HEIGHT-1)}|set(occupied)):raise ValueError('请留出人物、入户点与门前的通道。')
-            cells|=covered
+        spec = CATALOG[item['type']]
+        covered={(x,y) for x in range(item['x'],item['x']+w) for y in range(item['y'],item['y']+h) if covers(item,x,y)}
+        if spec.get('mount') == 'wall':
+            layer = 'wall'
+        elif not spec['height']:
+            layer = 'rug'
+        elif spec.get('small'):
+            layer = 'object'
+        else:
+            layer = 'floor'
+        if covered & layers[layer]:
+            raise ValueError('这里已经有一件同层的家具了，请换个位置。')
+        if layer == 'floor':
+            if covered & reserved:
+                raise ValueError('请留出人物、入户点与门前的通道。')
+            if spec.get('surface'):
+                surfaces.update(covered)
+        layers[layer].update(covered)
         result['items'].append(dict(item))
+    if layers['object'] & (cells-surfaces):
+        raise ValueError('小摆件请放到空地或桌面上。')
     reachable={ENTRY};queue=deque([ENTRY])
     while queue:
         x,y=queue.popleft()
@@ -229,4 +256,8 @@ def validate(value,occupied=()):
 
 def load(row):
     layout = json.loads(row['layout']) if row['layout'] else None
-    return default() if layout is None or layout == legacy_default() else layout
+    if layout is None or layout == legacy_default():
+        return default()
+    if layout['items'] == REFERENCE['items']:
+        layout['items'] = default()['items']
+    return layout

@@ -21,15 +21,6 @@
     if (flip) ctx.restore();
     return true;
   }
-  function paintedSize(type,geometry) {
-    const ref=geometry.reference;
-    const base=ref.items.find(i=>i.type===type);
-    if(!base)return null;
-    const outline=ref.outlines[base.id],k=geometry.u/ref.unit;
-    return [0,1].map(axis=>{
-      const v=outline.map(p=>p[axis]);return (Math.max(...v)-Math.min(...v))*k;
-    });
-  }
   function furniture(ctx, i, geometry, images, x, y, lift, width, depth) {
     if(["rose","tulip","iris","daisy"].includes(i.type) && typeof TownFlowers!=="undefined"){
       const s=geometry.u*5;
@@ -45,11 +36,12 @@
     const maxWidth=u*(width+depth)*factor*.83;
     const maxHeight=u*(floor?(width+depth)*.78:spec.height*factor+(width+depth)*.36);
     const front=Atlas.frames[i.type];
-    const scale=Math.min(maxWidth/front[3],maxHeight/front[4]);
-    const [w,h]=paintedSize(i.type,geometry)||[front[3]*scale,front[4]*scale];
-    const left=x-w/2, top=y-(floor?h/2:h)+u*(floor||wall?0:(width+depth)*.21)-lift*u;
-    const drawn = drawSprite(ctx,images,appearance,left,top,w,h,i.rotation%2===1);
-    return drawn ? { left, top, right:left+w, bottom:top+h } : null;
+    const scale=Room.widths[i.type] ? u*Room.widths[i.type]/geometry.reference.unit/front[3]
+      : Math.min(maxWidth/front[3],maxHeight/front[4]);
+    const w=front[3]*scale,h=front[4]*scale;
+    const left=x-w/2, top=y-(floor?h/2:h)+u*(floor||wall||lift?0:(width+depth)*.21)-lift*u;
+    drawSprite(ctx,images,appearance,left,top,w,h,i.rotation%2===1);
+    return { left, top, right:left+w, bottom:top+h };
   }
   function thumbnail(type) {
     const [file,x,y,w,h] = Atlas.frames[type] || [];
@@ -99,16 +91,6 @@
     tint(ctx,art,[[455,299],[835,516],[409,770],[26,568]],floors[layout.floor]);
     return true;
   }
-  function originalFurniture(ctx,item,g,images) {
-    const original = g.reference.items.find(entry => entry.id === item.id);
-    if (!original || !["type","x","y","rotation","tone"].every(k=>original[k]===item[k])) return null;
-    const outline=g.reference.outlines[item.id], art=artwork(g);
-    const xs=outline.map(point=>point[0]), ys=outline.map(point=>point[1]);
-    const box = {left:art.left+Math.min(...xs)*art.scale, top:art.top+Math.min(...ys)*art.scale,
-      right:art.left+Math.max(...xs)*art.scale, bottom:art.top+Math.max(...ys)*art.scale};
-    drawSprite(ctx,images,item.type,box.left,box.top,box.right-box.left,box.bottom-box.top);
-    return box;
-  }
   function foreground(ctx,g,images) {
     const room=images?.get(url("room-clean"));
     if(!room)return;
@@ -118,5 +100,5 @@
       ctx.drawImage(room,art.left,art.top,art.width,art.height);ctx.restore();
     }
   }
-  return { drawSprite, required, shell, furniture, originalFurniture, foreground, thumbnail };
+  return { drawSprite, required, shell, furniture, foreground, thumbnail };
 });

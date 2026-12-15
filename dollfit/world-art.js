@@ -21,27 +21,10 @@
   }
   function support(l, i) {
     if (!Room.catalog[i.type].small) return null;
-    const x = i.x + 0.5,
-      y = i.y + 0.5;
-    return l.items
-      .filter((p) => {
-        const [w, h] = Room.dimensions(p);
-        return (
-          p.id !== i.id &&
-          Room.catalog[p.type].surface &&
-          x >= p.x &&
-          x < p.x + w &&
-          y >= p.y &&
-          y < p.y + h
-        );
-      })
-      .sort(
-        (a, b) => Room.catalog[b.type].surface - Room.catalog[a.type].surface,
-      )[0];
+    // The tabletop extends over the rounded corners of its smaller foot.
+    return l.items.find(p=>Room.supports(p,i));
   }
   function furniture(ctx, i, l, g, images) {
-    const original = Interior.originalFurniture(ctx,i,g,images);
-    if (original) return original;
     const [w, h] = Room.dimensions(i),
       wall = Room.catalog[i.type].mount === "wall",
       p = support(l, i),
@@ -79,9 +62,11 @@
     ctx.translate(x, y);
     ctx.scale(Math.max(0.1, rx), Math.max(0.1, ry));
     const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gradient.addColorStop(0, "rgba(65,73,48,.18)");
-    gradient.addColorStop(1, "rgba(65,73,48,0)");
-    ctx.fillStyle = gradient;
+    if(gradient) {
+      gradient.addColorStop(0, "rgba(65,73,48,.18)");
+      gradient.addColorStop(1, "rgba(65,73,48,0)");
+      ctx.fillStyle = gradient;
+    }
     ctx.beginPath();
     ctx.arc(0, 0, 1, 0, Math.PI * 2);
     ctx.fill();

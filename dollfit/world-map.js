@@ -54,8 +54,9 @@
     function resident(s, animal=false) {
       const p = places.get(s.room);
       if (!p || (animal && !p.animal)) return null;
+      const x=animal?21:6,y=animal?7:3;
       return {kind:animal?"animal":"host",placeId:p.id,title:animal?"抚摸":p.action,
-        x:animal?18:10,y:animal?7:2,rect:animal?[18,7,1,1]:[10,2,1,1]};
+        x,y,rect:[x,y,1,1]};
     }
     function response(p, animal=false) {
       if (animal) return p.animal.reply;
@@ -209,7 +210,7 @@
         )[0];
     }
     function projection(s, width, height, view) {
-      if (places.has(s.room)) return Stage.placeProjection(width,height);
+      if (places.has(s.room)) return Stage.placeProjection(width,height,places.get(s.room));
       return Camera.projection(s, width, height, s.room==="city"?view:Camera.initial(s));
     }
     const walkers = new WeakMap();
@@ -221,8 +222,8 @@
         city = s.room === "city",
         place = places.get(s.room),
         actorHeight = place
-          ? Math.min(height*.31,Math.max(74, Math.min(185, u*(g.stage.tall?9.4:6.1))))
-          : Math.max(77,Math.min(height*.28,u*9.8)),
+          ? .93*Math.min(height*.31,Math.max(74, Math.min(185, u*(g.stage.tall?9.4:6.1))))
+          : Math.min(height*.28,u*9.1),
         home = !city && !place,
         room = home && Room.withReference(
           opt.layout ||
@@ -303,6 +304,10 @@
       function furnishing(item) {
         const rendered = Art.furniture(ctx,item,room,g,opt.artImages);
         if (rendered) hits.push({ ...rendered, itemId:item.id });
+        if(rendered && opt.rest?.itemId===item.id) {
+          const sleeper=s.players?.find(p=>p.user?.id===opt.myId);
+          if(sleeper)Stage.rest(ctx,rendered,item,sleeper,Walk,opt,colors[sleeper.outfit]||colors.rose);
+        }
         if (opt.selected === item.id)
           plane(item.x,item.y,...Room.dimensions(item),.03,"#a6668344","#a66683");
       }
@@ -319,7 +324,7 @@
           const flutter=info.art==="butterfly";
           const [cx,cy]=g.project(point.x+.5,point.y+.5);
           const x=cx,y=animal?cy:cy-u*wave*.15*Math.abs(Math.sin(age*8));
-          const h=animal?Math.max(36,actorHeight*(flutter?.35:.49)):actorHeight*.93;
+          const h=animal?Math.max(36,actorHeight*(flutter?.35:.49)/.93):actorHeight;
           const w=h*(sprite?.width||.7)/(sprite?.height||1);
           entities.push({depth:point.y,paint() {
             disc(x,cy,w*.38,h*.053,"#5f382534");
@@ -483,13 +488,8 @@
           },
         });
       for (const p of city ? [] : s.players || []) {
-        if (home && opt.rest && p.user?.id===opt.myId) {
-          entities.push({depth:Infinity,paint(){
-            const box=hits.find(h=>h.itemId===opt.rest.itemId);
-            if(box) Stage.rest(ctx,box,opt.rest,p,Walk,{...opt,roomItems:room.items},g,colors[p.outfit]||colors.rose);
-          }});
-          continue;
-        }
+        // The resting player belongs to the seat/bed depth, behind nearer objects.
+        if (home && opt.rest && p.user?.id===opt.myId) continue;
         entities.push({
           depth: place ? (p.drawY ?? p.y) + .1 : (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
           paint() {
@@ -517,8 +517,9 @@
         });
       }
       const self = (s.players || []).find((p) => p.user?.id === opt.myId);
+      // No standing sprite to uncover while resting or arranging furniture.
       const foot =
-        self &&
+        self && !opt.rest && !opt.layout &&
         g.project((self.drawX ?? self.x) + 0.5, (self.drawY ?? self.y) + 0.5);
       const selfDepth =
         self && (self.drawX ?? self.x) + (self.drawY ?? self.y) + 1.5;
@@ -541,7 +542,7 @@
             behind =
               foot[0] + u * 0.7 > left &&
               foot[0] - u * 0.7 < right &&
-              foot[1] > top &&
+              foot[1] > top + actorHeight*.12 &&
               foot[1] - u * 2.8 < bottom;
           }
           if (behind) {

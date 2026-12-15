@@ -22,7 +22,7 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
    goal=stick=null;keys.set(key,vector);
  }
  function destination(a,b){
-   stop();goal=[clamp(a,.077,.93),clamp(b,.292,.791)];
+   stop();goal=[clamp(a,.077,.93),clamp(b,.292,.98)];
  }
  ground.addEventListener("click",e=>{
    if(e.target.closest("button"))return;
@@ -47,7 +47,7 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
    const ox=x,oy=y;
    if(len>.01){
      x=clamp(x+vx/len*distance/w,.077,.93);
-     y=clamp(y+vy/len*distance/h,.292,.791);
+     y=clamp(y+vy/len*distance/h,.292,.98);
      face=Math.abs(vx)>Math.abs(vy)?(vx>0?"right":"left"):(vy>0?"down":"up");
    }
    if(goal&&len<=distance+.01)goal=null;
@@ -68,6 +68,7 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
      canvas.style.width=canvas.style.height=side+"px";
    }
    canvas.style.left=x*100+"%";canvas.style.top=y*100+"%";
+   ground.querySelector(".garden-tip").hidden=y>.84;
    canvas.style.zIndex=String(Math.round(y*100));
    const ctx=canvas.getContext("2d");
    ctx.setTransform(pixels/side,0,0,pixels/side,0,0);

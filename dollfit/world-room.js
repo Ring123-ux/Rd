@@ -338,14 +338,23 @@
   ];
   for (const [type,name] of Object.entries({rose:"蔷薇",daisy:"小雏菊",tulip:"郁金香",iris:"鸢尾"}))
     catalog[type]={name,w:2,h:2,height:3,solid:true,category:"green"};
+  // Place the new knitted pieces on real cells. Keep the lamp on the
+  // nightstand, the stool in front of the desk and the wardrobe clear.
+  const starter = {desk:[14,1],wardrobe:[21,1],sofa:[5,12],tablelamp:[1,7],stool:[16,5],fern:[25,6]};
   function initial() {
     return {
-      items: reference.items.map(item=>({...item})),
+      items: reference.items.map(item=>{
+        const [x,y]=starter[item.type]||[item.x,item.y];
+        return {...item,x,y};
+      }),
       wall:"cream",
       floor:"oak",
     };
   }
   function withReference(l) {
+    if(l?.items.length===reference.items.length && l.items.every((item,index)=>
+      Object.keys(reference.items[index]).every(k=>item[k]===reference.items[index][k])))
+      return {...l,items:initial().items};
     if (l?.wall === "cream" && l.floor === "oak" && l.items.length === defaults.length &&
       l.items.every((item, index) => {
         const [type,x,y] = defaults[index];
@@ -366,13 +375,53 @@
     return true;
   }
   function blocked(layout, x, y) {
-    return layout.items.some((i) => {
-      const [w, h] = dimensions(i);
-      return (
-        catalog[i.type].solid &&
-        covers(i,x,y)
-      );
+    return layout.items.some(i=>catalog[i.type].solid && covers(i,x,y));
+  }
+  // Widths in illustration units. Use the same contact areas for placement
+  // and for drawing both starter pieces and inventory copies.
+  const widths={bed:164,wardrobe:120,bookcase:102,desk:107,sofa:153,rug:173,
+    nightstand:60,tablelamp:34,roundtable:106,stool:42,fern:73};
+  function contact(i) {
+    const [w,h]=dimensions(i), spec=catalog[i.type];
+    const {axisX:[ax,ay],axisY:[bx,by]}=reference;
+    const x=i.x+w/2-1, y=i.y+h/2-1;
+    return {x:reference.origin[0]+x*ax+y*bx,y:reference.origin[1]+x*ay+y*by,
+      width:widths[i.type] || (spec.small?34:(w+h)*23),
+      depth:w*ay+h*by};
+  }
+  function layer(i) {
+    const s=catalog[i.type];
+    return s.mount==="wall"?"wall":!s.height?"rug":s.small?"object":"floor";
+  }
+  function supports(parent,item) {
+    if(!catalog[parent.type].surface || !catalog[item.type].small)return false;
+    const [w,h]=dimensions(parent);
+    return item.x>=parent.x && item.x<parent.x+w && item.y>=parent.y && item.y<parent.y+h;
+  }
+  function reposition(layout,item,change,occupied=[]) {
+    const next={...item,...change}, h=dimensions(item)[1];
+    const moved=layout.items.map(child=>{
+      if(child.id===item.id)return next;
+      if(!supports(item,child))return child;
+      const dx=child.x-item.x,dy=child.y-item.y;
+      const rot=next.rotation!==item.rotation;
+      return {...child,x:next.x+(rot?h-1-dy:dx),y:next.y+(rot?dx:dy)};
     });
+    const result={...layout,items:moved};
+    return moved.every((entry,i)=>entry===layout.items[i]||fits(result,entry,occupied)) ? result : null;
+  }
+  function conflict(a,b) {
+    const la=layer(a),lb=layer(b);
+    if(la!==lb && (la==="wall"||lb==="wall"||la==="rug"||lb==="rug"||
+      catalog[a.type].surface||catalog[b.type].surface))return false;
+    const [w,h]=dimensions(a),[u,v]=dimensions(b);
+    for(let x=Math.max(a.x,b.x);x<Math.min(a.x+w,b.x+u);x++)
+      for(let y=Math.max(a.y,b.y);y<Math.min(a.y+h,b.y+v);y++)
+        if(covers(a,x,y)&&covers(b,x,y))return true;
+    if(la!==lb || la==="rug")return false;
+    const p=contact(a),q=contact(b);
+    return Math.hypot((p.x-q.x)/((p.width+q.width)*.48),
+      (p.y-q.y)/((p.depth+q.depth)*.42))<1;
   }
   function fits(layout, item, occupied = []) {
     const [w, h] = dimensions(item);
@@ -386,18 +435,15 @@
         (item.x === 1 && item.y < 9 && item.y + h > 5))
     )
       return false;
+    if(layout.items.some(i=>i.id!==item.id && conflict(item,i)))return false;
     if (!catalog[item.type].solid) return true;
     for (let x = item.x; x < item.x + w; x++)
       for (let y = item.y; y < item.y + h; y++) {
         if(!covers(item,x,y))continue;
         if (
           (x === entry[0] && y >= entry[1]) ||
-          occupied.some((p) => p[0] === x && p[1] === y) ||
-          blocked(
-            { ...layout, items: layout.items.filter((i) => i.id !== item.id) },
-            x,
-            y,
-          )
+          (x===reference.door[0] && y===reference.door[1]) ||
+          occupied.some((p) => p[0] === x && p[1] === y)
         )
           return false;
       }
@@ -405,17 +451,26 @@
   }
   function place(layout, item, occupied = []) {
     const wall = catalog[item.type].mount === "wall";
-    for (let y = wall ? 1 : 2; y < height - 2; y++)
-      for (let x = wall ? 1 : 2; x < width - 2; x++) {
+    let best=null,clearance=-Infinity;
+    const peers=layout.items.filter(i=>layer(i)===layer(item)).map(contact);
+    for (let y = 1; y < height - 1; y++)
+      for (let x = 1; x < width - 1; x++) {
         const p = {
           ...item,
           x,
           y,
           rotation: wall ? (y === 1 ? 0 : 3) : item.rotation,
         };
-        if (fits(layout, p, occupied)) return p;
+        if (!fits(layout,p,occupied))continue;
+        const c=contact(p);
+        // Prefer open space over the first legal cell behind another item.
+        const gap=Math.min(100,...peers.map(q=>Math.hypot(c.x-q.x,(c.y-q.y)*1.15)-(c.width+q.width)/2));
+        // Keep new pieces away from the foreground porch and railing.
+        const left=c.x-c.width/2;
+        const score=gap-Math.hypot(x-14,y-9)*2-(left<185?150:0);
+        if(score>clearance){best=p;clearance=score}
       }
-    return null;
+    return best;
   }
   // Distances use grid cells at the feet, identical to the server check.
   function distance(item, x, y) {
@@ -452,7 +507,7 @@
     catalog,
     initial,
     withReference,
-    dimensions, covers,
+    dimensions, covers, widths, supports, reposition,
     blocked,
     fits,
     place,

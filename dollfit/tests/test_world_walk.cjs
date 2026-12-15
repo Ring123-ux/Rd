@@ -93,6 +93,34 @@ test("knees bend, the advancing boot rolls to land and arms oppose each leg",()=
   assert.ok(Walk.pose("right",.375,1).legs[1].pitch < 0);
 });
 
+test("rear gait mirrors only the boot region and never flips the character",()=>{
+  const poses=require("../world-felt-actors");
+  const draws=[],tiles=[],images=new Map([[poses.motion,{width:704}]]);
+  const original=global.document;
+  global.document={createElement(){
+    const ops=[];tiles.push(ops);
+    return {getContext:()=>({drawImage(...a){ops.push(a)},translate(){},scale(x){ops.push(x)}})};
+  }};
+  try{
+    const ctx={save(){},restore(){},translate(){},drawImage(...a){draws.push(a)},
+      scale(){assert.fail("whole doll reflected")}};
+    for(const kind of ["dress","overalls","mint","blue"]){
+      for(const phase of [0,.25,.5,.75,.5])
+        Walk.draw(ctx,{kind,moving:true},Walk.pose("back",phase,1),0,0,96,images);
+      const [head,flip,boots]=tiles.at(-1);
+      assert.ok(head[4]>120);
+      assert.equal(flip,-1);
+      assert.equal(head[4]+boots[4],176);
+      assert.equal(boots[2],head[2]+head[4]);
+      assert.equal(draws.at(-3)[0],draws.at(-1)[0]);
+    }
+    assert.equal(tiles.length,4);
+  }finally{
+    if(original===undefined)delete global.document;
+    else global.document=original;
+  }
+});
+
 test("walking uses the original speed even on a tall stage, stopping at a wall plants both shoes immediately",()=>{
   const step=Walk.create();
   step(player,"room",plain,100,10);

@@ -74,3 +74,23 @@ test("holding the stick against an edge stops the walk, reversing starts immedia
   const next=motion.advance(3248);
   assert.ok(next.x>wall.x && next.moving && !next.blocked);
 });
+
+test("mobile backdrops keep a single scale and the last walkable cell reaches the dock",()=>{
+  for(const [w,h] of [[320,446],[402,572],[390,722],[430,810],[390,850]]){
+    for(const p of town.places.filter(p=>Stage.atlas[p.id])){
+      const g=Stage.placeProjection(w,h,p),image={width:441,height:885},calls=[];
+      Stage.placeArt({drawImage(...args){calls.push(args)}},image,g.stage);
+      assert.equal(calls.length,1);
+      const [,left,top,width,height]=calls[0];
+      assert.ok(Math.abs(width/441-height/885)<1e-8);
+      assert.ok(left<=.01 && top<=.01 && left+width>=w-.01 && top+height>=h-.01);
+      const m=Motion.create({room:"place:"+p.id,x:14,y:5},(a,b)=>Stage.pace(g,a,b));
+      m.steer(0,1,1,0);
+      for(let t=0;t<6000;t+=16)m.advance(t);
+      const foot=m.position(), [,y]=g.project(foot.x+.5,foot.y+.5);
+      assert.ok(foot.blocked && !foot.moving,p.id);
+      assert.ok(y>h-24 && y<h-3,p.id+" "+(h-y));
+      assert.deepEqual(g.at(w/2,h-1),[14,p.floor[1]]);
+    }
+  }
+});

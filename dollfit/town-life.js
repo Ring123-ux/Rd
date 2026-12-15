@@ -167,15 +167,24 @@ window.TownLife=function(env){
    tray.replaceChildren(action,shelf);
  }
  function move(change){
-   const i=current(),next={...i,...change};
-   if(!DollRoom.fits(draft,next,occupied()))return toast("这里放不下，注意避开门口和人物");
-   Object.assign(i,next);paintTray();
+   const next=DollRoom.reposition(draft,current(),change,occupied());
+   if(!next)return toast("这里放不下，请避开家具、门口和人物");
+   draft=next;paintTray();
  }
  function tap(g,px,py){
    if(saving)return;
    const h=[...g.furnishings].reverse().find(i=>px>=i.left&&px<=i.right&&py>=i.top&&py<=i.bottom);
-   if(h&&h.itemId!==selected){selected=h.itemId;paintTray();return}
-   const item=current();if(!item)return toast("先点家具或从背包中选一件");
+   const item=current(),target=h&&draft.items.find(i=>i.id===h.itemId);
+   if(target&&target.id!==selected){
+     const spec=cat[target.type];
+     if(item&&cat[item.type].small&&spec.surface){
+       const [w,d]=DollRoom.dimensions(target);
+       return move({x:target.x+Math.floor(w/2),y:target.y+Math.floor(d/2)});
+     }
+     if(!item||spec.height){selected=target.id;paintTray();return}
+   }
+   if(!item)return toast("先点家具或从背包中选一件");
+   if(h?.itemId===selected){selected=null;paintTray();return}
    const [x,y]=g.at(px,py),[w,d]=DollRoom.dimensions(item);
    move({x:Math.round(x-(w-1)/2),y:Math.round(y-(d-1)/2)});
  }

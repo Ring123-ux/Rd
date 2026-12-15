@@ -39,6 +39,7 @@
     spritePending = new Set();
   const artImages = new Map(),
     artPending = new Set();
+  const artworkURL = url => url + "?v=knit1";
   function loadArtwork(url) {
     if (artImages.has(url) || artPending.has(url)) return;
     artPending.add(url);
@@ -47,7 +48,7 @@
     img.onerror = () => {
       if (needed().includes(url)) $("#art-retry").hidden=false;
     };
-    img.src = url+"?v=knit1";
+    img.src = artworkURL(url);
   }
   $("#art-retry").onclick=()=>{
     $("#art-retry").hidden=true;
@@ -949,7 +950,9 @@
     const info=p.host;
     const box=open(info.name,p.name+" · "+info.role);
     const row=node("div",undefined,"resident-card");
-    row.append(image(map.asset(info.art),info.name),node("p",info.line));
+    const portrait = map.asset(info.art);
+    // Use the exact sprite revision shown in the scene, even with an old browser cache.
+    row.append(image(artImages.get(portrait)?.src || artworkURL(portrait), info.name),node("p",info.line));
     box.append(row);
     controls(box,[[p.action, async()=>{
       $("#world-dialog").close();
