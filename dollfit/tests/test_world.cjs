@@ -177,9 +177,8 @@ async function page(signed = false, settings = {}) {
   };
   w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-joystick.js"), "utf8"));
-  w.eval(fs.readFileSync(path.join(root, "world-pets.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "friends.js"), "utf8"));
-  for(const script of ["village.js","town-life.js","town-feed.js","town-creatures.js","world.js"])w.eval(fs.readFileSync(path.join(root,script),"utf8"));
+  for(const script of ["village.js","town-life.js","town-feed.js","town-creatures.js","town-garden.js","world.js"])w.eval(fs.readFileSync(path.join(root,script),"utf8"));
   const settle = async () => {
     for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
   };
@@ -274,7 +273,40 @@ test("guest preview never enrolls users or claims fabricated online players", as
   }
 });
 
-test("logging in from an empty house resumes the private garden", async () => {
+test("garden uses a private local walker and two rows of three beds", async () => {
+  const p=await page(true);
+  try {
+    p.click("#join"); await p.settle();
+    p.click("#garden-door"); await p.settle();
+    const doc=p.w.document,ground=doc.querySelector("#garden-ground");
+    const plots=[...ground.querySelectorAll(".plot")];
+    assert.equal(plots.length,6);
+    assert.equal(new Set(plots.map(b=>b.style.top)).size,2);
+    for(const row of [plots.slice(0,3),plots.slice(3)]){
+      assert.equal(new Set(row.map(b=>b.style.top)).size,1);
+      assert.equal(new Set(row.map(b=>b.style.left)).size,3);
+    }
+    Object.defineProperties(ground,{clientWidth:{value:390},clientHeight:{value:710}});
+    const walker=doc.querySelector("#garden-walker");
+    walker.getContext=()=>({setTransform(){},clearRect(){},beginPath(){},ellipse(){},fill(){}});
+    const rendered=[];
+    p.w.DollWalk={...p.w.DollWalk,draw:(_,user)=>rendered.push(user.user.id)};
+    await p.advance(64);
+    const start=parseFloat(walker.style.left);
+    const key=type=>doc.body.dispatchEvent(new p.w.KeyboardEvent(type,{key:"ArrowRight",bubbles:true}));
+    key("keydown");await p.advance(280);key("keyup");
+    const end=parseFloat(walker.style.left);
+    assert.ok(end>start);
+    assert.equal(rendered.at(-1),owner);
+    await p.advance(100);
+    assert.equal(parseFloat(walker.style.left),end);
+    p.click("#back-house");await p.advance(64);
+    assert.equal(doc.querySelector("#backyard").hidden,true);
+    assert.equal(p.self().x,11);
+  }finally{p.close()}
+});
+
+test("logging in from home resumes the private garden", async () => {
   const p = await page();
   try {
     p.click("#preview");await p.settle();

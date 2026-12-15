@@ -1,53 +1,30 @@
 "use strict";
 window.TownFlowers=(()=>{
- const colors={rose:"#cd5362",daisy:"#fff9e8",iris:"#8866bc",tulip:"#f58b55"};
- function draw(c,type,stage,x,y,size,pot=false) {
-   c.save();c.translate(x,y);c.scale(size/100,size/100);
-   const ellipse=(x,y,w,h,col,angle=0)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,angle,0,Math.PI*2);c.fill()};
-   const bottom=pot?70:74;
-   ellipse(50,91,28,5,"#452c2936");
-   if(pot){
-     c.fillStyle="#bf7651";c.beginPath();c.moveTo(28,67);c.lineTo(34,91);c.quadraticCurveTo(50,98,66,91);c.lineTo(72,67);c.fill();
-     ellipse(50,68,23,6,"#ffcc93");ellipse(50,68,20,4,"#5c3e2c");
-   }
-   if(!stage){ellipse(48,55,10,6,"#fae1b0",-.45);ellipse(45,53,5,2,"#fff5d2",-.5);c.restore();return}
-   const top=bottom-stage*(pot?6.5:6.6);
-   const stem=(dx,dy)=>{
-     c.beginPath();c.moveTo(50,bottom);c.quadraticCurveTo(50,top+18,dx,dy);
-     c.strokeStyle="#506733";c.lineWidth=3;c.stroke();
-   };
-   stem(50,top);
-   for(let i=0;i<Math.min(stage+1,7);i++){
-     const sign=i%2?1:-1,yy=bottom-6-i*5;
-     const r=6+stage*.9;
-     ellipse(50+sign*r*.8,yy,r,r*.45,i%2?"#7e9c43":"#487638",-sign*.56);
-     ellipse(50+sign*r*.7,yy-1,r*.67,1,"#c2d775",-sign*.5);
-   }
-   if(stage>=5)for(const d of stage>=7?[-1,1,0]:[0]){
-     const a=50+d*20,b=top+(d?12:0),s=(stage-4)/4*(d?.78:1);
-     if(d)stem(a,b);
-     c.save();c.translate(a,b);c.scale(s,s);
-     const color=colors[type];
-     if(type==="tulip"||stage<7){
-       for(const i of [0,1,-1])ellipse(6*i,0,7,13,i===0?"#ffe3c1":color,i*.45);
-     }else{
-       const count=type==="iris"?5:type==="rose"?7:11;
-       for(let j=0;j<count;j++){
-         c.rotate(2*Math.PI/count);
-         ellipse(0,-9,type==="daisy"?3.8:7,9,"#743b4744");ellipse(0,-10,type==="daisy"?3.6:6.7,8.6,color);
-         ellipse(0,-13,1.4,4,"#ffffff63");
-       }
-       ellipse(0,0,7,7,type==="rose"?"#ff8c96":"#ecaa37");ellipse(-1,-1,4,3,type==="rose"?"#b73854":"#ffe070");
-     }
-     c.restore();
-   }
-   c.restore();
+ // Each row is a separate growth phase. Source rectangles follow the
+ // transparent gutters of the felt artwork, including the taller pot row.
+ const atlas=new Image();
+ atlas.src="/assets/places/blooms.webp";
+ const ids=["rose","tulip","daisy","iris"];
+ const xs=[0,317,620,928,1254],ys=[0,289,595,884,1254];
+ const scales=[.52,.54,.65,.69,.72,.82,.91,.88,1];
+ function draw(ctx,type,stage,x,y,size,pot=false){
+   if(!atlas.naturalWidth||!ctx)return;
+   const row=pot?3:stage<4?0:stage<7?1:2;
+   const col=row===0?stage:Math.max(0,ids.indexOf(type));
+   const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
+   const factor=(pot?1:scales[stage])*size/Math.max(w,h);
+   ctx.drawImage(atlas,xs[col],ys[row],w,h,x+(size-w*factor)/2,y+size-h*factor,w*factor,h*factor);
  }
- function icon(id,stage=8,pot=true){const c=document.createElement("canvas");c.width=c.height=200;draw(c.getContext("2d"),id,stage,0,0,200,pot);return c}
+ function icon(id,stage=8,pot=true){
+   const c=document.createElement("canvas");c.width=c.height=200;
+   const paint=()=>draw(c.getContext("2d"),id,stage,0,0,200,pot);
+   if(atlas.naturalWidth)paint();else atlas.addEventListener("load",paint,{once:true});
+   return c;
+ }
  return {draw,icon};
 })();
 window.TownLife=function(env){
- const {$,node,button,image,open,toast,run,ensure,visit,api,worldCall,state,me,scene,stop}=env;
+ const {yard,$,node,button,image,open,toast,run,ensure,visit,api,worldCall,state,me,scene,stop}=env;
  const {read,post}=Village.connect(api), data=()=>Village.data;
  const pets={golden:"金毛",labrador:"拉布拉多",lamb:"小羊",kitten:"橘猫",rabbit:"垂耳兔",puppy:"卷毛犬",duckling:"小黄鸭",squirrel:"花栗鼠"};
  const flowers=["rose","tulip","daisy","iris"], cat=DollRoom.catalog;
@@ -113,13 +90,17 @@ window.TownLife=function(env){
    beds.replaceChildren();
    for(const [index,p] of data().plots.entries()){
      const stage=plantStage(p);
-     const b=button("",()=>plot(index),"");
+     const b=button("",()=>{const result=plot(index);yard.approach(index);return result});
+     const [x,y]=yard.plotPosition(index);
+     b.style.left=x*100+"%";b.style.top=y*100+"%";b.style.zIndex=String(Math.round(y*100));
+     b.style.setProperty("--skew",(1-index%3)*-6+"deg");
      b.className="plot";b.dataset.stage=stage;
-     b.setAttribute("aria-label","田地"+(index+1)+(p?" "+name(p.item):" 播种"));
+     b.title="田地"+(index+1)+(p?" "+name(p.item)+(stage===8?" · 可以收获":" · "+stage+"/8"):" · 播种");
+     b.setAttribute("aria-label",b.title);
      if(p){
        b.append(TownFlowers.icon(p.item,stage,false));
-       b.append(node("span",stage===8?"收获":name(p.item)+" · "+stage+"/8"));
-     }else b.append(node("span","＋ 播种"));
+       if(stage===8)b.append(node("span","收获"));
+     }
      beds.append(b);
    }
  }
@@ -152,9 +133,9 @@ window.TownLife=function(env){
    stop();close();cancel();
    await read();
    if(state().room!=="home:"+me())return;
-   garden=true;$("#backyard").hidden=false;scene();plots();clearInterval(timer);timer=setInterval(plots,30000);
+   yard.reset();garden=true;$("#backyard").hidden=false;scene();plots();clearInterval(timer);timer=setInterval(plots,30000);
  }
- function endGarden(){if(garden){garden=false;clearInterval(timer);$("#backyard").hidden=true;scene()}}
+ function endGarden(){if(garden){stop();garden=false;clearInterval(timer);$("#backyard").hidden=true;scene()}}
  $("#back-house").onclick=endGarden;
  $("#garden-door").onclick=()=>run(null,()=>ensure(startGarden));
  $("#dock-pets").onclick=()=>run(null,()=>ensure(petList));

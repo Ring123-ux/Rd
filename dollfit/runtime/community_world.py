@@ -275,7 +275,9 @@ def snapshot(conn, user, client_id):
         if profile:
             players[-1]['companions']=json.loads(profile[0] or '{}')
             if profile[1]:
-                outfit=conn.execute("SELECT json_extract(value,'$.swatch') FROM town_accounts, json_each(data,'$.dolls') WHERE owner=? AND json_extract(value,'$.id')=?", (p['user_id'],profile[1])).fetchone()
+                outfit=conn.execute("SELECT json_extract(value,'$.swatch'),json_extract(value,'$.kind') FROM town_accounts, json_each(data,'$.dolls') WHERE owner=? AND json_extract(value,'$.id')=?", (p['user_id'],profile[1])).fetchone()
+                if outfit:
+                    players[-1]['kind']=outfit[1]
                 if outfit and outfit[0]:
                     players[-1]['swatch']=outfit[0]
     return {'room': me['room'], 'neighborhood': me['neighborhood'], 'neighborhoods': addresses.districts(conn),

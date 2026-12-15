@@ -319,16 +319,14 @@
           const wave = age>=0 && age<1.25 ? Math.sin(Math.PI*age/1.25) : 0;
           const flutter=info.art==="butterfly";
           const [cx,cy]=g.project(point.x+.5,point.y+.5);
-          const bob = flutter? .7*Math.sin(time/520)-1.4 : 0;
-          const x=cx+(animal? Math.sin(time/1710)*u*.32:0);
-          const y=cy+u*(bob-wave*(animal ? .55 : .15)*Math.abs(Math.sin(age*8)));
+          const x=cx,y=animal?cy:cy-u*wave*.15*Math.abs(Math.sin(age*8));
           const h=animal?Math.max(36,actorHeight*(flutter?.35:.49)):actorHeight*.93;
           const w=h*(sprite?.width||.7)/(sprite?.height||1);
-          entities.push({depth:animal&&opt.creatures?.reacting('wild-'+info.art,opt.time)?1000:point.y,paint() {
+          entities.push({depth:point.y,paint() {
             disc(x,cy,w*.38,h*.053,"#5f382534");
-            if(animal && opt.creatures) opt.creatures.paint(ctx,info.art,x,cy,h,"wild-"+info.art,opt.time);
+            if(animal && opt.creatures) opt.creatures.paint(ctx,info.art,x,cy,h);
             else if(sprite) ctx.drawImage(sprite,x-w/2,y-h,w,h);
-            if(!animal || !opt.creatures?.reacting("wild-"+info.art,time))label(animal?info.name:info.role+" · "+info.name,x,y-h-9,
+            label(animal?info.name:info.role+" · "+info.name,x,y-h-9,
               animal?"#fcf6e4f5":"#554134eb",animal?"#65452d":"#fffaf2");
             if(wave && !animal) label("♥",x,y-h-34-wave*12,"#fff9f1","#993750");
             hits.push({left:x-Math.max(w/2,32),right:x+Math.max(w/2,32),top:y-h-27,bottom:y+6,point});
@@ -506,7 +504,6 @@
               img = (!p.avatar_style || p.avatar_style === "profile") &&
                 opt.images?.get(p.avatar_images?.[step.view]);
             disc(a,b,size*.24,size*.054,"#613e2c30");
-            if(mine)opt.creatures?.reach(ctx,step,a,b,size,opt.time);
             Walk.draw(ctx, p, step, a, b, size, opt.artImages, img, colors[p.outfit] || colors.rose);
             hits.push({
               left: a - size * 0.4,

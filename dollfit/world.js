@@ -64,6 +64,7 @@
   }
   const lifeAPI=Village.connect(api);
   const creatures=TownCreatures({myId:()=>myId(),artImages,loadArtwork,post:lifeAPI.post,toast});
+  const yard=TownGarden({$,artImages,spriteImages,loadArtwork});
   const stick = $("#joystick");
   let stickPointer = null,
     stickBounds = null;
@@ -247,7 +248,7 @@
         owner: user,
         mine: true,
         can_visit: true,
-        title: "体验小家", room_layout: {wall:"cream",floor:"oak",items:[]},
+        title: "体验小家", room_layout: DollRoom.initial(),
         access: "private",
         show_wardrobe: false,
         palette: "rose",
@@ -793,6 +794,7 @@
     }
   }
   function route(to, point) {
+    if(extras?.inGarden())return;
     standUp();
     stopJoystick();
     if (transitioning || state.room==="city") return;
@@ -1067,11 +1069,11 @@
       ],
       [
         "种花与宠物",
-        "在种子铺买种子，回家进后花园，点空地播种。每 3 小时长大一次，24 小时后可收获。在花房卖花赚小衣币，或带回家摆放。在宠物商店选伙伴，点宠物可以切换跟随或留家。",
+        "在种子铺买种子，回家进后花园，点田垄播种。每 3 小时长大一次，24 小时后可收获。在花房卖花赚小衣币，或带回家摆放。在宠物商店选伙伴，点宠物可以切换跟随或留家。",
       ],
       [
         "我的衣柜",
-        "在家具工坊买好衣橱，回家点装饰小屋摆放，就能收纳衣服。点缝纫机画设计稿，点书架翻看小镇作品。",
+        "小屋里已有衣橱，点它收纳衣服。想添置新家具，可以去家具工坊选购。点缝纫机画设计稿，点书架翻看小镇作品。",
       ],
       [
         "好友与聊天",
@@ -1339,6 +1341,7 @@
     d: "right",
   };
   function beginDirection(direction) {
+    if(extras?.inGarden())return yard.press(direction,moveVectors[direction]);
     stopJoystick();
     if (transitioning || state.room==="city") return;
     pendingPoint = null;
@@ -1349,7 +1352,7 @@
   }
   window.addEventListener("keydown", (e) => {
     if (
-      !active || state.room==="city" || extras?.inGarden() || extras?.editing() ||
+      !active || state.room==="city" || extras?.editing() ||
       document.querySelector("dialog[open]") ||
       /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
     )
@@ -1358,6 +1361,8 @@
     if (direction) {
       e.preventDefault();
       if (!e.repeat) beginDirection(direction);
+    } else if(extras?.inGarden()){
+      if(e.key==="Escape")extras.endGarden();
     } else if (e.key.toLowerCase() === "e") {
       e.preventDefault();
       if (!e.repeat) resting ? standUp() : run(null, () => interact(nearby()));
@@ -1372,6 +1377,7 @@
   });
   window.addEventListener("keyup", (e) => {
     const direction = directions[e.key] || directions[e.key.toLowerCase()];
+    if(direction && extras?.inGarden())return yard.release(direction);
     if (direction) motion.release(direction, Date.now());
   });
   window.addEventListener("blur", () => {
@@ -1390,6 +1396,7 @@
     });
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
       b.addEventListener(event, () => {
+        if(extras?.inGarden())return yard.release(b.dataset.move);
         motion.release(b.dataset.move, Date.now());
       });
     b.addEventListener("click", (e) => {
@@ -1400,6 +1407,7 @@
     });
   });
   function stopJoystick() {
+    yard.stop();
     if (stickPointer === null) return;
     stickPointer = null;
     stickBounds = null;
@@ -1418,6 +1426,7 @@
     );
     stick.style.setProperty("--stick-x", value.x.toFixed(2) + "px");
     stick.style.setProperty("--stick-y", value.y.toFixed(2) + "px");
+    if(extras?.inGarden())return yard.steer(value.x,value.y,value.strength);
     if(value.strength) standUp();
     const [vx,vy]=TownStage.steer(state.room,value.x,value.y);
     motion.steer(vx,vy,value.strength,Date.now());
@@ -1488,6 +1497,7 @@
               moving: at.moving,
             };
           });
+      if(extras?.inGarden())yard.frame(now,players.find(p=>p.user.id===myId()),reduced.matches);
       if(state.room==="city" || extras?.inGarden()){frameId=requestAnimationFrame(frame);return;}
       geometry = map.draw(ctx, { ...state, players }, r.width, r.height, {
         camera: camera.get(state), rest:resting,
@@ -1625,7 +1635,7 @@
         if (account.user) await join();
       }
     });
-  extras=TownLife({$,node,button,image,open,toast,run,ensure,visit:goto,api,worldCall,state:()=>state,me:myId,scene:updateScene,
+  extras=TownLife({yard,$,node,button,image,open,toast,run,ensure,visit:goto,api,worldCall,state:()=>state,me:myId,scene:updateScene,
     stop(){stopJoystick();motion.pause();pathReset();standUp()}});
   for(const [id,[x,y,label]] of Object.entries(TownStage.atlas)){
     const b=button(label,()=>goto(id));

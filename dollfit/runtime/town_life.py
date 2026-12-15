@@ -51,18 +51,55 @@ def save(conn,uid,data):
     conn.execute('INSERT OR REPLACE INTO town_accounts VALUES(?,?)',(uid,json.dumps(data,ensure_ascii=False)))
 
 
+def furnish(layout, data):
+    # Keep placed purchases in place. Only move the missing original pieces.
+    original = rooms.default()['items']
+    existing = {item['id'] for item in layout['items']}
+    missing = [item for item in original if item['id'] not in existing]
+    positions = [(x, y) for y in range(1, rooms.HEIGHT-1) for x in range(1, rooms.WIDTH-1)]
+    retry = []
+    def place(item, x, y):
+        candidate = dict(item, x=x, y=y)
+        if rooms.CATALOG[item['type']]['solid'] and rooms.covers(candidate, 17, 11):
+            return False
+        try:
+            rooms.validate(dict(layout, items=layout['items']+[candidate]))
+        except ValueError:
+            return False
+        layout['items'].append(candidate)
+        return True
+
+    for item in missing:
+        add(data, item['type'])
+        if not place(item, item['x'], item['y']):
+            retry.append(item)
+    for item in retry:
+        # A completely full house keeps the piece in its decor inventory.
+        if len(layout['items']) >= 40:
+            break
+        for x,y in sorted(positions, key=lambda p: (p[0]-item['x'])**2 + (p[1]-item['y'])**2):
+            if place(item, x, y):
+                break
+
+
 def setup_home(conn,uid):
     home = conn.execute('SELECT layout,layout_revision FROM world_homes WHERE owner_id=?',(uid,)).fetchone()
     data = load(conn,uid)
-    if not data.get('furnished'):
-        if home['layout_revision'] or home['layout']:
-            # Preserve the existing stock of previously decorated homes.
-            for i in rooms.load(home)['items']:
-                add(data,i['type'])
-        else:
-            conn.execute('UPDATE world_homes SET layout=? WHERE owner_id=?',
-                         (json.dumps(dict(items=[],wall='cream',floor='oak')),uid))
-        data['furnished']=True
+    if not data.get('starter_v2'):
+        layout = rooms.load(home)
+        old_count = len(layout['items'])
+        if not data.get('furnished'):
+            for item in layout['items']:
+                add(data,item['type'])
+        # Empty-start accounts had no reference IDs. Do not undo decoration
+        # choices in legacy homes that already received the starter set.
+        originals = {item['id'] for item in rooms.default()['items']}
+        if not any(i['id'] in originals for i in layout['items']):
+            furnish(layout, data)
+        if len(layout['items']) != old_count:
+            conn.execute('UPDATE world_homes SET layout=?,layout_revision=layout_revision+1 WHERE owner_id=?',
+                         (json.dumps(layout),uid))
+        data['furnished'] = data['starter_v2'] = True
         save(conn,uid,data)
     activate(conn,uid,data)
 

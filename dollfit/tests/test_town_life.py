@@ -1,7 +1,8 @@
 """Tests for website-only town features. Each case uses a disposable database."""
+import json
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
-from test_cloud import account, client, cloud, picture, send
+from test_cloud import account, auth, client, cloud, picture, send
 from runtime import town_life as life
 
 PATH = 'social/world/life'
@@ -61,16 +62,17 @@ def test_pets_and_furniture_stock(client):
     opts = dict(client_id='a'*32, entry='floor', edition='village')
     initial = send(client,'social/world/join',opts).json()
     home = initial['home']
-    assert home['room_layout']['items'] == []
+    assert home['room_layout'] == life.rooms.default()
+    assert client.get('/api/'+PATH).json()['bag']['bed'] == 1
     opts.update(revision=home['layout_revision'], layout=home['room_layout'])
-    bed = dict(id='bed-1',type='bed',x=2,y=2,rotation=0,tone='cream')
+    bed = dict(id='bed-1',type='bed',x=19,y=8,rotation=0,tone='cream')
     opts['layout']['items'].append(bed)
     assert not send(client,'social/world/room-save',opts).is_success
     ok(client,'buy',item='bed',shop='furniture-shop')
     placed=send(client,'social/world/room-save',opts)
     assert placed.is_success, placed.text
     opts.update(revision=placed.json()['layout_revision'])
-    bed.update(x=8,rotation=1)
+    bed.update(x=21,y=14,rotation=1)
     assert send(client,'social/world/room-save',opts).is_success
     assert not action(client,'buy',item='golden',shop='florist').is_success
     dog=ok(client,'buy',item='golden',shop='clinic')
@@ -80,9 +82,30 @@ def test_pets_and_furniture_stock(client):
     assert ok(client,'stroke',item='lamb')['affection']['lamb']==1
 
 
+def test_restore_empty_start_once_around_purchases(client):
+    uid = account(client)['id']
+    opts = dict(client_id='b'*32, entry='floor', edition='village')
+    send(client,'social/world/join',opts).raise_for_status()
+    purchased = dict(id='room-bought', type='bed', x=2, y=3, rotation=0, tone='cream')
+    with auth.db() as conn:
+        state = life.load(conn, uid)
+        state.pop('starter_v2')
+        state.update(bag={'bed':1}, coins=123)
+        life.save(conn, uid, state)
+        conn.execute('UPDATE world_homes SET layout=? WHERE owner_id=?',
+                     (json.dumps(dict(items=[purchased], wall='cream', floor='oak')),uid))
+    for _ in range(2):
+        home = send(client,'social/world/join',opts).json()['home']
+        items = life.rooms.validate(home['room_layout'])['items']
+        assert purchased in items and len(items)==1+len(life.rooms.default()['items'])
+        state = client.get('/api/'+PATH).json()
+        assert state['bag']['bed']==2 and state['coins']==123
+
+
 def test_private_updates_and_designs(client,monkeypatch):
     monkeypatch.setenv('DOLLFIT_COMMUNITY','false')
     a=account(client)
+    ok(client,'publish',scope='square',body='小镇见',photos=[picture()])
     ok(client,'publish',scope='circle',body='朋友限定',photos=[picture()])
     feed='/api/'+PATH+'/feed?scope='
     private=client.get(feed+'circle').json()['items'][0]
@@ -90,6 +113,11 @@ def test_private_updates_and_designs(client,monkeypatch):
     ok(client,'publish',scope='design',kind=2,tone=4,name='丁香背带裤')
     with TestClient(cloud.app) as other:
         b=account(other)
+        public=other.get(feed+'square').json()['items'][0]
+        assert public['body']=='小镇见' and public['by']['id']==a['id']
+        assert other.get(public['photos'][0]).headers['content-type']=='image/jpeg'
+        ok(other,'publish',scope='square',body='你好')
+        assert client.get(feed+'square').json()['items'][0]['by']['id']==b['id']
         assert other.get(feed+'design').json()['items'][0]['sketch']['name']=='丁香背带裤'
         assert other.get(feed+'circle').json()['items']==[]
         assert other.get(image).status_code==404

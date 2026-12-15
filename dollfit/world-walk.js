@@ -87,15 +87,54 @@
     };
   }
 
+  // Both colourways share the original four-view felt rig. Reuse a single
+  // tinted sheet across players, the selector, sleeping and walking poses.
+  const dyed = new WeakMap();
+  function variantSheet(sheet) {
+    if (!sheet || !sheet.naturalWidth || typeof document==="undefined") return sheet;
+    if (dyed.has(sheet)) return dyed.get(sheet);
+    const canvas=document.createElement("canvas");
+    canvas.width=sheet.naturalWidth; canvas.height=sheet.naturalHeight;
+    const ctx=canvas.getContext("2d");
+    if (!ctx?.getImageData) return sheet;
+    ctx.drawImage(sheet,0,0);
+    const clamp=n=>Math.max(0,Math.min(1,n));
+    for (const [key,[x,y,w,h]] of Object.entries(atlas.frames)) {
+      if (key.startsWith("cat")) continue;
+      const girl=key.startsWith("girl");
+      const frame=ctx.getImageData(x,y,w,h),d=frame.data;
+      for(let i=0;i<d.length;i+=4){
+        if(!d[i+3])continue;
+        const row=Math.floor(i/4/w),r=d[i],g=d[i+1],b=d[i+2],lum=.3*r+.55*g+.15*b;
+        // Red bow/dress or olive overalls. Preserve felt fibres, shading,
+        // skin, cream sleeves, buttons, shoes and the silhouette's alpha.
+        const cloth=girl ? clamp(((r-g)-1.55*(g-b)-9)/22) :
+          (row>=114 ? clamp(((g-b)-1.18*(r-g)-2)/10)*clamp((187-lum)/40) : 0);
+        const hair=row<125 ? clamp((187-lum)/44)*clamp((lum-64)/28)*clamp((r-b-12)/27)*(1-cloth) : 0;
+        const outfit=girl ? [-56,39,15] : [-29,25,54];
+        const locks=girl ? [46,46,24] : [-67,-35,-5];
+        for(let k=0;k<3;k++){
+          const tint=lum+outfit[k]*Math.min(1,lum/92);
+          d[i+k]=d[i+k]*(1-cloth)+tint*cloth+locks[k]*hair;
+        }
+      }
+      ctx.putImageData(frame,x,y);
+    }
+    dyed.set(sheet,canvas);
+    return canvas;
+  }
+
   function draw(ctx, p, state, x, y, size, images, profile, colors) {
     const {side, turn, view, sway, dip, legs} = state;
-    const back = view === "back", boy = p.avatar_style === "overalls";
-    const custom = p.avatar_style === "custom";
+    const variant=p.kind==="mint" || p.kind==="blue";
+    const back = view === "back", boy = p.avatar_style === "overalls" || p.kind==="blue";
+    const custom = p.avatar_style === "custom" && !variant;
     const [cloth, trim, seam] = custom ? (p.swatch?[p.swatch,colors[1],colors[2]]:colors) :
       boy ? ["#91845f","#b6a776","#675436"] : ["#cd796d","#efa48e","#9a5546"];
     const skin = (custom && {peach:"#f5d6bd",tan:"#cda17e",cocoa:"#98735c"}[p.skin]) || "#f5cfa9";
     const hair = {brown:"#654638",black:"#453943",cream:"#b39461"}[p.hair] || "#744830";
-    const image = !custom && images?.get(atlas.url);
+    const sheet = !custom && images?.get(atlas.url);
+    const image = variant ? variantSheet(sheet) : sheet;
     const frame = atlas.frames[(boy?"boy":"girl")+"-"+view];
     const cream = "#ffebce", ink = "#704637";
     function oval(x,y,w,h,c) {
@@ -134,7 +173,7 @@
     function arm(l) {
       const d=l.sign;
       const sx=side ? -turn*3 : d*29, sy=-103;
-      const reach=(state.petting?state.petting*44:l.arm*(side?24:0))*turn;
+      const reach=l.arm*(side?24:0)*turn;
       const elbowX=side ? sx+reach*.48-turn*4 : d*(44+l.arm*3);
       const handX=side ? sx+reach+turn*4 : d*(51+l.arm*4);
       const handY=-54 + (side ? -l.arm*l.arm*7 : (back?-1:1)*l.arm*10);
@@ -290,13 +329,13 @@
           ctx.clip();
           // The heel of the hand is backed by the unembroidered panel at the hem.
           const patchX = boy ? (turn===1?87:37) : (turn===1?48:81);
-          ctx.fillStyle = boy ? "#796642" : "#c5776c";
+          ctx.fillStyle = variant ? (boy ? "#517796" : "#63ae91") : boy ? "#796642" : "#c5776c";
           ctx.fillRect(shoulderX-22,shoulderY-5,44,length+17);
           ctx.drawImage(image,sx+patchX,sy+(boy?174:172),9,10,shoulderX-22,shoulderY-5,44,length+17);
           ctx.restore();
           ctx.save();
           ctx.translate(shoulderX,shoulderY);
-          ctx.rotate(-turn*(state.petting||near.arm*.32));
+          ctx.rotate(-turn*near.arm*.32);
           ctx.translate(-shoulderX,-shoulderY);
           sleeve();ctx.clip();original();ctx.restore();
         } else {
@@ -384,7 +423,6 @@
       body();
     }
     ctx.save();ctx.translate(x,y);ctx.scale(size/height,size/height);
-    if(state.petting)ctx.rotate(turn*state.petting*.14);
     ctx.lineCap="round"; ctx.lineJoin="round";
     const [far,near]=legs[0].depth < legs[1].depth ? legs : [legs[1],legs[0]];
     if (!state.sleeping && !state.sitting) for (const l of legs) oval(l.x,l.y+l.lift+8,side?20:15,4,"#49302022");
