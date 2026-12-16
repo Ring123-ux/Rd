@@ -18,7 +18,10 @@ def test_new_furniture_and_finishes_save_without_changing_old_footprints(client)
     assert response.status_code==200,response.text
     assert response.json()['room_layout']['items'][-1]['type']=='piano'
     assert room.dimensions(dict(type='wardrobe',rotation=0))==(5,3)
-    assert len(room.CATALOG)==40
+    assert len(room.CATALOG)==60
+    assert len(room.COLLECTION)==20
+    for key,base,_ in room.COLLECTION:
+        assert room.dimensions(dict(type=key,rotation=0))==room.dimensions(dict(type=base,rotation=0))
     assert {'rose','iris','daisy','tulip'} <= room.CATALOG.keys()
 
 def test_hanging_art_uses_real_walls_and_does_not_cover_windows(client):

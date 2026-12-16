@@ -312,6 +312,30 @@
       category: "objects",
     },
   };
+  const collection = [
+    ["edition01","bed","格纹星夜床"],
+    ["edition02","sofa","杏桃软沙发"],
+    ["edition03","wardrobe","云廊藤编衣柜"],
+    ["edition04","bookcase","月庭书架"],
+    ["edition05","bed","珍珠贝壳床"],
+    ["edition06","sofa","松针格纹沙发"],
+    ["edition07","desk","晴湾缝纫台"],
+    ["edition08","wardrobe","栗果衣柜"],
+    ["edition09","bookcase","灯塔书架"],
+    ["edition10","sofa","琥珀绒沙发"],
+    ["edition11","bed","月牙星光床"],
+    ["edition12","wardrobe","青瓷格栅衣柜"],
+    ["edition13","sofa","蜜糖格纹沙发"],
+    ["edition14","bed","雪松暖冬床"],
+    ["edition15","wardrobe","三原色衣柜"],
+    ["edition16","bookcase","青苔拱门书架"],
+    ["edition17","desk","红砖缝纫台"],
+    ["edition18","bed","荷风竹帐床"],
+    ["edition19","sofa","樱桃剧院沙发"],
+    ["edition20","wardrobe","远行箱衣柜"],
+  ];
+  for(const [id,base,name] of collection) catalog[id]={...catalog[base],base,name};
+  const baseType=type=>catalog[type]?.base||type;
   const defaults = [
     ["bed", 3, 3],
     ["wardrobe", 16, 2],
@@ -341,22 +365,25 @@
   // Place the new knitted pieces on real cells. Keep the lamp on the
   // nightstand, the stool in front of the desk and the wardrobe clear.
   const previousStarter = {desk:[14,1],wardrobe:[21,1],sofa:[5,12],tablelamp:[1,7],stool:[16,5],fern:[25,6]};
-  const starter={...previousStarter,bed:[1,2],bookcase:[9,1],desk:[15,1],roundtable:[14,13]};
+  const oldStarter={...previousStarter,bed:[1,2],bookcase:[9,1],desk:[15,1],roundtable:[14,13]};
+  const starter={...oldStarter,bed:[1,2],bookcase:[10,1],desk:[15,1],stool:[16,5],
+    wardrobe:[23,1],fern:[25,8],sofa:[6,12]};
   function initial(positions=starter) {
     return {
       items: reference.items.map(item=>{
         const [x,y]=positions[item.type]||[item.x,item.y];
-        return {...item,x,y};
+        const rotation=positions===starter&&item.type==="wardrobe"?1:item.rotation;
+        return {...item,x,y,rotation};
       }),
       wall:"cream",
       floor:"oak",
     };
   }
-  const originalLayouts=[reference.items,initial(previousStarter).items];
+  const originalLayouts=[reference.items,initial(previousStarter).items,initial(oldStarter).items];
   function withReference(l) {
     // Only migrate a complete, untouched starter. A player's own design wins.
     if(l?.items.length===reference.items.length && originalLayouts.some(original=>
-      original.every((item,index)=>Object.keys(item).every(k=>item[k]===l.items[index][k]))))
+      original.every((item,index)=>l.items[index].angle==null && Object.keys(item).every(k=>item[k]===l.items[index][k]))))
       return {...l,items:initial().items};
     if (l?.wall === "cream" && l.floor === "oak" && l.items.length === defaults.length &&
       l.items.every((item, index) => {
@@ -370,8 +397,22 @@
   // left, up and right. The illustrator drew some front views facing SW.
   const sw = new Set(["bookcase","desk","nightstand","chair","piano","console","kitchen","fridge","basin","radio","bathtub","table"]);
   const southeast=[4,1,5,2,6,3,7,0], southwest=[4,0,5,2,6,3,7,1];
-  const compass = item => sw.has(item.type) ? southwest : southeast;
+  const compass = item => sw.has(baseType(item.type)) ? southwest : southeast;
   const heading = item => compass(item).indexOf(item.rotation);
+  const degrees=item=>item.angle??heading(item)*45;
+  function turnTo(item,value){
+    const angle=(Math.round(value)%360+360)%360;
+    return {angle,rotation:compass(item)[Math.round(angle/45)%8]};
+  }
+  function position(item,x,y){
+    const [w,h]=dimensions(item);
+    const fit=(n,max)=>Math.round(Math.max(1,Math.min(max,n))*1000)/1000;
+    x=fit(x,width-1-w);y=fit(y,height-1-h);
+    if(catalog[item.type].mount==="wall"){
+      if(x<y)x=1;else y=1;
+    }
+    return {x,y};
+  }
   const nextTurn = item => compass(item)[(heading(item)+1)%8];
   function dimensions(item) {
     const s=catalog[item.type];
@@ -384,7 +425,7 @@
     return item.rotation%2 ? [s.h,s.w] : [s.w,s.h];
   }
   function covers(item,x,y) {
-    const [w,h]=dimensions(item), dx=x-item.x,dy=y-item.y;
+    const [w,h]=dimensions(item), dx=x-Math.round(item.x),dy=y-Math.round(item.y);
     if(dx<0||dy<0||dx>=w||dy>=h)return false;
     if(["roundtable","rug","fern"].includes(item.type))
       return ((dx+.5)/w-.5)**2+((dy+.5)/h-.5)**2<=.211;
@@ -398,13 +439,14 @@
   // A standing doll is 9.1 units high. Calibrate the furnishings against
   // that height, independent of device scale or inventory provenance.
   const actorUnits=9.1;
-  const widths={bed:205,wardrobe:140,bookcase:122,desk:132,sofa:197,rug:202,
-    nightstand:70,tablelamp:46,roundtable:135,stool:58,fern:90,chair:86,armchair:145,
+  const widths={bed:252,wardrobe:158,bookcase:135,desk:148,sofa:248,rug:228,
+    nightstand:80,tablelamp:52,roundtable:153,stool:66,fern:101,chair:104,armchair:202,
     table:124,plant:88,lamp:92,console:121,catbed:98,wovenrug:193,rubber:92,
     cactus:48,pothos:52,books:48,mug:38,radio:51,candle:33,painting:68,clock:64,
     piano:164,kitchen:145,fridge:112,bathtub:178,basin:120,catfood:55};
   function frontWidth(item){
-    return widths[item.type] || (catalog[item.type].small?38:90);
+    if(catalog[item.type].base)return widths[baseType(item.type)];
+    return (widths[item.type] || (catalog[item.type].small?38:90)) * (item.type in starter || ['nightstand','tablelamp','rug','chair','armchair'].includes(item.type)?1:1.13);
   }
   function contact(i) {
     const [w,h]=dimensions(i);
@@ -426,7 +468,10 @@
   function reposition(layout,item,change,occupied=[]) {
     const next={...item,...change}, [w,h]=dimensions(item), [nw,nh]=dimensions(next);
     const turning=next.rotation!==item.rotation;
-    if(turning){
+    if(change.rotation!=null && change.angle==null)delete next.angle;
+    if(turning && change.angle!=null){
+      Object.assign(next,position(next,item.x===1?1:item.x+(w-nw)/2,item.y===1?1:item.y+(h-nh)/2));
+    }else if(turning){
       // Use differences of integer offsets so eight turns do not walk
       // an odd-sized cabinet across the floor.
       if(change.x==null)next.x=item.x===1?1:Math.max(1,Math.min(width-1-nw,item.x+Math.floor(w/2)-Math.floor(nw/2)));
@@ -461,8 +506,8 @@
     if(la!==lb && (la==="wall"||lb==="wall"||la==="rug"||lb==="rug"||
       catalog[a.type].surface||catalog[b.type].surface))return false;
     const [w,h]=dimensions(a),[u,v]=dimensions(b);
-    for(let x=Math.max(a.x,b.x);x<Math.min(a.x+w,b.x+u);x++)
-      for(let y=Math.max(a.y,b.y);y<Math.min(a.y+h,b.y+v);y++)
+    for(let x=Math.max(Math.round(a.x),Math.round(b.x));x<Math.min(Math.round(a.x)+w,Math.round(b.x)+u);x++)
+      for(let y=Math.max(Math.round(a.y),Math.round(b.y));y<Math.min(Math.round(a.y)+h,Math.round(b.y)+v);y++)
         if(covers(a,x,y)&&covers(b,x,y))return true;
     if(la!==lb || la==="rug")return false;
     const p=contact(a),q=contact(b);
@@ -470,6 +515,8 @@
       (p.y-q.y)/((p.depth+q.depth)*.42))<1;
   }
   function fits(layout, item, occupied = []) {
+    if(!Number.isFinite(item.x)||!Number.isFinite(item.y))return false;
+    if(item.angle!=null&&(!Number.isInteger(item.angle)||item.angle<0||item.angle>=360))return false;
     if(!Number.isInteger(item.rotation)||item.rotation<0||item.rotation>7)return false;
     const [w, h] = dimensions(item);
     if (item.x < 1 || item.y < 1 || item.x + w >= width || item.y + h >= height)
@@ -484,8 +531,9 @@
       return false;
     if(layout.items.some(i=>i.id!==item.id && conflict(item,i)))return false;
     if (!catalog[item.type].solid) return true;
-    for (let x = item.x; x < item.x + w; x++)
-      for (let y = item.y; y < item.y + h; y++) {
+    const cx=Math.round(item.x), cy=Math.round(item.y);
+    for (let x=cx;x<cx+w;x++)
+      for(let y=cy;y<cy+h;y++) {
         if(!covers(item,x,y))continue;
         if (
           (x === entry[0] && y >= entry[1]) ||
@@ -522,6 +570,25 @@
       }
     return best;
   }
+  // Item roles are shared by the isometric house and the furnished floor plans.
+  const interactions={
+    wardrobe:["wardrobe","打开衣柜"],desk:["design","设计衣服"],bookcase:["books","翻看设计集"],
+    bed:["sleep","躺下"],sofa:["sit","坐下"],chair:["sit","坐下"],armchair:["sit","坐下"],stool:["sit","坐下"],
+    rug:["sit","坐下"],wovenrug:["sit","坐下"],
+    tablelamp:["light","开灯"],lamp:["light","开灯"],candle:["light","点燃蜡烛"],
+    table:["tea","喝茶"],roundtable:["tea","喝茶"],mug:["tea","喝茶"],
+    books:["books","翻看设计集"],piano:["piano","弹琴"],radio:["radio","听音乐"],
+    catbed:["pets","看看宠物"],catfood:["pets","看看宠物"],clock:["time","看时间"],
+    kitchen:["cook","做点心"],fridge:["cold","拿饮料"],bathtub:["bubbles","放泡泡"],basin:["wash","洗手"],
+    painting:["look","欣赏画作"],nightstand:["look","查看床头柜"],console:["look","查看边柜"],
+    mailbox:["look","看看邮筒"]
+  };
+  for(const key of ["plant","flowers","cactus","pothos","rubber","fern","rose","iris","tulip","daisy"])
+    interactions[key]=["water","浇水"];
+  function interaction(item){
+    const [kind,title]=interactions[baseType(item.type)]||["look","查看"];
+    return {kind,title,type:item.type,itemId:item.id};
+  }
   // Distances use grid cells at the feet, identical to the server check.
   function distance(item, x, y) {
     const [w,h] = dimensions(item);
@@ -549,15 +616,15 @@
     return best;
   }
   return {
-    distance, nearby, landing,
+    distance, nearby, landing, interaction, interactions,
     width,
     height,
     entry,
     door: reference.door,
-    catalog,
+    catalog, baseType, collection,
     initial,
     withReference,
-    dimensions, covers, widths, supports, reposition, heading, nextTurn, compass, actorUnits, frontWidth,
+    dimensions, covers, widths, supports, reposition, heading, degrees, turnTo, position, nextTurn, compass, actorUnits, frontWidth,
     blocked,
     fits,
     place,

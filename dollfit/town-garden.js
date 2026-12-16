@@ -1,36 +1,63 @@
 "use strict";
 // A private walkable layer. Its coordinates never enter the shared home snapshot.
-window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
+window.TownGarden=function({$,artImages,spriteImages,loadArtwork,creatures}){
  const ground=$("#garden-ground"),canvas=$("#garden-walker");
- const keys=new Map();
+ const keys=new Map(),tracks=TownCreatures.createTrail(),petCanvas=$("#garden-pet");
+ function petFrame(w,h,size,now,reduced){
+   const id=Object.keys(Village.data?.pets||{}).find(k=>Village.data.pets[k]==="follow");
+   petCanvas.hidden=!id;
+   if(!id){tracks.clear();return}
+   const track=tracks.follow(id,{
+     owner:[x,y],at:now,gap:size*.63,spawn:[[x-size*.63/w,y]],
+     project:([a,b])=>[a*w,b*h]
+   });
+   const side=Math.ceil(size*.99),px=Math.round(side*Math.min(2,devicePixelRatio||1));
+   if(petCanvas.width!==px){
+     petCanvas.width=petCanvas.height=px;
+     petCanvas.style.width=petCanvas.style.height=side+"px";
+   }
+   petCanvas.style.left=track.pos[0]*100+"%";
+   petCanvas.style.top=track.pos[1]*100+"%";
+   petCanvas.style.zIndex=String(Math.round(track.pos[1]*100));
+   const ctx=petCanvas.getContext("2d");
+   ctx.setTransform(px/side,0,0,px/side,0,0);
+   ctx.clearRect(0,0,side,side);
+   creatures.companion(ctx,side*.5,side*.86,size*.51,id,reduced?0:now,id,track);
+ }
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
- let x,y,last,goal,stick,face,gait,previous;
+ let x,y,last,stick,face,gait,previous;
  const plotPosition=index=>{
    const front=index>=3;
    return [.53+(index%3-1)*(front?.295:.269),front?.595:.438];
  };
  function stop(){
-   keys.clear();stick=null;goal=null;
+   keys.clear();stick=null;
  }
- function reset(){
-   stop();x=.568;y=.321;face="down";last=0;gait=null;previous=null;
+ let door=[.53,.321];
+ function reset(a=.53,b=.321){
+   door=[a,b];tracks.clear();
+   stop();x=a;y=b;face="down";last=0;gait=null;previous=null;
  }
  function steer(vx,vy,strength){
-   keys.clear();goal=null;stick=strength?[vx,vy,strength]:null;
+   keys.clear();stick=strength?[vx,vy,strength]:null;
  }
  function press(key,vector){
-   goal=stick=null;keys.set(key,vector);
+   stick=null;keys.set(key,vector);
  }
- function destination(a,b){
-   stop();goal=[clamp(a,.077,.93),clamp(b,.292,.98)];
+ // Compare the character's feet to each plot in screen pixels so short
+ // and tall phones don't have different interaction distances.
+ function nearby(){
+   const w=ground.clientWidth,h=ground.clientHeight;
+   let best=1, result=-1;
+   if(!w||!h)return result;
+   if(y<=Math.min(.38,door[1]+.032) && Math.abs(x-door[0])<.154)return -2;
+   for(let i=0;i<6;i++){
+     const [a,b]=plotPosition(i);
+     const d=Math.hypot((a-x)/.166,(b-y)*h/Math.min(w*.175,h*.098));
+     if(d<best){best=d;result=i}
+   }
+   return result;
  }
- ground.addEventListener("click",e=>{
-   if(e.target.closest("button"))return;
-   const box=ground.getBoundingClientRect();
-   const a=(e.clientX-box.left)/box.width,b=(e.clientY-box.top)/box.height;
-   if(b<.242 && a>.49 && a<.67){$("#back-house").click();return}
-   destination(a,b);
- });
  function frame(now,player,reduced){
    const w=ground.clientWidth,h=ground.clientHeight;
    if(!player||!w||!h)return;
@@ -40,17 +67,15 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
    last=now;
    if(document.querySelector("dialog[open]")){keys.clear();stick=null}
    let [vx,vy,speed]=stick||[0,0,1];
-   if(goal){
-     vx=(goal[0]-x)*w;vy=(goal[1]-y)*h;
-   }else for(const [a,b] of keys.values()){vx+=a;vy+=b}
-   const len=Math.hypot(vx,vy),distance=Math.min(goal?len:Infinity,size*1.65*speed*dt);
+   for(const [a,b] of keys.values()){vx+=a;vy+=b}
+   const len=Math.hypot(vx,vy),distance=size*1.65*speed*dt;
    const ox=x,oy=y;
    if(len>.01){
      x=clamp(x+vx/len*distance/w,.077,.93);
-     y=clamp(y+vy/len*distance/h,.292,.98);
+     y=clamp(y+vy/len*distance/h,door[1]-.01,.98);
      face=Math.abs(vx)>Math.abs(vy)?(vx>0?"right":"left"):(vy>0?"down":"up");
    }
-   if(goal&&len<=distance+.01)goal=null;
+   petFrame(w,h,size,now,reduced);
    const moving=Math.hypot((x-ox)*w,(y-oy)*h)>.001;
    const p={...player,drawX:x*24-.5,drawY:y*24-.5,direction:face,moving,blocked:!!len&&!moving};
    const step=gait(p,"garden",(a,b)=>[a*w/24,b*h/24],size,reduced?0:now);
@@ -68,7 +93,6 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
      canvas.style.width=canvas.style.height=side+"px";
    }
    canvas.style.left=x*100+"%";canvas.style.top=y*100+"%";
-   ground.querySelector(".garden-tip").hidden=y>.84;
    canvas.style.zIndex=String(Math.round(y*100));
    const ctx=canvas.getContext("2d");
    ctx.setTransform(pixels/side,0,0,pixels/side,0,0);
@@ -77,9 +101,5 @@ window.TownGarden=function({$,artImages,spriteImages,loadArtwork}){
    ctx.fillStyle="#5f381e47";ctx.beginPath();ctx.ellipse(a,b,size*.245,size*.06,0,0,2*Math.PI);ctx.fill();
    DollWalk.draw(ctx,p,step,a,b,size,artImages,image,DollTown.colors[p.outfit]||DollTown.colors.rose);
  }
- function approach(index){
-   const [a,b]=plotPosition(index);
-   destination(a+(index%3===2?-.10:.10),b+.073);
- }
- return {frame,reset,stop,steer,press,release:key=>keys.delete(key),approach,plotPosition};
+ return {frame,reset,stop,steer,press,release:key=>keys.delete(key),nearby,plotPosition};
 };

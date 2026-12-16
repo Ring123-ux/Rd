@@ -165,3 +165,28 @@ def test_knit_emotes(client):
         assert not active()
         command(client, token, 'leave').raise_for_status()
         command(other, second, 'leave').raise_for_status()
+
+
+def test_house_catalog_and_doll_without_sex(client):
+    account(client)
+    state = ok(client, 'doll', kind='mint')
+    assert state['dolls'][0]['sex'] == '未设置'
+    state = ok(client, 'doll', kind='blue', sex='男')
+    state = ok(client, 'doll', id=state['active'], kind='blue', name='蓝蓝')
+    assert state['dolls'][-1]['sex'] == '男'
+    assert len([k for k in state['prices'] if k.startswith('edition')]) == 20
+    item = dict(type='edition01', id='star', x=520, y=552, floor=1, angle=123)
+    plan = dict(house=1, items=[item], revision=0)
+    assert not action(client, 'house', **plan).is_success
+    assert ok(client, 'house', house=1)['house'] == 1
+    owned = ok(client, 'buy', item=item['type'], shop='furniture-shop')
+    assert owned['coins'] == 1000 - state['prices'][item['type']]
+    assert not action(client, 'house', house=1, items=[item,dict(item,id='extra')],revision=0).is_success
+    assert ok(client, 'house', **plan)['plans']['1']['items'] == [item]
+    assert not action(client, 'house', **plan).is_success
+    assert not action(client, 'house', house=1, items=[dict(item,floor=2)], revision=1).is_success
+    assert ok(client, 'house', house=2)['plans']['1']['items'] == [item]
+    assert not action(client, 'house', house=3, items=[item], revision=0).is_success
+    single = dict(item, floor=0, x=668, y=930)
+    assert ok(client, 'house', house=3, items=[single], revision=0)['plans']['3']['items'] == [single]
+    assert not action(client, 'house', house=21).is_success

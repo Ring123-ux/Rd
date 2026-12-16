@@ -41,7 +41,7 @@ body .scene-badge{max-width:calc(100% - 285px)}
 body .scene-flower,body .virtual-joystick .stick-knob{background:#e9f4ff;color:#476f9b;border-color:#bed7f2}
 body .wallet{color:#425973}
 #game .painted{background:linear-gradient(90deg,#d6ebe5e8,#e9f3f7e6,#d6ebe5e8),url(assets/homepage/wool.webp) center/180px}
-#game :is(#stops button,#back-house,#house-tools button,#emote-toggle){
+#game :is(#stops button,#garden-action,#interact,#rise,#house-tools button,#emote-toggle){
   background:linear-gradient(#fffefb,#f7f9f6);border:1px solid #fff;
   box-shadow:0 2px 0 #7691a0,0 4px 8px #384f5e36,inset 0 0 0 1px #ccdeeb;
   color:#2e506b;font-weight:650
@@ -77,5 +77,27 @@ body :is(button,a,input,select,summary):focus-visible{outline:3px solid #316498;
 #game #street-exits:not([data-side="left"]){top:65px;right:12px}
 #game #street-exits button{background:#385e82;border:1px solid #e6f2fc}
 #game[data-view=home] .scene-badge{max-width:calc(100% - 292px)}
-#game #room-actions button:before{background:#36597bd9;border-color:#fffbef}
 #game #arrival{color:#27466a;background:#f1f6fa}
+
+#game.in-house{background:linear-gradient(#ebf1f7d1,#fff5e9bf),url(assets/homepage/wool.webp) center/180px}
+#game.in-house #scene-backdrop,#game.in-house .scene-badge,#game:has(#house-type:not([hidden]))[data-view=home] .scene-badge{display:none}
+#house-level{position:absolute;top:16px;left:12px;z-index:2;pointer-events:none;color:#315171;background:#fffaf2ed;padding:6px 10px;border-radius:18px;box-shadow:0 2px 4px #2d436620;font-size:13px}
+#game.in-house #house-tools{gap:5px}
+#game.in-house #house-tools button{padding-inline:9px}
+.house-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(132px,44%),1fr));gap:12px}
+#dialog-body .house-gallery button{display:grid;white-space:normal;gap:4px;padding:5px 5px 10px;border-radius:19px;color:#2b506f;background:#fffaf4;box-shadow:0 3px 7px #425d7914;border:1px solid #e8dace}
+#dialog-body .house-gallery [aria-pressed=true]{background:#e1f0ff;border-color:#4a7498}
+.house-gallery button img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:14px}
+.house-gallery small,.collection-tag{color:#576279}
+@media(max-width:445px){
+ #house-level{top:auto;bottom:6px;left:50%;transform:translateX(-50%);font-size:12px;padding:4px 8px;white-space:nowrap}
+ #game.arranging #house-level{display:none}
+}
+@media(max-width:355px){
+ #game #house-tools button{padding-inline:7px;font-size:12px}
+ #game #house-tools{gap:3px}
+}
+@media(pointer:coarse){#game #town:focus{outline:none}}
+
+.pet-love::before{content:"";display:inline-block;width:1.4em;height:1.4em;vertical-align:middle;margin-right:.28em;background:url(assets/places/heart-knit.webp) center/contain no-repeat}
+#garden-pet{pointer-events:none;position:absolute;transform:translate(-50%,-86%)}

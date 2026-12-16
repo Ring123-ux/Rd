@@ -2,7 +2,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const Room=require('../world-room'),Art=require('../world-art'),meta=require('../world-illustration-data'),map=require('../world-map');
 test('every catalogue item and back view have valid atlas bounds',()=>{
  assert.deepEqual(Object.keys(Room.catalog).filter(k=>!meta.frames[k]).sort(),['daisy','iris','rose','tulip']);
- assert.equal(Object.keys(Room.catalog).length,40);
+ assert.equal(Object.keys(Room.catalog).length,60);
+ assert.equal(Room.collection.length,20);
+ for(const [id,base] of Room.collection){assert.equal(Room.baseType(id),base);assert.equal(Room.frontWidth({type:id}),Room.frontWidth({type:base}));}
  for(const [file,x,y,w,h] of Object.values(meta.frames)){
    assert.ok(w>0 && h>0 && x+w<=meta.sizes[file][0] && y+h<=meta.sizes[file][1]);
  }

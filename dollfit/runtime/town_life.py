@@ -150,7 +150,7 @@ def make_doll(conn,uid,data,b):
         raise ValueError('最多保存50位娃娃。')
     kind=text(b.get('kind'),16)
     name=text(b.get('name',''),24) or '娃娃'+str(len(data['dolls'])+1)
-    sex=text(b.get('sex'),6)
+    sex=text(b.get('sex', (old or {}).get('sex', '未设置')),6)
     if sex not in ('女','男','未设置'):
         raise ValueError('性别选项无效。')
     key=key or secrets.token_hex(16)
@@ -300,6 +300,40 @@ def respond(conn,uid,b,action):
                      (pid,uid,text(b.get('body'),240,True),parent,int(time.time())))
 
 
+def save_house(data, body):
+    """Separate floor plans reuse the owner's inventory. Only one plan is active."""
+    number_ = number(body.get('house'), 21)
+    if 'items' not in body:
+        data['house'] = number_
+        return
+    if not number_:
+        raise ValueError('请先选择新房型。')
+    floor_count = 2 if number_ in (1, 2, 6, 9, 13, 17) else 1
+    plans = data.setdefault('plans', {})
+    revision = plans.get(str(number_), {}).get('revision', 0)
+    if body.get('revision') != revision:
+        raise ValueError('这套房子已在另一处更新，请取消后重新布置。')
+    items = body['items']
+    if not isinstance(items, list) or len(items) > 48:
+        raise ValueError('请最多摆放 48 件家具。')
+    counts, ids, result = Counter(), set(), []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError('家具格式无效。')
+        sku = text(item.get('type'), 48)
+        key = text(item.get('id'), 64, True)
+        if sku not in rooms.CATALOG or key in ids or not re.fullmatch(r'[A-Za-z0-9_-]+', key):
+            raise ValueError('请检查家具编号。')
+        counts[sku] += 1
+        if counts[sku] > data['bag'].get(sku, 0):
+            raise ValueError('请先购买或收获这件物品。')
+        ids.add(key)
+        result.append(dict(id=key, type=sku, floor=number(item.get('floor'), floor_count),
+                           x=number(item.get('x'), 1123), y=number(item.get('y'), 899 if number_ == 12 else 1403),
+                           angle=number(item.get('angle'), 360)))
+    plans[str(number_)] = dict(items=result, revision=revision + 1)
+
+
 def write(conn,uid,b,nonce):
     action=text(b.get('action'),24,True)
     if not re.fullmatch(r'[a-zA-Z0-9_-]{8,90}',nonce or ''):
@@ -320,6 +354,8 @@ def write(conn,uid,b,nonce):
         publish(conn,uid,b)
     elif action in ('delete','like','comment'):
         respond(conn,uid,b,action)
+    elif action=='house':
+        save_house(data,b)
     elif action=='buy':
         if key not in PRICES or key not in SHOPS.get(text(b.get('shop'),32),()):
             raise ValueError('此处没有这款商品。')
@@ -360,6 +396,8 @@ def write(conn,uid,b,nonce):
     elif action=='sell':
         home=conn.execute('SELECT layout FROM world_homes WHERE owner_id=?',(uid,)).fetchone()
         placed=sum(i['type']==key for i in rooms.load(home)['items']) if home else 0
+        for plan in data.get('plans', {}).values():
+            placed = max(placed, sum(i['type'] == key for i in plan['items']))
         if key not in FLOWERS or data['bag'].get(key,0)<=placed:
             raise ValueError('没有可出售的花，已摆放的花请先收回。')
         add(data,key,-1)

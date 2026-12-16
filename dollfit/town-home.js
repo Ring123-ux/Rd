@@ -47,11 +47,9 @@ function archive(){
 }
 function edit(old){
  show("我的娃娃");
- const name=node("input"),sex=node("select"),fields=node("div","doll-fields");
+ const name=node("input"),fields=node("div","doll-fields");
  name.placeholder="娃娃昵称";name.maxLength=24;name.value=old?.name||"";
- for(const k of ["未设置","女","男"])sex.add(new Option(k,k));
- sex.value=old?.sex||"未设置";
- for(const [t,e] of [["娃娃昵称",name],["性别",sex]]){const l=node("label","",t);l.append(e);fields.append(l)}
+ const label=node("label","","娃娃昵称");label.append(name);fields.append(label);
  let kind=old?.kind||"dress";
  const choices=node("div","doll-options"), custom=node("details","tailor-options"),summary=node("summary","","定制角色");
  const hint=node("p","","提供越多信息定制您的娃娃越匹配哦");
@@ -64,7 +62,7 @@ function edit(old){
  }
  const submit=btn("保存",async()=>{
   if(kind==="tailored" && !files.front && (old?.kind!=="tailored"||Object.keys(files).length))throw Error("请先添加正面照片，其他角度可选。");
-  await post("doll",{id:old?.id||"",kind,name:name.value.trim(),sex:sex.value,photos:kind==="tailored"?files:{}});
+  await post("doll",{id:old?.id||"",kind,name:name.value.trim(),photos:kind==="tailored"?files:{}});
   dialog.close();main();$("#note").textContent="已保存到娃娃档案";
  },"primary");
  for(const p of defaults){const b=btn(p.name,()=>{kind=p.kind;custom.open=false;sync()});b.prepend(preview(p));choices.append(b)}
@@ -77,7 +75,7 @@ function edit(old){
  }
  custom.open=kind==="tailored";
  custom.ontoggle=()=>{if(custom.open)kind="tailored";else if(kind==="tailored")kind="dress";sync()};
- custom.append(summary,hint,pics,node("small","","根据照片匹配角色发色与衣装配色。只改姓名或性别不重复扣费。"));
+ custom.append(summary,hint,pics,node("small","","根据照片匹配角色发色与衣装配色。只改姓名不重复扣费。"));
  body.append(fields,node("h3","","默认角色"),choices,custom,submit);sync();
 }
 function login(fn){

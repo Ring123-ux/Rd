@@ -24,7 +24,7 @@ window.TownFlowers=(()=>{
  return {draw,icon};
 })();
 window.TownLife=function(env){
- const {yard,$,node,button,image,open,toast,run,ensure,visit,api,worldCall,state,me,scene,stop}=env;
+ const {homes,yard,$,node,button,image,open,toast,run,ensure,visit,api,worldCall,state,me,scene,stop}=env;
  const {read,post}=Village.connect(api), data=()=>Village.data;
  const pets={golden:"金毛",labrador:"拉布拉多",lamb:"小羊",kitten:"橘猫",rabbit:"垂耳兔",puppy:"卷毛犬",duckling:"小黄鸭",squirrel:"花栗鼠","cloud-kitten":"云纹猫","snow-bluebird":"雪蓝雀"};
  const flowers=["rose","tulip","daisy","iris"], cat=DollRoom.catalog;
@@ -38,7 +38,11 @@ window.TownLife=function(env){
    if(t)Object.assign(el.style,{backgroundImage:"url("+t.src+")",backgroundPosition:t.left+"px "+t.top+"px",backgroundSize:t.width+"px "+t.height+"px"});
    return el;
  };
- const available=(k,l=state().home?.room_layout)=>(data()?.bag[k]||0)-(l?.items||[]).filter(i=>i.type===k).length;
+ const available=(k,l)=>{
+   const count=plan=>(plan?.items||[]).filter(i=>i.type===k).length;
+   const used=l?count(l):Math.max(count(state().home?.room_layout),...Object.values(data()?.plans||{}).map(count));
+   return (data()?.bag[k]||0)-used;
+ };
  function tiles(box){const el=node("div",undefined,"goods");box.append(el);return el}
  function priceButton(title,price,fn){
     const b=button(title,fn,true);b.append(Village.coin(),String(price));return b;
@@ -47,14 +51,16 @@ window.TownLife=function(env){
    if(!data())await read();
    const d=data(), box=open(TownStage.atlas[id][2],"小衣币 · "+d.coins);
    const stock=id==="clinic"?Object.keys(pets):id==="greenhouse"?flowers:id==="florist"?flowers.map(k=>"seed-"+k):
-     Object.keys(cat).filter(k=>k in d.prices&&!flowers.includes(k));
-   if(id==="greenhouse"){
+     Object.keys(cat).filter(k=>k in d.prices&&!flowers.includes(k)).sort((a,b)=>Number(!!cat[b].base)-Number(!!cat[a].base));
+   const sellable=id==="greenhouse"?flowers.filter(k=>available(k)>0):[];
+   selling=selling&&sellable.length>0;
+   if(sellable.length){
      box.append(button(selling?"选购盆花":"出售背包里的花",()=>shop(id,!selling)));
    }
    if(id==="florist")box.append(node("p","在小屋的后花园播种，每 3 小时成长一次，24 小时开花。"));
    const grid=tiles(box);
-   for(const k of stock){
-     const c=node("article"),own=pets[k]&&d.pets[k],n=available(k),s=cat[k];
+   for(const k of selling?sellable:stock){
+     const c=node("article"),own=pets[k]&&d.pets[k],n=Math.max(0,available(k));
      const cost=selling?d.market[k][2]:d.prices[k];
      const b=priceButton(selling?"出售":"购买",cost,async()=>{
        const top=box.parentElement.scrollTop||box.scrollTop;
@@ -62,8 +68,9 @@ window.TownLife=function(env){
        await shop(id,selling,top);
        toast(selling?"已售出，获得 "+cost+" 小衣币":name(k)+(pets[k]?"已加入宠物栏":k.startsWith("seed-")?"已放进种子袋":"已放入小屋的装饰背包"));
      });
-     if(own||selling&&n<1){b.disabled=true;b.textContent=own?"已拥有":"暂无可售"}
-     c.append(thumb(k),node("strong",name(k)),node("small",pets[k]?(own?"已入住":"可跟随或留家"):(s?s.w+" × "+s.h+" 格 · ":"")+"背包 "+n),b);grid.append(c);
+     if(own){b.disabled=true;b.textContent="已拥有"}
+     if(cat[k]?.base)c.append(node("small",TownHomes.names[Number(k.slice(7))-1],"collection-tag"));
+     c.append(thumb(k),node("strong",name(k)),node("small",pets[k]?(own?"已入住":"可跟随或留家"):"背包 "+n),b);grid.append(c);
    }
    box.parentElement.scrollTop=box.scrollTop=keep;
  }
@@ -75,7 +82,7 @@ window.TownLife=function(env){
    const grid=tiles(box);
    for(const [id,mode] of entries){
      const row=node("article"),follow=mode==="follow";
-     row.append(thumb(id),node("strong",pets[id]),node("small","♥ "+(d.affection[id]||0)+" · "+(follow?"跟随中":"在家中")),
+     row.append(thumb(id),node("strong",pets[id]),node("small",(d.affection[id]||0)+" · "+(follow?"跟随中":"在家中"),"pet-love"),
        button(follow?"留在家中":"跟着我",async()=>{await post("pet",{item:id,mode:follow?"home":"follow"});await petList()},true),
        node("small","小衣橱 · 暂无服饰","pet-clothes"));
      grid.append(row);
@@ -83,6 +90,29 @@ window.TownLife=function(env){
    if(entries.length)box.append(node("p","一次可带一只出门。点场景中的宠物，就能摸摸它。"));
  }
  let garden=false, timer, draft, selected, saving=false, revision;
+ const gardenAction=$("#garden-action");
+ let focused=-1;
+ function gardenFocus(force=false){
+   const index=garden?yard.nearby():-1;
+   if(!force&&index===focused)return;
+   focused=index;
+   [...beds.children].forEach((el,i)=>el.classList.toggle("near",index===i));
+   gardenAction.hidden=index===-1;
+   if(index===-2){
+     gardenAction.textContent="回小屋";
+     gardenAction.setAttribute("aria-label","回小屋");
+   }
+   if(index>=0){
+     const p=data().plots[index];
+     gardenAction.textContent=!p?"种植":plantStage(p)===8?"收获":"查看生长";
+     gardenAction.setAttribute("aria-label",gardenAction.textContent+" · 第 "+(index+1)+" 块田");
+   }
+ }
+ gardenAction.onclick=()=>run(gardenAction,async()=>{
+   const index=yard.nearby();
+   if(garden && index===-2)return endGarden();
+   if(garden && index>=0){yard.stop();await plot(index)}
+ });
  const beds=$("#plots"), tray=$("#decor-tray");
  function plantStage(p){return p?Math.min(8,Math.max(0,Math.floor((Village.now-p.at)/10800))):0}
  function plots(){
@@ -90,7 +120,7 @@ window.TownLife=function(env){
    beds.replaceChildren();
    for(const [index,p] of data().plots.entries()){
      const stage=plantStage(p);
-     const b=button("",()=>{const result=plot(index);yard.approach(index);return result});
+     const b=node("div");b.setAttribute("role","img");
      const [x,y]=yard.plotPosition(index);
      b.style.left=x*100+"%";b.style.top=y*100+"%";b.style.zIndex=String(Math.round(y*100));
      b.style.setProperty("--skew",(1-index%3)*-6+"deg");
@@ -99,10 +129,11 @@ window.TownLife=function(env){
      b.setAttribute("aria-label",b.title);
      if(p){
        b.append(TownFlowers.icon(p.item,stage,false));
-       if(stage===8)b.append(node("span","收获"));
+       if(stage===8)b.classList.add("ripe");
      }
      beds.append(b);
    }
+   gardenFocus(true);
  }
  function plot(index){
    const p=data().plots[index];
@@ -133,45 +164,68 @@ window.TownLife=function(env){
    stop();close();cancel();
    await read();
    if(state().room!=="home:"+me())return;
-   yard.reset();garden=true;$("#backyard").hidden=false;scene();plots();clearInterval(timer);timer=setInterval(plots,30000);
+   const theme=homes.id();
+   const gardenPanel=$("#backyard");
+   if(theme)gardenPanel.style.setProperty("--garden-art",'url("assets/houses/garden'+theme+'.webp")');
+   else gardenPanel.style.removeProperty("--garden-art");
+   const doorX=({1:.636,2:.55,3:.61,4:.54})[theme]||(theme?.50:.53);
+   const doorY=theme?([.356,.356,.30,.30,.336,.336,.336,.336,.342,.342,.342,.342,.367,.367,.354,.354,.356,.356,.307,.307][theme-1]):.321;
+   $("#garden-entrance").style.left=(doorX-.175)*100+"%";
+   $("#garden-entrance").style.top=(doorY-.14)*100+"%";
+   yard.reset(doorX,doorY);garden=true;$("#backyard").hidden=false;scene();plots();clearInterval(timer);timer=setInterval(plots,30000);
  }
- function endGarden(){if(garden){stop();garden=false;clearInterval(timer);$("#backyard").hidden=true;scene()}}
- $("#back-house").onclick=endGarden;
+ function endGarden(){if(garden){stop();garden=false;gardenFocus();clearInterval(timer);$("#backyard").hidden=true;scene()}}
+ $("#garden-entrance").onclick=endGarden;
  $("#garden-door").onclick=()=>run(null,()=>ensure(startGarden));
  $("#dock-pets").onclick=()=>run(null,()=>ensure(petList));
  function cancel(){
-   draft=selected=null;tray.hidden=true;$("#game").classList.remove("arranging");scene();
+   drag=null;draft=selected=null;tray.hidden=true;$("#game").classList.remove("arranging");scene();
  }
  const occupied=()=>DollTown.occupied(state().players);
+ function reposition(base,item,change){
+   return homes.active()?homes.reposition(base,item,change):DollRoom.reposition(base,item,change,occupied());
+ }
  function current(){return draft?.items.find(i=>i.id===selected)}
  function paintTray(){
    const action=node("div",null,"rail"), shelf=node("div",null,"rail"), a=current();
    action.append(button("完成",save,true),button("取消",cancel));
    if(a){
-     const [w,h]=DollRoom.dimensions(a);
-     const picker=node("select",null,"orientation");
-     picker.setAttribute("aria-label","家具朝向");
-     DollRoom.compass(a).forEach((rotation,index)=>{
-       const option=node("option","↓↙←↖↑↗→↘"[index]+["下","左下","左","左上","上","右上","右","右下"][index]);
-       option.value=rotation;
-       option.selected=rotation===a.rotation;
-       picker.append(option);
-     });
-     picker.onchange=()=>{
-       const rotation=Number(picker.value);
-       picker.value=String(a.rotation);
-       move({rotation});
+     const angle=node("input",null,"turn-angle"),value=node("output");
+     angle.type="range";angle.min=0;angle.max=359;angle.step=1;
+     angle.setAttribute("aria-label","旋转家具");
+     const showAngle=()=>{
+       angle.value=DollRoom.degrees(current());
+       value.textContent=angle.value+"°";
+       angle.setAttribute("aria-valuetext",value.textContent);
      };
-     action.append(button("旋转",()=>move({rotation:DollRoom.nextTurn(a)})),picker,
-       node("small",name(a.type)+" "+w+"×"+h),button("收回",()=>{
+     angle.oninput=()=>{
+       if(saving||!current())return;
+       const item=current(),next=reposition(draft,item,DollRoom.turnTo(item,angle.value));
+       if(next)draft=next;
+       value.textContent=next?angle.value+"°":"受阻";
+       angle.setAttribute("aria-valuetext",value.textContent);
+     };
+     angle.onchange=()=>{
+       if(!current())return;
+       if(value.textContent==="受阻")toast("这个方向空间不足，挪开一点再转");
+       showAngle();
+     };
+     showAngle();
+     const align=button("贴齐",()=>{
+       const item=current();
+       const heading=homes.active()?0:item.x<item.y?315:45;
+       move(DollRoom.turnTo(item,heading));
+     });
+     align.title="与较近的墙面平行";
+     action.append(angle,value,align,button("收回",()=>{
        draft.items=draft.items.filter(i=>i.id!==selected);selected=null;paintTray()
      }));
-   }else action.append(node("small","点家具选中，点地板移动"));
+   }else action.append(node("small","按住家具拖动，滑动调方向"));
    for(const k of Object.keys(data().bag)){
      if(!cat[k]||available(k,draft)<1)continue;
      const b=button(name(k)+" ×"+available(k,draft),()=>{
        const item={id:"room-"+crypto.getRandomValues(new Uint32Array(3)).join("-"),type:k,tone:"cream",rotation:0};
-       const placed=DollRoom.place(draft,item,occupied());
+       const placed=homes.active()?homes.place(draft,item):DollRoom.place(draft,item,occupied());
        if(!placed)return toast("没有足够的空位");
        draft.items.push(placed);selected=item.id;paintTray();
      });
@@ -181,17 +235,49 @@ window.TownLife=function(env){
    tray.replaceChildren(action,shelf);
  }
  function move(change){
-   const next=DollRoom.reposition(draft,current(),change,occupied());
+   const next=reposition(draft,current(),change);
    if(!next)return toast("这里放不下，请避开家具、门口和人物");
    draft=next;paintTray();
  }
+ function pick(g,x,y){
+   return [...g.furnishings].reverse().find(i=>x>=i.left&&x<=i.right&&y>=i.top&&y<=i.bottom);
+ }
+ let drag=null;
+ function startDrag(g,p,id){
+   if(saving||!draft||!g?.furnishings||drag)return;
+   const hit=pick(g,p.x,p.y),item=hit&&draft.items.find(i=>i.id===hit.itemId);
+   if(!item)return;
+   const [x,y]=g.floorPoint(p.x,p.y);
+   drag={id,p,item,base:draft,x,y,moved:false};
+ }
+ function dragTo(g,p,id){
+   if(!drag||drag.id!==id||!draft||saving)return;
+   if(!drag.moved && Math.hypot(p.x-drag.p.x,p.y-drag.p.y)<4)return;
+   if(!drag.moved){
+     selected=drag.item.id;drag.moved=true;paintTray();
+   }
+   const [x,y]=g.floorPoint(p.x,p.y);
+   const item=drag.item;
+   const change=homes.active()?{x:item.x+x-drag.x,y:item.y+y-drag.y}:DollRoom.position(item,item.x+x-drag.x,item.y+y-drag.y);
+   const next=reposition(drag.base,item,change);
+   drag.invalid=!next;
+   if(next)draft=next;
+ }
+ function endDrag(id,cancelled=false){
+   if(!drag||drag.id!==id)return false;
+   const record=drag;drag=null;
+   if(!record.moved||!draft)return false;
+   if(cancelled)draft=record.base;
+   else if(record.invalid)toast("这里放不下，已停在最近的空位");
+   paintTray();return true;
+ }
  function tap(g,px,py){
    if(saving)return;
-   const h=[...g.furnishings].reverse().find(i=>px>=i.left&&px<=i.right&&py>=i.top&&py<=i.bottom);
+   const h=pick(g,px,py);
    const item=current(),target=h&&draft.items.find(i=>i.id===h.itemId);
    if(target&&target.id!==selected){
      const spec=cat[target.type];
-     if(item&&cat[item.type].small&&spec.surface){
+     if(!homes.active()&&item&&cat[item.type].small&&spec.surface){
        const [w,d]=DollRoom.dimensions(target);
        return move({x:target.x+Math.floor(w/2),y:target.y+Math.floor(d/2)});
      }
@@ -199,13 +285,16 @@ window.TownLife=function(env){
    }
    if(!item)return toast("先点家具或从背包中选一件");
    if(h?.itemId===selected){selected=null;paintTray();return}
-   const [x,y]=g.at(px,py),[w,d]=DollRoom.dimensions(item);
-   move({x:Math.round(x-(w-1)/2),y:Math.round(y-(d-1)/2)});
+   const [x,y]=g.floorPoint(px,py),[w,d]=DollRoom.dimensions(item);
+   move(homes.active()?{x,y}:DollRoom.position(item,x-w/2,y-d/2));
  }
  async function save(){
    if(saving)return;
    saving=true;
    try{
+     if(homes.active()){
+       await homes.save(draft,revision);cancel();toast("阁楼布置已保存");return;
+     }
      const home=await worldCall("room-save",{layout:draft,revision});
      state().home=state().visiting=home;DollTown.configure(state().room,home.room_layout);
      cancel();toast("小屋布置已保存");
@@ -217,10 +306,12 @@ window.TownLife=function(env){
      close();stop();endGarden();await read();
      if(state().room!=="home:"+me())return;
      const home=state().visiting||state().home;
-     draft=JSON.parse(JSON.stringify(home.room_layout));revision=home.layout_revision;
+     const plan=homes.active()?homes.layout():home.room_layout;
+     revision=homes.active()?plan.revision:home.layout_revision;
+     draft=JSON.parse(JSON.stringify(plan));
      selected=null;tray.hidden=false;$("#game").classList.add("arranging");paintTray();scene();
    });
  }
  $("#decorate").onclick=()=>run(null,decorate);
- return {decorate,cancel,editing:()=>!!draft,draft:()=>draft,selected:()=>selected,shop,petList,tap,startGarden,endGarden,inGarden:()=>garden};
+ return {petList,startDrag,dragTo,endDrag,gardenFocus,decorate,cancel,editing:()=>!!draft,draft:()=>draft,selected:()=>selected,shop,petList,tap,startGarden,endGarden,inGarden:()=>garden};
 };

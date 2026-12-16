@@ -27,7 +27,8 @@ test("offline routing rounds fractional starts and takes clear diagonal shortcut
   near(m.position().x, 18);
   near(m.position().y, 5);
   assert.ok(m.idle());
-  assert.equal(m.route([21, 2], 4080), false);
+  const cabinet=require("../world-room").initial().items.find(i=>i.type==="wardrobe");
+  assert.equal(m.route([cabinet.x,cabinet.y+1],4080),false);
 });
 test("rerouting mid-stride preserves the exact position without finishing a cell", () => {
   const m = Motion.create({ room: "home:x", x: 11, y: 14 });

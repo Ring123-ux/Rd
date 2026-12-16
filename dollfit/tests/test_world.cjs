@@ -42,6 +42,10 @@ async function page(signed = false, settings = {}) {
     neighborhood: 0,
     welcome: "", room_layout:require("../world-room").initial(), layout_revision:0,
   };
+  if(settings.byCloset){
+    const wardrobe=home.room_layout.items.find(i=>i.type==="wardrobe");
+    home.room_layout.items=[{...wardrobe,x:7,y:15,rotation:0}];
+  }
   let state = {
     room: "home:" + owner,
     x: 11,
@@ -178,7 +182,7 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-motion.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-joystick.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "friends.js"), "utf8"));
-  for(const script of ["village.js","town-life.js","town-feed.js","town-creatures.js","town-garden.js","world.js"])w.eval(fs.readFileSync(path.join(root,script),"utf8"));
+  for(const script of ["village.js","town-life.js","town-feed.js","town-creatures.js","town-garden.js","town-homes.js","world.js"])w.eval(fs.readFileSync(path.join(root,script),"utf8"));
   const settle = async () => {
     for (let n = 0; n < 25; n++) await new Promise((r) => setImmediate(r));
   };
@@ -242,14 +246,18 @@ test("web town loads the walking rig before rendering players", () => {
   assert.doesNotMatch(fs.readFileSync(path.join(root, "world.js"), "utf8"), /furniture\/(lift|drop)|carrying/);
 });
 
-test("the home decoration rail lists inventory with the correct grid size", async()=>{
+test("the home decoration rail has a free rotation slider without grid sizes", async()=>{
  const p=await page(true);
  try{
   p.click("#join");await p.settle();p.click("#decorate");await p.settle();
   const doc=p.w.document;
   assert.match(doc.querySelector(".rail:last-child").textContent,/苔绿双人沙发 ×1/);
   p.click(".rail:last-child button");await p.settle();
-  assert.match(doc.querySelector(".rail:first-child").textContent,/4×2/);
+  assert.doesNotMatch(doc.querySelector(".rail:first-child").textContent,/\d×\d/);
+  const slider=doc.querySelector(".rail input[type=range]");
+  assert.equal(slider.max,"359");
+  slider.value="127";slider.dispatchEvent(new p.w.Event("input"));
+  assert.equal(doc.querySelector(".rail output").textContent,"127°");
   assert.match(doc.querySelector(".rail:last-child").textContent,/背包空了/);
  }finally{p.close()}
 });
@@ -344,7 +352,11 @@ test("garden uses a private local walker and two rows of three beds", async () =
     assert.equal(rendered.at(-1),owner);
     await p.advance(100);
     assert.equal(parseFloat(walker.style.left),end);
-    p.click("#back-house");await p.advance(64);
+    assert.equal(doc.querySelector("#back-house, .garden-tip"),null);
+    assert.equal(doc.querySelectorAll("button.plot").length,0);
+    ground.click();await p.advance(100);
+    assert.equal(parseFloat(walker.style.left),end);
+    p.click("#garden-entrance");await p.advance(64);
     assert.equal(doc.querySelector("#backyard").hidden,true);
     assert.equal(p.self().x,11);
   }finally{p.close()}
@@ -364,7 +376,7 @@ test("logging in from home resumes the private garden", async () => {
         new p.w.Event("submit", { bubbles: true, cancelable: true }),
       );
     await p.settle();
-    assert.equal(p.w.document.querySelectorAll("#plots button").length,6);
+    assert.equal(p.w.document.querySelectorAll("#plots .plot").length,6);
     assert.equal(
       p.calls.filter((c) => c.url === "/api/social/world/join").length,
       1,
@@ -419,12 +431,14 @@ test("join puts the player at home with just the four core destinations", async 
 });
 
 test("expired sessions clear private frames and presence before asking for sign-in", async () => {
-  const p = await page(true);
+  const p = await page(true,{byCloset:true});
   try {
     p.click("#join");
     await p.settle();
     p.click("#go-home"); await p.settle();
-    p.click("[data-action=wardrobe]");
+    assert.equal(p.w.document.querySelector("#room-actions"),null);
+    assert.equal(p.w.document.querySelector("#interact").hidden,false);
+    p.click("#interact[data-action=wardrobe]");
     await p.settle();
     p.w.document.querySelector("#world-tools").close();
     p.expire();
@@ -448,11 +462,13 @@ test("expired sessions clear private frames and presence before asking for sign-
 });
 
 test("closing the closet after its logout clears the previous owners town state", async () => {
-  const p = await page(true);
+  const p = await page(true,{byCloset:true});
   try {
     p.click("#join");
     await p.settle();
-    p.click("[data-action=wardrobe]");
+    assert.equal(p.w.document.querySelector("#room-actions"),null);
+    assert.equal(p.w.document.querySelector("#interact").hidden,false);
+    p.click("#interact[data-action=wardrobe]");
     await p.settle();
     p.expire();
     p.w.document.querySelector("#world-tools").close();
@@ -515,7 +531,7 @@ test("a delayed server response cannot freeze or rewind locally predicted walkin
 });
 
 test("network failure leaves local walking active and prevents offline room changes", async () => {
-  const p = await page(true, { offline: true });
+  const p = await page(true, { offline: true, byCloset:true });
   try {
     p.click("#join");
     await p.settle();
@@ -533,7 +549,9 @@ test("network failure leaves local walking active and prevents offline room chan
     assert.equal(p.w.document.querySelector("#camera-places"),null);
     assert.equal(p.calls.filter(c=>c.url.endsWith("/enter")).length,before);
     assert.equal(p.w.document.querySelector("#world-auth").open, false);
-    p.click("[data-action=wardrobe]");
+    assert.equal(p.w.document.querySelector("#room-actions"),null);
+    assert.equal(p.w.document.querySelector("#interact").hidden,false);
+    p.click("#interact[data-action=wardrobe]");
     await p.settle();
     assert.equal(p.w.document.querySelector("#world-tools").open, false);
   } finally {

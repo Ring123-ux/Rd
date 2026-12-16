@@ -115,14 +115,19 @@ def test_blocking_removes_presence_and_revokes_visits(client):
         assert other.get('/api/social/world/wardrobe/' + alice['id']).status_code == 403
 
 
+def cabinet_cell():
+    cabinet=next(i for i in world.rooms.default()['items'] if i['type']=='wardrobe')
+    return [cabinet['x'], cabinet['y']+1]
+
+
 def test_authoritative_moves_reject_walls_teleports_and_invalid_coordinates(client):
     account(client)
     token, _ = join(client)
     response = command(client, token, 'move', steps=[[11, 13]])
     assert response.status_code == 200 and response.json()['y'] == 13
-    for steps in ([[21, 2]], [[True, 12]], [[11.0, 12]], [[11, 10]], [[11,12]]*5):
+    for steps in ([cabinet_cell()], [[True, 12]], [[11.0, 12]], [[11, 10]], [[11,12]]*5):
         assert command(client, token, 'move', steps=steps).status_code == 400
-    assert not world.walkable('home:x', 21, 2)
+    assert not world.walkable('home:x', *cabinet_cell())
     assert not world.walkable('city', 7, 7)
     assert not world.walkable('city', 37, 41)
     assert world.walkable('city', *world.town.DATA['spawn'])
@@ -215,7 +220,7 @@ def test_offline_return_reconciles_latest_position_but_not_walls_or_fast_telepor
         conn.execute('UPDATE world_presence SET moved=? WHERE user_id=?', (time.time()-10, owner['id']))
     returned = sync(client, token, state, 2, [18, 5]).json()
     assert (returned['x'], returned['y']) == (18, 5) and not returned['motion_corrected']
-    wall = sync(client, token, state, 3, [21, 2]).json()
+    wall = sync(client, token, state, 3, cabinet_cell()).json()
     assert wall['motion_corrected'] and (wall['x'], wall['y']) == (18, 5)
     changed_room = command(client, token, 'sync', room='city', neighborhood=0, sequence=4, target=[21, 32]).json()
     assert changed_room['motion_corrected'] and changed_room['room'] == state['room']

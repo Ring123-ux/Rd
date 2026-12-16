@@ -1444,14 +1444,7 @@ dialog::backdrop {
 #street-exits[data-side="left"] {top:64px;left:12px;right:auto;justify-content:flex-start}
 #street-exits button,#rise {min-height:42px;font-size:14px;padding:8px 15px;line-height:1.35;color:white;background:#754350;border:1px solid #ffe9d1;box-shadow:0 4px 12px #5c371d35}
 #rise {position:absolute;bottom:30px;right:20px;z-index:3;min-width:100px}
-#room-actions button {position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);background:transparent;padding:0;width:42px;height:42px;min-height:0;box-shadow:none;border:0;font-size:0}
-#room-actions button:before {content:"✦";display:block;color:#fffbd9;line-height:19px;font-size:15px;background:#874c42de;width:19px;border:1px solid #ffeab8;border-radius:50%;box-shadow:0 2px 7px #77431260}
-#room-actions button:focus-visible:after {content:attr(aria-label);position:absolute;bottom:95%;font-size:13px;white-space:nowrap;padding:4px 8px;background:#fffbef;border-radius:14px}
-@media (hover:hover){
- #room-actions button:hover:before {background:#70343c}
- #room-actions button:hover:after {content:attr(aria-label);position:absolute;bottom:95%;font-size:13px;white-space:nowrap;padding:4px 8px;background:#fffbef;border-radius:14px}
-}
-#game.resting #room-actions, #game.editing #room-actions, #game.resting .map-caption {display:none}
+#game.resting .map-caption {display:none}
 #game #joystick {bottom:24px;left:15px}
 #game .virtual-joystick small {display:none}
 #game #town:focus:not(:focus-visible){outline:none}

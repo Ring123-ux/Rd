@@ -28,6 +28,7 @@
       shops = Terrain.data.shops;
     // Web interactions use the same artwork and coordinates as existing saves.
     const activities = {
+      tailor:["裁缝小铺","看样衣，挑选手作裁缝。","想为娃娃做件什么衣服？来看看今天接单的裁缝吧。","找裁缝",""],
       "furniture-shop":["家具工坊","挑件家具，带回小屋。","挑好款式后，回家点「装饰小屋」就能摆放。","购买家具",""],
       greenhouse:["灵感花房","挑选鲜花或出售收获。","花儿开得正好，想带哪一盆回去？","买花 / 卖花",""],
       florist:["种子铺","在后花园种下花籽。","每三小时长大一点，一天就能开花。","购买种子",""],
@@ -49,6 +50,7 @@
       const p=places.get(s.room);
       const files=Art?.required(s, layout) || [];
       if (s.room.startsWith("home:")) files.push(garden(width,height));
+      if(p?.id==="park" && Stage.portrait(width,height))files.push(Stage.parkPlate);
       return p ? [Stage.picture(p.id,width,height),asset(p.host.art),...(p.animal?[asset(p.animal.art)]:[]),...files] : files;
     }
     function resident(s, animal=false) {
@@ -158,26 +160,22 @@
         }));
         return houses.concat(places);
       }
-      const actions={wardrobe:["wardrobe","打开衣柜"],desk:["design","设计衣服"],bookcase:["books","翻看设计集"],sofa:["sit","坐下"],bed:["sleep","躺下休息"]};
       return layout(s.room)
         .items
         .map((i) => {
-          const [w, h] = Room.dimensions(i),
+          const [w, h] = Room.dimensions(i), cx=Math.round(i.x),cy=Math.round(i.y),
             edges = [];
-          for (let x = i.x; x < i.x + w; x++)
-            edges.push([x, i.y + h], [x, i.y - 1]);
-          for (let y = i.y; y < i.y + h; y++)
-            edges.push([i.x + w, y], [i.x - 1, y]);
+          for(let x=cx;x<cx+w;x++)edges.push([x,cy+h],[x,cy-1]);
+          for(let y=cy;y<cy+h;y++)edges.push([cx+w,y],[cx-1,y]);
           const stand = edges
             .filter((p) => walkable(s.room, ...p))
             .find(
               (p) =>
                 path(s.room, [s.x, s.y], p).length ||
                 (p[0] === s.x && p[1] === s.y),
-            ) || [i.x, i.y + h];
+            ) || [cx, cy + h];
           return {
-            kind: actions[i.type]?.[0] || Room.catalog[i.type].action || "furniture",
-            title: actions[i.type]?.[1] || Room.catalog[i.type].name,
+            ...Room.interaction(i),
             x: stand[0],
             y: stand[1],
             rect: [i.x, i.y, w, h],
@@ -196,22 +194,38 @@
     }
     function nearest(s,g) {
       if (s.room === "city") return null;
+      if(s.room==="place:park"&&g?.stage?.tall && s.y<=2.25 && Math.min(Math.abs(s.x-10),Math.abs(s.x-18))<3.6){
+        const seat=s.x<14?0:1;
+        return {kind:"swing",title:"荡秋千",seat,x:seat?18:10,y:1,placeId:"park"};
+      }
       if (places.has(s.room)) return points(s)
         .filter(p=>inReach(s,p,g))
         .sort((a,b)=>Math.hypot(s.x-a.x,s.y-a.y)-Math.hypot(s.x-b.x,s.y-b.y))[0] || null;
-      return points(s).filter(p=>p.kind!=="furniture")
-        .filter((p) => Math.abs(p.x - s.x) + Math.abs(p.y - s.y) <= 2)
-        .sort(
-          (a, b) =>
-            Math.abs(a.x - s.x) +
-            Math.abs(a.y - s.y) -
-            Math.abs(b.x - s.x) -
-            Math.abs(b.y - s.y),
-        )[0];
+      // Use the whole rotated footprint. The old approach picked one
+      // arbitrary reachable edge, leaving the other sides unresponsive.
+      let best=null,score=Infinity;
+      for(const item of layout(s.room).items){
+        const distance=Room.distance(item,s.x,s.y);
+        if(distance>2)continue;
+        const spec=Room.catalog[item.type];
+        const rank=distance+(!spec.height?1.4:spec.small?-.18:0);
+        if(rank>=score)continue;
+        score=rank;
+        best={...Room.interaction(item),x:item.x,y:item.y};
+      }
+      if(best)return best;
+      const exit=roomExit(s);
+      return Math.hypot(s.x-exit.x,s.y-exit.y)<1.8?exit:null;
     }
     function projection(s, width, height, view) {
       if (places.has(s.room)) return Stage.placeProjection(width,height,places.get(s.room));
-      return Camera.projection(s, width, height, s.room==="city"?view:Camera.initial(s));
+      const g=Camera.projection(s,width,height,s.room==="city"?view:Camera.initial(s));
+      if(g.reference)g.floorPoint=(px,py)=>{
+        const {axisX:[ax,ay],axisY:[bx,by],unit}=g.reference;
+        const det=ax*by-ay*bx, sx=(px-g.ox)*unit/g.u, sy=(py-g.oy)*unit/g.u;
+        return [1+(sx*by-sy*bx)/det,1+(ax*sy-ay*sx)/det];
+      };
+      return g;
     }
     const walkers = new WeakMap();
     function draw(ctx, s, width, height, opt = {}) {
@@ -304,18 +318,35 @@
       }
       function furnishing(item) {
         const rendered = Art.furniture(ctx,item,room,g,opt.artImages);
-        if (rendered) hits.push({ ...rendered, itemId:item.id });
+        if (rendered) {
+          hits.push({ ...rendered, itemId:item.id });
+          Stage.furnitureEffect(ctx,rendered,item,opt);
+        }
         if(rendered && opt.rest?.itemId===item.id) {
           const sleeper=s.players?.find(p=>p.user?.id===opt.myId);
-          if(sleeper)Stage.rest(ctx,rendered,item,sleeper,Walk,opt,colors[sleeper.outfit]||colors.rose);
+          if(sleeper)Stage.rest(ctx,rendered,item,sleeper,Walk,{...opt,actorHeight},colors[sleeper.outfit]||colors.rose);
         }
-        if (opt.selected === item.id)
-          plane(item.x,item.y,...Room.dimensions(item),.03,"#a6668344","#a66683");
+        if (rendered && opt.selected===item.id){
+          const x=(rendered.left+rendered.right)/2, y=rendered.bottom;
+          ctx.save();ctx.beginPath();
+          ctx.ellipse(x,y-2,(rendered.right-rendered.left)*.48,Math.max(4,u*.83),0,0,Math.PI*2);
+          ctx.strokeStyle="#fff";ctx.lineWidth=3.5;ctx.stroke();
+          ctx.strokeStyle="#437aaa";ctx.lineWidth=1.6;ctx.stroke();
+          const rad=Room.degrees(item)*Math.PI/180;
+          ctx.translate(x-Math.sin(rad)*(rendered.right-rendered.left)*.5,y+Math.cos(rad)*u*1.1);
+          ctx.rotate(rad);ctx.beginPath();ctx.moveTo(-6,-4);ctx.lineTo(0,6);ctx.lineTo(6,-4);ctx.closePath();
+          ctx.fillStyle="#286295";ctx.fill();ctx.strokeStyle="#fff";ctx.stroke();ctx.restore();
+        }
       }
       if (place) {
         const picture = opt.artImages?.get(Stage.picture(place.id,width,height));
         if (picture) { if(!opt.externalScenery)Stage.placeArt(ctx,picture,g.stage); }
         else label("正在布置"+place.name+"…",width/2,height*.4);
+        if(picture&&place.id==="fountain")Stage.fountain(ctx,g.stage,opt.time);
+        if(picture&&place.id==="park"&&g.stage.tall){
+          const rider=s.players?.find(p=>p.user?.id===opt.myId);
+          Stage.swing(ctx,g,opt,picture,rider,Walk,actorHeight,colors[rider?.outfit]||colors.rose,hits);
+        }
         for (const point of points(s)) {
           const animal=point.kind==="animal", info=animal?place.animal:place.host;
           const sprite=opt.artImages?.get(asset(info.art));
@@ -329,7 +360,7 @@
           const w=h*(sprite?.width||.7)/(sprite?.height||1);
           entities.push({depth:point.y,paint() {
             disc(x,cy,w*.38,h*.053,"#5f382534");
-            if(animal && opt.creatures) opt.creatures.paint(ctx,info.art,x,cy,h);
+            if(animal && opt.creatures) opt.creatures.paint(ctx,info.art,x,cy,h,time);
             else if(sprite) ctx.drawImage(sprite,x-w/2,y-h,w,h);
             label(animal?info.name:info.role+" · "+info.name,x,y-h-9,
               animal?"#fcf6e4f5":"#554134eb",animal?"#65452d":"#fffaf2");
@@ -490,7 +521,7 @@
         });
       for (const p of city ? [] : s.players || []) {
         // The resting player belongs to the seat/bed depth, behind nearer objects.
-        if (home && opt.rest && p.user?.id===opt.myId) continue;
+        if ((home && opt.rest || place?.id==="park" && opt.rest?.kind==="swing" && g.stage.tall) && p.user?.id===opt.myId) continue;
         entities.push({
           depth: place ? (p.drawY ?? p.y) + .1 : (p.drawX ?? p.x) + (p.drawY ?? p.y) + 1.5,
           paint() {

@@ -34,6 +34,36 @@
       return {key:type+"-rear",flip:angle===5,angle};
     return {key:back&&Atlas.frames[type+"-back"]?type+"-back":type,flip:!!(item.rotation%2),angle};
   }
+  // Paint an upright elevation on the room's floor plane. The direction
+  // sprite provides front/back occlusion. Within it project the remaining
+  // yaw about the base centre, keeping vertical edges vertical.
+  const baseline={wardrobe:-.21,bookcase:.222,desk:.19,sofa:-.212,bed:-.03,
+    nightstand:.15,armchair:-.15,console:.18,table:.18,kitchen:.15,piano:.18,fridge:.15,basin:.16};
+  function projection(item){
+    const degrees=Room.degrees(item), heading=Room.heading(item);
+    const delta=(degrees-heading*45+540)%360-180;
+    const sign=heading===1||heading===5?1:-1;
+    const diagonal=heading%2===1;
+    let correction=0;
+    const base=Room.baseType(item.type);
+    if(diagonal && baseline[base]!=null){
+      const slope=sign>0?.408:.454;
+      correction=sign*(base==="bed"?.024:slope-Math.abs(baseline[base]));
+    }
+    const a=delta*Math.PI/180;
+    const side=heading===2||heading===6;
+    const depth=side?-1:diagonal?.32:1;
+    return {shear:correction+Math.sin(a)*depth*.54,scale:Math.cos(a)+Math.sin(a)*.21*(diagonal?sign:0)};
+  }
+  function onPlane(ctx,box,item,paint){
+    const {scale,shear}=projection(item);
+    if(!ctx.transform || (!shear && scale===1))return paint();
+    const cx=(box.left+box.right)/2;
+    ctx.save();
+    ctx.transform(scale,shear,0,1,cx*(1-scale),-cx*shear);
+    paint();
+    ctx.restore();
+  }
   function furniture(ctx, i, geometry, images, x, y, lift, width, depth) {
     const k=geometry.u/geometry.reference.unit;
     if(["rose","tulip","iris","daisy"].includes(i.type) && typeof TownFlowers!=="undefined"){
@@ -56,9 +86,12 @@
       }else w=Math.min(unitWidth*1.09,h*frame[3]/frame[4]);
     }
     const left=x-w/2, top=y-(floor?h/2:h)+geometry.u*(floor||wall||lift?0:(width+depth)*.21)-lift*geometry.u;
-    if(!drawSprite(ctx,images,key,left,top,w,h,flip) && key!==i.type)
-      drawSprite(ctx,images,i.type,left,top,w,h,flip);
-    return { left, top, right:left+w, bottom:top+h };
+    const box={left,top,right:left+w,bottom:top+h};
+    onPlane(ctx,box,i,()=>{
+      if(!drawSprite(ctx,images,key,left,top,w,h,flip) && key!==i.type)
+        drawSprite(ctx,images,i.type,left,top,w,h,flip);
+    });
+    return box;
   }
   function thumbnail(type) {
     const [file,x,y,w,h] = Atlas.frames[type] || [];
@@ -117,5 +150,5 @@
       ctx.drawImage(room,art.left,art.top,art.width,art.height);ctx.restore();
     }
   }
-  return { drawSprite, view, required, shell, furniture, foreground, thumbnail };
+  return { drawSprite, projection, onPlane, view, required, shell, furniture, foreground, thumbnail };
 });
