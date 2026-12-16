@@ -1,8 +1,8 @@
 /* Screen layout for the web game. All clients still share the same floor cells. */
 (function(root, factory) {
-  if(typeof module === "object" && module.exports) module.exports=factory(require("./world-town-data"));
-  else root.TownStage=factory(root.DollTownData);
-})(typeof window==="object"?window:this, function(town){
+  if(typeof module === "object" && module.exports) module.exports=factory(require("./world-town-data"),require("./world-interior"));
+  else root.TownStage=factory(root.DollTownData,root.DollTownInterior);
+})(typeof window==="object"?window:this, function(town,Interior){
   "use strict";
   // Coordinates on the 1086×1448 meadow, pinned just under each door.
   // The map and its hit targets share one element through WebView resizes.
@@ -106,56 +106,60 @@
     g.garden=true;
   }
 
-  // Normalised anchors follow the actual cushion, pillow and foreground
-  // silhouettes in the knitted atlas. Draw the doll at the furniture's depth.
-  // Straight-on and profile views have different cushion and quilt lines.
-  function axialRest(ctx,box,item,p,Walk,opt,colors){
-    const {key,angle,flip}=DollTownInterior.view(item);
-    const bed=item.type==="bed", side=angle===2||angle===6, back=angle===4;
-    const w=box.right-box.left,h=box.bottom-box.top;
-    const pose=Walk.pose(!bed&&back?"back":side&&!bed?"right":"front",0,0);
-    const portrait=(!p.avatar_style||p.avatar_style==="profile")&&opt.images?.get(p.avatar_images?.[pose.view]);
-    ctx.save();
-    ctx.translate(box.left+(flip?w:0),box.top);
-    if(flip)ctx.scale(-1,1);
-    if(bed){
-      const size=opt.actorHeight??w*.68;
-      pose.sleeping=true;
-      ctx.save();
-      ctx.translate(w*(side?.32:.5),h*(side?.385:back?.115:.208));
-      if(side){
-        ctx.rotate(-1.28);
-        ctx.beginPath();ctx.rect(-size/2,-.31*size,size,.675*size);ctx.clip();
-      }
-      Walk.draw(ctx,p,pose,0,size*.73,size,opt.artImages,portrait,colors);
-      ctx.restore();
-      ctx.beginPath();
-      if(side){
-        ctx.moveTo(0,0);ctx.lineTo(.14*w,0);ctx.lineTo(.14*w,.6*h);
-        ctx.lineTo(.45*w,.6*h);ctx.lineTo(.5*w,.37*h);ctx.lineTo(w,.37*h);
-      }else{
-        ctx.moveTo(0,h*(back?.20:.49));ctx.quadraticCurveTo(.5*w,h*(back?-.12:.30),w,h*(back?.20:.49));
-      }
+  // Contact points are in scene pixels after projecting the seat or pillow.
+  // Keep the puppet upright even when the furniture has a sloping baseline.
+  function sit(ctx,Walk,draw,size,{x,y,dir,yaw=dir*45}){
+    const facing=dir===4?"back":dir===0?"front":dir<4?"left":"right";
+    const pose=Walk.pose(facing,0,0);
+    pose.sitting=true;
+    if(dir)pose.restRow=dir===4?5:Math.min(dir,8-dir)-1;
+    // The nearest turnaround supplies the silhouette. Project the
+    // remaining angle onto the cushion, keeping the spine vertical.
+    const rad=yaw*Math.PI/180,dx=Math.sin(rad),depth=Math.cos(rad);
+    ctx.save();ctx.fillStyle="#54372548";ctx.beginPath();
+    ctx.ellipse(x,y,size*.29,size*.049,dx*.1,0,2*Math.PI);ctx.fill();ctx.restore();
+    draw(pose,x-dx*size*.096,y+size*(.071+.039*depth));
+  }
+
+  function lie(ctx,Walk,draw,size,{x,y,dir,profile=false,flip=false,cover=.29}){
+    const pose=Walk.pose(flip?"left":"front",0,0);
+    pose.sleeping=true;
+    pose.restRow=profile?4:3;
+    ctx.save();ctx.translate(x,y);
+    ctx.rotate(dir*Math.PI/180);
+    // The quilt starts at the shoulders. The side sleeper has the head
+    // at 28% of the sprite width rather than directly over the hips.
+    const edge=cover*size;
+    ctx.beginPath();
+    if(profile){
+      const sign=flip?-1:1;
+      ctx.moveTo(-sign*size,-size);ctx.lineTo(sign*(edge+size*.17),-size);
+      ctx.quadraticCurveTo(sign*edge,0,sign*(edge+size*.17),size);
+      ctx.lineTo(-sign*size,size);
     }else{
-      const size=opt.actorHeight??h*.84;
-      pose.sitting=!back&&!side;
-      Walk.draw(ctx,p,pose,w*(side?.54:.5),h*(back?.66:side?.84:.815),size,opt.artImages,portrait,colors);
-      ctx.beginPath();
-      const edge=back?.065:side?.46:.86;
-      ctx.moveTo(0,h*edge);
-      ctx.quadraticCurveTo(.50*w,h*(edge-.06),w,h*edge);
+      ctx.moveTo(-size,-size);ctx.lineTo(size,-size);ctx.lineTo(size,edge+size*.11);
+      ctx.quadraticCurveTo(0,edge-size*.11,-size,edge+size*.11);
     }
-    ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
-    DollTownInterior.onPlane(ctx,{left:0,right:w},item,()=>DollTownInterior.drawSprite(ctx,opt.artImages,key,0,0,w,h));
+    ctx.closePath();ctx.clip();
+    draw(pose,profile?(flip?-1:1)*size*.22:0,size*(profile?.465:.708));
     ctx.restore();
   }
-  // These effects belong to the placed item, including when the room is resized.
+  // Place the effect at the wick, leaves, spout or keys, in sprite space.
+  const effectAnchors={tablelamp:[.5,.24],lamp:[.5,.19],candle:[.5,.09],
+    piano:[.49,.48],radio:[.32,.36],kitchen:[.62,.34],fridge:[.44,.43],
+    bathtub:[.5,.43],basin:[.49,.31],mug:[.44,.11],table:[.49,.18],roundtable:[.48,.20]};
   function furnitureEffect(ctx,box,item,opt){
     if(!opt.effects||opt.layout)return;
     const {lights,active}=opt.effects;
+    const lit=lights.has(item.id);
+    if(!lit&&(!opt.time||active?.itemId!==item.id))return;
     const w=box.right-box.left,h=box.bottom-box.top;
-    const x=box.left+w*.5,y=box.top+h*.24;
-    if(lights.has(item.id)){
+    const [ax,ay]=effectAnchors[item.type]||[.5,.24];
+    const projected=item.rotation!=null;
+    const {scale,shear}=projected?Interior.projection(item):{scale:1,shear:0};
+    const dx=(ax-.5)*w*(projected&&Interior.view(item).flip?-1:1);
+    const x=box.left+w*.5+dx*scale,y=box.top+h*ay+dx*shear;
+    if(lit){
       const r=Math.max(w,h)*.83,light=ctx.createRadialGradient(x,y,0,x,y,r);
       light.addColorStop(0,"#ffffdbfa");light.addColorStop(.32,"#ffd479b0");light.addColorStop(1,"#ffbd5900");
       ctx.save();ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();
@@ -164,6 +168,7 @@
     const age=(opt.time-active.since)/1600;
     if(age<0||age>=1)return;
     const drip=active.kind==="water",steam=["tea","cook"].includes(active.kind);
+    const music=active.kind==="piano"||active.kind==="radio";
     const r=Math.max(w,h)*.48;
     ctx.save();ctx.translate(x,y);
     for(let i=0;i<10;i++){
@@ -172,7 +177,13 @@
       const dx=Math.sin(i*12.13)*r*.72,dy=drip?(t-.78)*r*1.62:-t*r*1.4;
       ctx.globalAlpha=.88*Math.sin(t*Math.PI);
       ctx.beginPath();
-      if(steam){
+      if(music){
+        ctx.fillStyle="#fff4c4";ctx.strokeStyle="#754e34";ctx.lineWidth=r*.03;
+        ctx.ellipse(dx,dy,r*.10,r*.069,-.4,0,Math.PI*2);
+        ctx.fill();ctx.stroke();
+        ctx.beginPath();ctx.moveTo(dx+r*.087,dy);ctx.lineTo(dx+r*.087,dy-r*.31);
+        ctx.lineTo(dx+r*.21,dy-r*.26);ctx.lineWidth=r*.047;ctx.strokeStyle="#fff4c4";ctx.stroke();
+      }else if(steam){
         ctx.moveTo(dx,dy);ctx.bezierCurveTo(dx+r*.22,dy-r*.13,dx-r*.21,dy-r*.25,dx,dy-r*.39);
         ctx.lineWidth=r*.065;ctx.lineCap="round";ctx.strokeStyle="#fff9ec";ctx.stroke();
       }else{
@@ -184,94 +195,77 @@
     }
     ctx.restore();
   }
-  function rest(ctx,box,item,p,Walk,opt,colors) {
-    if(opt.rest?.kind==="sit"&&["chair","armchair","stool","rug","wovenrug"].includes(item.type)){
-      const pose=Walk.pose("front",0,0);pose.sitting=true;
-      const portrait=(!p.avatar_style||p.avatar_style==="profile")&&opt.images?.get(p.avatar_images?.front);
-      const h=box.bottom-box.top,seat={chair:.75,armchair:.78,stool:.47,rug:.60,wovenrug:.60}[item.type];
-      Walk.draw(ctx,p,pose,(box.left+box.right)/2,box.top+h*seat,opt.actorHeight,opt.artImages,portrait,colors);
-      return;
+  // Local coordinates measured on the individual camera views. Headings
+  // are clockwise from the front. Only the frame itself is mirrored.
+  const cushions={
+    sofa:[.64,.60,.58,.59,.58],armchair:[.64,.56,.57,.60,.57],
+    chair:[.61,.57,.60,.58,.59],stool:[.25],rug:[.48],wovenrug:[.48],
+    edition02:[.56,.60,.56,.54,.55],edition06:[.56,.59,.56,.54,.55],
+    edition10:[.57,.56,.56,.54,.55],edition13:[.62,.64,.60,.59,.58],
+    edition19:[.65,.66,.62,.62,.59]
+  };
+  // Per bed: pillow centre in the front, diagonal, side and reverse views.
+  const pillows={
+    bed:       [[.50,.23],[.32,.30],[.29,.31],[.54,.18]],
+    edition01: [[.50,.28],[.40,.31],[.29,.34],[.53,.15]],
+    edition05: [[.50,.46],[.39,.44],[.31,.42],[.52,.19]],
+    edition11: [[.39,.48],[.40,.49],[.36,.48],[.51,.32]],
+    edition14: [[.50,.25],[.38,.26],[.28,.28],[.51,.17]],
+    edition18: [[.50,.53],[.42,.59],[.32,.53],[.51,.50]]
+  };
+  function rest(ctx,box,item,p,Walk,opt,colors){
+    const {key,angle,flip}=Interior.view(item),w=box.right-box.left,h=box.bottom-box.top;
+    const dir=Math.min(angle,8-angle),size=opt.actorHeight;
+    const {scale,shear,delta}=Interior.projection(item);
+    const contact=(u,v)=>{
+      const dx=(flip?.5-u:u-.5)*w;
+      return {x:box.left+w*.5+dx*scale,y:box.top+v*h+dx*shear};
+    };
+    const draw=(pose,x,y)=>Walk.draw(ctx,p,pose,x,y,size,opt.artImages,null,colors);
+    const bed=pillows[item.type];
+    if(bed){
+      const point=contact(...bed[Math.min(3,dir)]);
+      const side=dir===1||dir===2;
+      lie(ctx,Walk,draw,size,{...point,dir:(dir===1?(flip?-31:31):0)+delta*(side?.49:.63),
+        profile:side,flip,cover:side?.32:.27});
+    }else{
+      const seat=cushions[item.type];
+      if(!seat)return;
+      const point=contact(dir===2?.55:.5,seat[dir]??seat[0]);
+      sit(ctx,Walk,draw,size,{...point,dir:angle,yaw:angle*45+delta});
     }
-    if(item.type.startsWith("edition") && typeof DollTownInterior!=="undefined"){
-      const w=box.right-box.left,h=box.bottom-box.top, size=opt.actorHeight;
-      const bed=opt.rest?.kind==="sleep", pose=Walk.pose("front",0,0);
-      const portrait=(!p.avatar_style||p.avatar_style==="profile")&&opt.images?.get(p.avatar_images?.front);
-      pose.sleeping=bed;pose.sitting=!bed;
-      DollTownInterior.onPlane(ctx,box,item,()=>{
-        ctx.save();
-        ctx.translate(box.left,box.top);
-        const flip=DollTownInterior.view(item).flip;
-        if(flip){ctx.translate(w,0);ctx.scale(-1,1)}
-        const canopy=item.type==="edition18", moon=item.type==="edition11";
-        const cx=w*(moon?.475:bed?.415:.508),cy=h*(moon?.498:canopy?.665:bed?.358:.826);
-        ctx.save();ctx.translate(cx,cy);
-        if(bed)ctx.rotate(moon?-.68:-.36);
-        Walk.draw(ctx,p,pose,0,bed?size*.72:0,size,opt.artImages,portrait,colors);
-        ctx.restore();
-        ctx.beginPath();
-        const edge=bed?cy+.11*h:.86*h;
-        ctx.moveTo(0,edge+.1*h);ctx.quadraticCurveTo(.48*w,edge-.09*h,w,edge);
-        ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
-        DollTownInterior.drawSprite(ctx,opt.artImages,item.type,0,0,w,h);
-        ctx.restore();
-      });
-      return;
-    }
-    if(item.rotation>=4 && typeof DollTownInterior!=="undefined")
-      return axialRest(ctx,box,item,p,Walk,opt,colors);
-    const bed=item.type==="bed", rear=item.rotation>=2, mirror=!!(item.rotation%2);
-    const w=box.right-box.left,h=box.bottom-box.top;
-    const pose=Walk.pose(!bed&&rear?"back":"front",.25,0);
-    const X=f=>(mirror?1-f:f)*w;
-    const profile=(!p.avatar_style || p.avatar_style==="profile") && opt.images?.get(p.avatar_images?.[pose.view]);
-    ctx.save();
-    ctx.translate(box.left,box.top);
-    if(!bed) {
-      const size=opt.actorHeight??w*.65;
-      const x=X(rear?.51:.48);
-      ctx.fillStyle="#513c4942";
-      ctx.beginPath();ctx.ellipse(x,h*.608,size*.32,size*.063,mirror?.18:-.18,0,Math.PI*2);ctx.fill();
-      pose.sitting=!rear;
-      Walk.draw(ctx,p,pose,x,h*(rear?.70:.785),size,opt.artImages,profile,colors);
-    } else {
-      const size=opt.actorHeight??w*.65;
-      pose.sleeping=true;
-      ctx.save();
-      ctx.translate(X(rear?.57:.318),h*(rear?.21:.285));
-      ctx.rotate((mirror?-1:1)*(rear?1.02:-.91));
-      // Hide the part inside the quilt even where its far edge is transparent.
-      ctx.beginPath();ctx.rect(-size/2,-size*.34,size,size*.66);ctx.clip();
-      Walk.draw(ctx,p,pose,0,size*.73,size,opt.artImages,profile,colors);
-      ctx.restore();
-    }
-    // Repaint just the quilt, headboard or near armrest over the matching
-    // part of the pose. A flipped piece has the same mask in local space.
-    if(typeof DollTownInterior!=="undefined"){
-      if(mirror){ctx.translate(w,0);ctx.scale(-1,1)}
+    // Restore only the foreground of an armrest, headboard or canopy.
+    // Apply the same projection and source frame used for the furniture.
+    if(!bed&&["stool","rug","wovenrug"].includes(item.type))return;
+    Interior.onPlane(ctx,box,item,()=>{
+      ctx.save();ctx.translate(box.left+(flip?w:0),box.top);
+      if(flip)ctx.scale(-1,1);
       ctx.beginPath();
-      if(bed&&!rear) {
-        ctx.moveTo(0,.68*h);
-        ctx.bezierCurveTo(.21*w,.54*h,.40*w,.283*h,.645*w,.304*h);
-        ctx.lineTo(w,.56*h);
-      } else if(bed) {
-        ctx.moveTo(0,.41*h);
-        ctx.quadraticCurveTo(.22*w,.20*h,.474*w,.20*h);
-        ctx.lineTo(.50*w,.16*h);
-        ctx.bezierCurveTo(.56*w,.065*h,.72*w,.066*h,.82*w,.08*h);
-        ctx.lineTo(w,.05*h);
-      } else if(rear) {
-        ctx.moveTo(0,.48*h);ctx.lineTo(.22*w,.27*h);
-        ctx.quadraticCurveTo(.34*w,.11*h,.66*w,.077*h);
-        ctx.lineTo(w,.24*h);
-      } else {
-        ctx.moveTo(0,.36*h);ctx.lineTo(.27*w,.55*h);
-        ctx.lineTo(.36*w,.685*h);ctx.lineTo(.37*w,h);
-        ctx.lineTo(w,h);
+      if(dir>=3){
+        const edge=bed?(item.type==="edition18"?.69:.235):.13;
+        ctx.moveTo(0,h*(edge+.12));ctx.quadraticCurveTo(.46*w,h*(edge-.14),w,h*(edge+.11));
+      }else if(bed){
+        if(item.type==="edition18"){
+          ctx.rect(0,0,w,h*.17);ctx.rect(0,0,w*.152,h);ctx.rect(w*.84,0,w*.16,h);
+        }
+        if(dir===2){
+          ctx.moveTo(.48*w,h);ctx.lineTo(.52*w,.42*h);ctx.lineTo(w,.41*h);
+        }else{
+          const edge=bed[dir][1]+(dir?.27:.24);
+          ctx.moveTo(0,(edge+.15)*h);
+          ctx.quadraticCurveTo(w*.37,(edge-.12)*h,w,(edge+(dir?-.12:.15))*h);
+        }
+      }else if(dir===2 && item.type!=="chair"){
+        ctx.moveTo(0,h*.47);ctx.quadraticCurveTo(w*.55,h*.31,w,h*.46);
+      }else if(dir===1 && item.type!=="chair"){
+        ctx.moveTo(0,h*.38);ctx.lineTo(w*.18,h*.50);ctx.lineTo(w*.23,h*.89);ctx.lineTo(w,h);
+      }else{
+        ctx.restore();return;
       }
       ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
-      DollTownInterior.onPlane(ctx,{left:0,right:w},item,()=>DollTownInterior.drawSprite(ctx,opt.artImages,item.type+(rear?"-back":""),0,0,w,h));
-    }
-    ctx.restore();
+      Interior.drawSprite(ctx,opt.artImages,key,0,0,w,h);
+      ctx.restore();
+    });
   }
   // Pixel coordinates live on the artwork, so both effects follow the
   // same cover crop as the venue through browser toolbar changes.
@@ -362,5 +356,5 @@
     Walk.draw(ctx,player,pose,0,size*.216,size,opt.artImages,profile,colors);
     ctx.restore();
   }
-  return {furnitureEffect,parkPlate,artSpace,pendulum,fountain,swing,atlas,pace,routes,exits,portrait,picture,placeProjection,placeArt,steer,yard,rest};
+  return {furnitureEffect,parkPlate,artSpace,pendulum,fountain,swing,atlas,pace,routes,exits,portrait,picture,placeProjection,placeArt,steer,yard,rest,sit,lie};
 });

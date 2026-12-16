@@ -178,9 +178,14 @@ def test_house_catalog_and_doll_without_sex(client):
     item = dict(type='edition01', id='star', x=520, y=552, floor=1, angle=123)
     plan = dict(house=1, items=[item], revision=0)
     assert not action(client, 'house', **plan).is_success
+    assert not action(client, 'house', house=1).is_success
+    ok(client,'buy_house',shop='furniture-shop',house=1)
     assert ok(client, 'house', house=1)['house'] == 1
     owned = ok(client, 'buy', item=item['type'], shop='furniture-shop')
-    assert owned['coins'] == 1000 - state['prices'][item['type']]
+    assert owned['coins'] == 1000 - state['prices'][item['type']] - state['house_prices']['1']
+    assert not action(client, 'house', house=2, items=[], revision=0).is_success
+    for n in (2,3):
+        ok(client,'buy_house',shop='furniture-shop',house=n)
     assert not action(client, 'house', house=1, items=[item,dict(item,id='extra')],revision=0).is_success
     assert ok(client, 'house', **plan)['plans']['1']['items'] == [item]
     assert not action(client, 'house', **plan).is_success
@@ -190,3 +195,42 @@ def test_house_catalog_and_doll_without_sex(client):
     single = dict(item, floor=0, x=668, y=930)
     assert ok(client, 'house', house=3, items=[single], revision=0)['plans']['3']['items'] == [single]
     assert not action(client, 'house', house=21).is_success
+
+
+def test_house_purchases_are_owned_once_and_use_server_prices(client):
+    uid = account(client)['id']
+    state = client.get('/api/'+PATH).json()
+    assert state['house'] == 0 and state['owned_houses'] == [0]
+    assert len(state['house_prices']) == 20
+    for bad in (True, '1', 0, -1, 21):
+        assert not action(client, 'buy_house', house=bad, shop='furniture-shop').is_success
+    assert not action(client,'buy_house',house=18,shop='greenhouse').is_success
+    body = dict(action='buy_house',shop='furniture-shop',house=18,price=0)
+    for _ in range(2):
+        owned = send(client,PATH,body,'same-purchase-18').json()
+        assert owned['coins'] == 940 and owned['v'] == 1
+        assert owned['owned_houses'] == [0,18] and owned['house'] == 0
+    assert not send(client,PATH,body).is_success
+    assert ok(client,'house',house=18)['coins'] == 940
+    assert ok(client,'house',house=0)['owned_houses'] == [0,18]
+    with auth.db() as conn:
+        data = life.load(conn,uid)
+        data['coins'] = 84
+        life.save(conn,uid,data)
+    assert not action(client,'buy_house',house=1,shop='furniture-shop').is_success
+    state = client.get('/api/'+PATH).json()
+    assert state['coins']==84 and state['owned_houses']==[0,18]
+
+
+def test_pre_shop_homes_keep_their_layout_when_unlocked(client):
+    uid = account(client)['id']
+    with auth.db() as conn:
+        state = life.load(conn,uid)
+        state.pop('owned_houses')
+        state.update(house=4, plans={'4':dict(revision=3,items=[])})
+        life.save(conn,uid,state)
+    state = client.get('/api/'+PATH).json()
+    assert state['house']==0 and state['owned_houses']==[0]
+    assert not action(client,'house',house=4).is_success
+    ok(client,'buy_house',house=4,shop='furniture-shop')
+    assert ok(client,'house',house=4)['plans']['4']['revision']==3

@@ -91,6 +91,7 @@
   const columns = {dress:0, overalls:1, mint:2, blue:3};
   const duration = 1900;
   function frameFor(p, state) {
+    if (state.restRow===5) return "back";
     if (state.sitting) return "sit";
     if (state.sleeping) return "sleep";
     const effect=p.acting;
@@ -110,14 +111,104 @@
     const at=Math.round(state.phase*4)%4, walking=state.weight>.1;
     if(state.side) return walking?["stepA","passing","stepB","side"][at]:"side";
     if(state.view==="back")return walking && !(at%2)?"away":"back";
-    return walking?["frontA","mid","frontB",""][at]:"";
+    // "mid" repeats the same extended boot as frontA. Give both feet an
+    // equal passing beat, with the same front portrait used when stopping.
+    return walking && !(at%2) ? (at===0?"frontA":"frontB") : "";
+  }
+
+  // Neckline anchors in 176-unit artwork, one per costume. The walk sheet
+  // has a different exposure (and sometimes different curls) on each step.
+  // Reuse the standing portrait in that view, leaving the original animated
+  // arms, braids, coat and shoes below the join. Long hair covers the back.
+  const joins={
+    side: {line:[82,81,82,86], stepA:[-2,3,-5,3], stepB:[-4,0,-1,2], passing:[-3,1,-4,1]},
+    back: {line:[131,81,133,86], away:[0,0,0,0]},
+    front:{line:[89,94,90,96], frontA:[-3,-3,1,1], frontB:[-4,-2,1,-1]}
+  };
+  const gaitTiles=new WeakMap();
+  let blendTile;
+  function stride(frames,neutral,key,col) {
+    const view=key==="away"||key==="back"?"back":!key||key==="frontA"||key==="frontB"?"front":"side";
+    const join=joins[view], offsets=join[key];
+    const standing=!key||key===view;
+    if((!offsets&&!standing) || typeof document==="undefined")return;
+    const base=view==="front"?neutral:frames;
+    if(!base?.naturalWidth || !frames?.naturalWidth)return;
+    let cache=gaitTiles.get(frames);
+    if(!cache) gaitTiles.set(frames,cache=new Map());
+    const id=key+col, previous=cache.get(id);
+    if(previous?.base===base)return previous.tile;
+
+    // Compose once on first use, at the portrait's native resolution. No
+    // pixel readback, filters, or per-player copies on the animation loop.
+    const cell=base.naturalWidth/4, step=frames.naturalWidth/4;
+    const tile=document.createElement("canvas");
+    tile.width=tile.height=cell;
+    const c=tile.getContext("2d"), scale=cell/176;
+    const top=(view==="front"?0:atlas.rows.indexOf(view))*cell;
+    if(standing){
+      // Isolate the standing cell too. Fractional screen coordinates can
+      // otherwise sample the edge of a neighbouring pose in the atlas.
+      c.drawImage(base,col*cell,top,cell,cell,0,0,cell,cell);
+      cache.set(id,{base,tile});
+      return tile;
+    }
+    const line=join.line[col], start=line-5, end=line+6;
+    const collar=start-(view==="front"?[7,5,7,5][col]:0);
+    const row=atlas.rows.indexOf(key)*step;
+    const cut=collar*step/176;
+    c.drawImage(frames,col*step,row+cut,step,step-cut,
+      offsets[col]*scale,start*scale,cell,cell-start*scale);
+    const fade=c.createLinearGradient(0,start*scale,0,end*scale);
+    fade.addColorStop(0,"transparent");fade.addColorStop(1,"#000");
+    // Build one mask for both layers. The two long-haired dolls keep the
+    // outer curls and ribbons all the way down to the hem when facing us.
+    if(!blendTile)blendTile=document.createElement("canvas");
+    blendTile.width=blendTile.height=cell;
+    const head=blendTile.getContext("2d");
+    head.fillStyle=fade;head.fillRect(0,0,cell,cell);
+    if(view==="front"&&(col===0||col===2)){
+      const sides=head.createLinearGradient(0,0,cell,0);
+      const edge=col===0?33:38;
+      for(const [x,color] of [[edge,"transparent"],[edge+13,"#000"],[163-edge,"#000"],[176-edge,"transparent"]])
+        sides.addColorStop(x/176,color);
+      head.globalCompositeOperation="destination-in";
+      head.fillStyle=sides;head.fillRect(0,0,cell,cell);
+      if(col===0){
+        // The chestnut curls turn inward under the skirt. Narrow the
+        // opening around the moving boots so their tips stay opaque.
+        const hem=head.createLinearGradient(0,135*scale,0,155*scale);
+        hem.addColorStop(0,"#000");hem.addColorStop(1,"transparent");
+        head.fillStyle=hem;head.fillRect(0,0,cell,cell);
+        const boots=head.createLinearGradient(0,0,cell,0);
+        boots.addColorStop(64/176,"transparent");boots.addColorStop(69/176,"#000");
+        boots.addColorStop(113/176,"#000");boots.addColorStop(118/176,"transparent");
+        head.globalCompositeOperation="source-over";
+        head.fillStyle=boots;head.fillRect(0,135*scale,cell,cell);
+      }
+    }
+    c.globalCompositeOperation="destination-in";
+    c.drawImage(blendTile,0,0);
+    // Complementary alpha ramps keep the collar solid even at the seam.
+    head.globalCompositeOperation="source-out";
+    head.drawImage(base,col*cell,top,cell,cell,0,0,cell,cell);
+    c.globalCompositeOperation="lighter";
+    c.drawImage(blendTile,0,0);
+    if(view==="front"&&col===0){
+      // The raised hem exposes the hair behind the lifted foot.
+      c.globalCompositeOperation="destination-over";
+      c.drawImage(base,col*cell+53*scale,top+140*scale,72*scale,24*scale,
+        53*scale,140*scale,72*scale,20*scale);
+    }
+    cache.set(id,{base,tile});
+    return tile;
   }
 
   // Keep the sampled colour from a custom doll's photos on every matching pose.
   // A small cached alpha mask restricts dye to the cloth rather than the scenery.
   const dyes=new Map();
-  function dye(source, sx, sy, cell, color) {
-    const key=[sx,sy,cell,color].join("/");
+  function dye(source, sx, sy, cell, color, poseKey) {
+    const key=[poseKey,sx,sy,cell,color].join("/");
     if(dyes.has(key))return dyes.get(key);
     const tile=document.createElement("canvas");
     tile.width=tile.height=cell;
@@ -135,21 +226,28 @@
   }
   // The atlas has only one lifted rear boot. Make its partner once, below
   // each doll's hem. The hair, hat, jacket and ribbons never swap sides.
-  // [first row of stride, horizontal seam centre] in the 176px motion cells.
-  const rearSeams = [[135,85],[137,87],[140,88.5],[127,91.5]];
+  // [first row, centre, optional half-width] in the 176px motion cells.
+  const rearSeams = [[139,86.5,26.5],[137,87],[140,88.5],[127,91.5]];
   const rearSteps = new WeakMap();
   function oppositeStride(source,sx,sy,cell,col) {
     let steps=rearSteps.get(source);
     if(!steps) rearSteps.set(source,steps=[]);
     if(steps[col])return steps[col];
-    const [line,centre]=rearSeams[col], cut=Math.round(cell*line/176);
+    const [line,centre,span]=rearSeams[col], cut=Math.round(cell*line/176);
     const tile=document.createElement("canvas");
     tile.width=tile.height=cell;
     const c=tile.getContext("2d");
     c.drawImage(source,sx,sy,cell,cut,0,0,cell,cut);
+    // The flared skirt extends below the lifted boot. Keep its edges still.
+    const left=span?Math.round((centre-span)*cell/176):0;
+    const right=span?Math.round((centre+span)*cell/176):cell;
+    if(span){
+      c.drawImage(source,sx,sy+cut,left,cell-cut,0,cut,left,cell-cut);
+      c.drawImage(source,sx+right,sy+cut,cell-right,cell-cut,right,cut,cell-right,cell-cut);
+    }
     c.translate(Math.round(2*centre*cell/176),0);
     c.scale(-1,1);
-    c.drawImage(source,sx,sy+cut,cell,cell-cut,0,cut,cell,cell-cut);
+    c.drawImage(source,sx+left,sy+cut,right-left,cell-cut,left,cut,right-left,cell-cut);
     return steps[col]=tile;
   }
   function sparkles(ctx,name,t,size) {
@@ -178,8 +276,9 @@
   }
   function draw(ctx,p,state,x,y,size,images,profile) {
     const neutral=images?.get(atlas.url), frames=images?.get(atlas.motion);
+    const restSheet=state.restRow!=null&&images?.get(atlas.rest);
     const key=frames?frameFor(p,state):"";
-    const source=key?frames:neutral;
+    const source=restSheet||(key?frames:neutral);
     if(!source && !profile)return;
     const col=columns[p.kind]??columns[p.avatar_style]??(p.hair==="cream"?2:p.hair==="black"?1:0);
     const action=!p.moving && !state.sleeping && !state.sitting && p.acting?.age<duration && p.acting;
@@ -199,15 +298,16 @@
     } else if (!action&&!state.sitting&&!state.sleeping){
       ctx.translate(state.sway*size/height,state.dip*size/height);
     }
-    if(profile&&!action){
+    if(profile&&!action&&!restSheet&&!state.sitting&&!state.sleeping){
       const ratio=(profile.naturalWidth||512)/(profile.naturalHeight||620);
       ctx.drawImage(profile,-size*ratio/2,-size,size*ratio,size);
     } else if(source) {
       if(flip)ctx.scale(-1,1);
-      const cell=(source.naturalWidth||source.width)/4;
-      const sx=col*cell,sy=key?atlas.rows.indexOf(key)*cell:0;
+      const gait=!action&&!state.sitting&&!state.sleeping&&stride(frames,neutral,key,col);
+      const cell=gait?gait.width:(source.naturalWidth||source.width)/4;
+      const sx=gait?0:col*cell,sy=gait?0:restSheet?state.restRow*cell:key?atlas.rows.indexOf(key)*cell:0;
       const tinted=/^#[\da-f]{6}$/i.test(p.swatch)&&typeof document!=="undefined";
-      const sheet=tinted?dye(source,sx,sy,cell,p.swatch):source;
+      const sheet=tinted?dye(gait||source,sx,sy,cell,p.swatch,gait?key+col:restSheet?"rest":key||"idle"):gait||source;
       const tx=tinted?0:sx,ty=tinted?0:sy;
       if(key==="away" && Math.round(state.phase*4)===2 && typeof document!=="undefined")
         ctx.drawImage(oppositeStride(sheet,tx,ty,cell,col),-size/2,-size,size,size);

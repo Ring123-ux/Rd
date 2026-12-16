@@ -31,7 +31,7 @@
     }
     const back=angle===3||angle===5;
     if(back && !Atlas.frames[type+"-back"] && Atlas.frames[type+"-rear"])
-      return {key:type+"-rear",flip:angle===5,angle};
+      return {key:type+"-rear",flip:Room.baseType(type)==="sofa"?angle===3:angle===5,angle};
     return {key:back&&Atlas.frames[type+"-back"]?type+"-back":type,flip:!!(item.rotation%2),angle};
   }
   // Paint an upright elevation on the room's floor plane. The direction
@@ -53,7 +53,7 @@
     const a=delta*Math.PI/180;
     const side=heading===2||heading===6;
     const depth=side?-1:diagonal?.32:1;
-    return {shear:correction+Math.sin(a)*depth*.54,scale:Math.cos(a)+Math.sin(a)*.21*(diagonal?sign:0)};
+    return {delta,shear:correction+Math.sin(a)*depth*.54,scale:Math.cos(a)+Math.sin(a)*.21*(diagonal?sign:0)};
   }
   function onPlane(ctx,box,item,paint){
     const {scale,shear}=projection(item);
@@ -80,10 +80,11 @@
     if(angle%2===0 && frame!==front){
       // Keep the upright furniture at the same height. A bed viewed from
       // the side is long and low, and presents its narrow end head-on.
-      if(i.type==="bed"){
+      if(Room.baseType(i.type)==="bed"){
         w=unitWidth*(angle%4===0?.75:1.13);
         h*=angle%4===0?.95:.70;
-      }else w=Math.min(unitWidth*1.09,h*frame[3]/frame[4]);
+      }else if(spec.base==="sofa"&&angle%4===0)w=unitWidth;
+      else w=Math.min(unitWidth*1.09,h*frame[3]/frame[4]);
     }
     const left=x-w/2, top=y-(floor?h/2:h)+geometry.u*(floor||wall||lift?0:(width+depth)*.21)-lift*geometry.u;
     const box={left,top,right:left+w,bottom:top+h};

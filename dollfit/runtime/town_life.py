@@ -15,6 +15,8 @@ FURNITURE = {k: 12 + 4*v['w']*v['h'] + 3*v['height'] for k,v in rooms.CATALOG.it
              if k not in ('mailbox','flowers',*FLOWERS)}
 PRICES = {**PETS, **FURNITURE, **{k:v[1] for k,v in FLOWERS.items()}, **{'seed-'+k:v[0] for k,v in FLOWERS.items()}}
 SHOPS = {'furniture-shop':FURNITURE, 'clinic':PETS, 'greenhouse':FLOWERS, 'florist':{'seed-'+k for k in FLOWERS}}
+LOFTS = {1, 2, 6, 9, 13, 17}
+HOUSE_PRICES = {n: 85 if n in LOFTS else 60 for n in range(1, 21)}
 PRESETS = {'dress':('dress','rose','brown'), 'overalls':('overalls','sage','brown'),
            'mint':('custom','sage','cream'), 'blue':('custom','sky','black')}
 
@@ -39,13 +41,16 @@ def init(conn):
 
 def load(conn, uid):
     row = conn.execute('SELECT data FROM town_accounts WHERE owner=?',(uid,)).fetchone()
-    if row:
-        return json.loads(row[0])
-    return dict(coins=1000, v=1, bag={}, plots=[None]*6, pets={}, affection={}, dolls=[], active='')
+    data = json.loads(row[0]) if row else dict(coins=1000, v=1, bag={}, plots=[None]*6, pets={}, affection={}, dolls=[], active='')
+    # Keep pre-shop layouts in plans, without treating previews as purchases.
+    owned = data.setdefault('owned_houses', [0])
+    if data.get('house') not in owned:
+        data['house'] = 0
+    return data
 
 
 def view(data):
-    return {**data, 'prices':PRICES, 'market':FLOWERS, 'now':int(time.time())}
+    return {**data, 'prices':PRICES, 'house_prices':HOUSE_PRICES, 'market':FLOWERS, 'now':int(time.time())}
 
 
 def save(conn,uid,data):
@@ -303,12 +308,14 @@ def respond(conn,uid,b,action):
 def save_house(data, body):
     """Separate floor plans reuse the owner's inventory. Only one plan is active."""
     number_ = number(body.get('house'), 21)
+    if number_ not in data['owned_houses']:
+        raise ValueError('请先到家具工坊购买这套小屋。')
     if 'items' not in body:
         data['house'] = number_
         return
     if not number_:
         raise ValueError('请先选择新房型。')
-    floor_count = 2 if number_ in (1, 2, 6, 9, 13, 17) else 1
+    floor_count = 2 if number_ in LOFTS else 1
     plans = data.setdefault('plans', {})
     revision = plans.get(str(number_), {}).get('revision', 0)
     if body.get('revision') != revision:
@@ -356,6 +363,17 @@ def write(conn,uid,b,nonce):
         respond(conn,uid,b,action)
     elif action=='house':
         save_house(data,b)
+    elif action=='buy_house':
+        house = number(b.get('house'), 21)
+        if b.get('shop') != 'furniture-shop' or house not in HOUSE_PRICES:
+            raise ValueError('请在家具工坊选择新房。')
+        if house in data['owned_houses']:
+            raise ValueError('你已拥有这套小屋。')
+        cost = HOUSE_PRICES[house]
+        if data['coins'] < cost:
+            raise ValueError('小衣币不足，种花后可到花房出售。')
+        data['coins'] -= cost
+        data['owned_houses'].append(house)
     elif action=='buy':
         if key not in PRICES or key not in SHOPS.get(text(b.get('shop'),32),()):
             raise ValueError('此处没有这款商品。')

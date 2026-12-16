@@ -47,9 +47,55 @@ window.TownLife=function(env){
  function priceButton(title,price,fn){
     const b=button(title,fn,true);b.append(Village.coin(),String(price));return b;
  }
+ function shopNav(box,housing){
+   const tabs=node("div",undefined,"workshop-tabs");
+   for(const [label,handler,active] of [["选购家具",()=>shop("furniture-shop"),!housing],["购买新房",()=>houseShop(),housing]]){
+     const tab=button(label,handler,active);
+     tab.setAttribute("aria-pressed",String(active));
+     tabs.append(tab);
+   }
+   box.append(tabs);
+ }
+ async function houseShop(keep=0){
+   if(!data())await read();
+   const d=data(),box=open("购买新房","家具工坊 · "+d.coins+" 小衣币");
+   shopNav(box,true);
+   const list=node("div",undefined,"house-gallery house-stock");
+   box.append(list);
+   TownHomes.names.forEach((name,index)=>{
+     const n=index+1,owned=d.owned_houses.includes(n),cost=d.house_prices[n];
+     const tag=TownHomes.plans[n].stairs?"双层":"单层";
+     const card=button("",()=>preview(box.parentElement.scrollTop||box.scrollTop));
+     card.dataset.offer=n;
+     const pic=image("/assets/houses/model"+n+"-sm.webp",name);
+     pic.loading="lazy";
+     const label=node("span",owned?"已拥有":tag,"house-cost");
+     if(!owned)label.append(Village.coin(),String(cost));
+     card.append(pic,node("strong",name),label);
+     list.append(card);
+     function preview(scroll){
+       const body=open(name,tag+" · 含配套后花园");
+       const photos=node("div",undefined,"house-pair");
+       photos.append(image("/assets/houses/model"+n+".webp",name+"室内"),image("/assets/houses/garden"+n+".webp",name+"后花园"));
+       const actions=node("div",undefined,"dialog-actions");
+       actions.append(button("返回房型",()=>houseShop(scroll)));
+       const buy=priceButton("确认购买",cost,async()=>{
+         await post("buy_house",{shop:"furniture-shop",house:n});
+         if(buy.isConnected&&$("#world-dialog").open)await houseShop(scroll);
+         toast("已拥有"+name+"，回家后在「房型」里切换");
+       });
+       if(!owned&&d.coins>=cost)actions.append(buy);
+       body.append(photos,node("p",n<=2?"可挪动原配家具，也可添置新家具。":"原配家具固定，可添置新家具。"),
+         node("p",owned?"已拥有，回家后在「房型」里切换。":d.coins<cost?"还差 "+(cost-d.coins)+" 小衣币。":"现有 "+d.coins+" 小衣币，购买后剩余 "+(d.coins-cost)+"。"),actions);
+       body.parentElement.scrollTop=body.scrollTop=0;
+     }
+   });
+   box.parentElement.scrollTop=box.scrollTop=keep;
+ }
  async function shop(id,selling=false,keep=0){
    if(!data())await read();
    const d=data(), box=open(TownStage.atlas[id][2],"小衣币 · "+d.coins);
+   if(id==="furniture-shop")shopNav(box,false);
    const stock=id==="clinic"?Object.keys(pets):id==="greenhouse"?flowers:id==="florist"?flowers.map(k=>"seed-"+k):
      Object.keys(cat).filter(k=>k in d.prices&&!flowers.includes(k)).sort((a,b)=>Number(!!cat[b].base)-Number(!!cat[a].base));
    const sellable=id==="greenhouse"?flowers.filter(k=>available(k)>0):[];
@@ -313,5 +359,5 @@ window.TownLife=function(env){
    });
  }
  $("#decorate").onclick=()=>run(null,decorate);
- return {petList,startDrag,dragTo,endDrag,gardenFocus,decorate,cancel,editing:()=>!!draft,draft:()=>draft,selected:()=>selected,shop,petList,tap,startGarden,endGarden,inGarden:()=>garden};
+ return {petList,startDrag,dragTo,endDrag,gardenFocus,decorate,cancel,editing:()=>!!draft,draft:()=>draft,selected:()=>selected,shop,houseShop,tap,startGarden,endGarden,inGarden:()=>garden};
 };

@@ -1063,7 +1063,8 @@
       }
       if(p.id==="park") chime();
       toast(map.response(p));
-    },true],["再见",()=>$("#world-dialog").close()]]);
+    },true],...(p.id==="furniture-shop"?[["购买新房",()=>ensure(extras.houseShop)]]:[]),
+    ["再见",()=>$("#world-dialog").close()]]);
   }
   async function visitPlace(place) {
     if (!place || transitioning) return;

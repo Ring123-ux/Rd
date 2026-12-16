@@ -5,6 +5,44 @@ const MapView=require("../world-map");
 const Interior=require("../world-interior");
 const Art=require("../world-art");
 const atlas=require("../world-illustration-data");
+const Stage=require("../world-stage");
+const Walk=require("../world-walk");
+
+test("sit and sleep follow the furniture at every saved degree, including the 359/0 seam",()=>{
+ const canvas=new Proxy({},{get:()=>()=>{}});
+ for(const type of Object.keys(Room.catalog)){
+   const rest=Room.interaction({type});
+   if(!["sit","sleep"].includes(rest.kind))continue;
+   const rows=new Set(),angles=new Set();
+   for(let degrees=0;degrees<360;degrees++){
+     const item={type,...Room.turnTo({type},degrees)};
+     const box=Interior.furniture(canvas,item,{u:1,reference:{unit:1}},new Map(),200,300,0,0,0);
+     const view=Interior.view(item);
+     const heading=Math.round(degrees/45)%8;
+     assert.equal(view.angle,heading);
+     assert.ok(atlas.frames[view.key],view.key);
+     const poses=[];
+     const walk={...Walk,draw:(ctx,p,pose,x,y,size)=>poses.push({pose,x,y,size})};
+     Stage.rest(canvas,box,item,{},walk,{actorHeight:174,rest,artImages:new Map()});
+     assert.equal(poses.length,1,type);
+     const {pose,x,y,size}=poses[0];
+     assert.ok(Number.isFinite(x)&&Number.isFinite(y));
+     assert.equal(size,174);
+     if(rest.kind==="sit"){
+       assert.ok(pose.sitting);
+       assert.equal(pose.restRow,[undefined,0,1,2,5,2,1,0][heading]);
+       assert.equal(pose.view,["front","left","left","left","back","right","right","right"][heading]);
+       if(heading===2)angles.add(x);
+     }else{
+       assert.ok(pose.sleeping);
+       assert.equal(pose.restRow,[3,4,4,3,3,3,4,4][heading]);
+     }
+     rows.add(pose.restRow);
+   }
+   assert.equal(rows.size,rest.kind==="sit"?5:2);
+   if(rest.kind==="sit")assert.ok(angles.size>20,"yaw must affect seating within a key view");
+ }
+});
 
 test("new, moved and rotated furniture keep original dimensions at both screen sizes",()=>{
  const ctx=new Proxy({},{get:()=>()=>{}});

@@ -93,6 +93,54 @@ test("knees bend, the advancing boot rolls to land and arms oppose each leg",()=
   assert.ok(Walk.pose("right",.375,1).legs[1].pitch < 0);
 });
 
+test("each walking direction reuses its idle portrait across both strides and stops",()=>{
+  const poses=require("../world-felt-actors");
+  const neutral={naturalWidth:1904}, motion={naturalWidth:704};
+  const images=new Map([[poses.url,neutral]]);
+  const original=global.document;
+  global.document={createElement(){
+    const ops=[];
+    const context={
+      drawImage(sheet,...xy){
+        // Record the portrait before the shared blending canvas is reused.
+        ops.push(xy.length===2 ? sheet.ops.at(-1) : [sheet,...xy]);
+      },
+      createLinearGradient:()=>({addColorStop(){}}),fillRect(){},translate(){},scale(){}
+    };
+    return {ops,getContext:()=>context};
+  }};
+  try {
+    let last;
+    const ctx={save(){},restore(){},translate(){},scale(){},drawImage(sheet){last=sheet;}};
+    const show=(kind,view,phase,weight)=>{
+      Walk.draw(ctx,{kind,moving:!!weight},Walk.pose(view,phase,weight),0,0,96,images);
+      return last;
+    };
+    assert.equal(show("dress","front",0,0),neutral);
+    images.set(poses.motion,motion);
+    for(const kind of ["dress","overalls","mint","blue"]){
+      for(const view of ["front","back","left","right"]){
+        const idle=show(kind,view,0,0);
+        for(const phase of [0,.25,.5,.75]){
+          const frame=show(kind,view,phase,1);
+          // The rear boot swap keeps the upper part of the first step.
+          const upper=view==="back"&&phase===.5 ? frame.ops[0][0] : frame;
+          const portrait=upper.ops.find(op=>op?.[0]===idle.ops[0][0]&&op[2]===idle.ops[0][2]);
+          assert.ok(portrait,kind+" "+view+" "+phase);
+          assert.deepEqual(portrait.slice(0,4),idle.ops[0].slice(0,4));
+          assert.ok(portrait[4]>=75*frame.width/176);
+          assert.equal(show(kind,view,phase,1),frame);
+          if(phase===0||phase===.5)assert.notEqual(frame,idle);
+        }
+        assert.equal(show(kind,view,.5,0),idle);
+      }
+    }
+  }finally{
+    if(original===undefined)delete global.document;
+    else global.document=original;
+  }
+});
+
 test("rear gait mirrors only the boot region and never flips the character",()=>{
   const poses=require("../world-felt-actors");
   const draws=[],tiles=[],images=new Map([[poses.motion,{width:704}]]);
@@ -107,8 +155,13 @@ test("rear gait mirrors only the boot region and never flips the character",()=>
     for(const kind of ["dress","overalls","mint","blue"]){
       for(const phase of [0,.25,.5,.75,.5])
         Walk.draw(ctx,{kind,moving:true},Walk.pose("back",phase,1),0,0,96,images);
-      const [head,flip,boots]=tiles.at(-1);
+      const ops=tiles.at(-1), head=ops[0], [flip,boots]=ops.slice(-2);
       assert.ok(head[4]>120);
+      if(kind==="dress"){
+        assert.equal(ops.length,5);
+        assert.equal(ops[1][3]+ops[2][3]+boots[3],176);
+        assert.ok(boots[3]<60);
+      }
       assert.equal(flip,-1);
       assert.equal(head[4]+boots[4],176);
       assert.equal(boots[2],head[2]+head[4]);

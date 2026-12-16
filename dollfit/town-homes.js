@@ -84,7 +84,7 @@
    6:[["table",183,274],["lamp",208,230],["lamp",94,156,1]],
    7:[["table",120,243],["chair",179,237],["lamp",148,184]],
    8:[["table",116,236],["armchair",170,243],["lamp",165,173]],
-   9:[["table",139,275],["stool",119,279],["lamp",154,156,1]],
+   9:[["table",103,278],["armchair",201,163,1],["lamp",154,156,1]],
    10:[["table",126,249],["chair",181,247],["lamp",83,190]],
    11:[["table",135,273],["armchair",191,255],["lamp",238,238]],
    12:[["table",113,160],["table",202,165],["plant",157,129]],
@@ -92,8 +92,8 @@
    14:[["table",151,270],["chair",84,258],["chair",208,266],["lamp",155,192]],
    15:[["table",138,264],["armchair",188,255],["lamp",77,194]],
    16:[["table",120,246],["lamp",146,169],["plant",68,201]],
-   17:[["table",95,260],["chair",202,260],["plant",79,132,1]],
-   18:[["table",141,251],["stool",185,250],["lamp",103,191]],
+   17:[["table",95,260],["stool",148,238],["plant",79,132,1]],
+   18:[["table",141,241],["stool",178,238],["lamp",89,173],["stool",100,238]],
    19:[["table",140,269],["chair",201,254],["lamp",66,212]],
    20:[["table",208,212],["lamp",113,184]]
  };
@@ -114,6 +114,39 @@
    for(const point of [...plans[id].props,...plans[id].points]){
      const anchor=ends[point.kind];
      if(anchor&&!point.floor&&(point.kind!=="sit"||!point.itemId))point.approach=anchor.map(v=>v*W/288);
+   }
+ }
+ // Separate the place where the player can reach a prop from the contact
+ // point in its painting. Sizes here use the same 288px plans as model().
+ // Pillow [head centre x,y, tilt towards foot in degrees], then seats
+ // [cushion x,y, facing in clockwise eighths from down], sofa first.
+ const anchors={
+   3: [[111,151,-10],[76,225,7],[181,229,1]],
+   4: [[89,143,-25],[68,214,6]],
+   5: [[53,193,16],[232,229,1],[231,249,1]],
+   6: [[147,122,0],[232,255,1]],
+   7: [[119,148,0],[72,214,7],[193,224,1]],
+   8: [[223,147,-17],[73,204,7],[209,226,1]],
+   9: [[109,137,0],[67,259,7],[199,154,1]],
+   10:[[111,173,0],[52,222,6],[174,233,1]],
+   11:[[124,177,0],[67,250,7],[192,248,1]],
+   12:[[111,114,-8],[58,147,7]],
+   13:[[154,125,0],[87,257,7]],
+   14:[[54,177,21],[145,232,0],[63,251,7],[228,250,1]],
+   15:[[95,164,-8],[80,241,7],[189,245,1]],
+   16:[[102,167,0],[69,219,7]],
+   17:[[151,112,0],[67,244,7],[148,225,4]],
+   18:[[126,162,0],[57,198,7],[178,231,1],[100,231,7]],
+   19:[[67,171,19],[85,246,7],[193,247,1]],
+   20:[[62,190,-10],[194,210,7]]
+ };
+ for(const [id,[pillow,...seats]] of Object.entries(anchors)){
+   const plan=plans[id];
+   let seat=0;
+   for(const prop of [...plan.points,...plan.props]){
+     if(prop.kind!=="sleep"&&prop.kind!=="sit")continue;
+     const [x,y,dir]=prop.kind==="sleep"?pillow:seats[seat++];
+     prop.contact={x:x*W/288,y:y*W/288,dir};
    }
  }
  const actions=Room.interactions;
@@ -201,7 +234,7 @@
          Math.hypot(player.x-i.x,(player.y-i.y)*1.1);
        const rug=!i.kind&&!Room.catalog[i.type].height;
        const rank=d+(rug?140:i.type==="fern"?-32:0);
-       if(d<(i.approach?94:i.kind?176:rug?95:158)&&(!best||best.rank>rank))best={kind,title,itemId:i.id,type:i.type,x:i.x,y:i.y,rank};
+       if(d<(i.approach?94:i.kind?176:rug?95:158)&&(!best||best.rank>rank))best={kind,title,itemId:i.id,type:i.type,x:i.x,y:i.y,rank,contact:i.contact};
      }
      for(const obj of plan.props||[]){
        if(obj.floor!==player.floor)continue;
@@ -273,7 +306,8 @@
      }
    }
    function gallery(){
-     const container=open("我的房型","小衣镇 · "+names.length+" 套新屋");
+     const owned=data()?.owned_houses||[0];
+     const container=open("我的房型","已拥有 "+owned.length+" 套小屋");
      const row=node("div",undefined,"house-gallery");
      const pick=async n=>{
        if(id!==n){
@@ -285,13 +319,19 @@
        $("#world-dialog").close();scene();
        if(n && plans[n].stairs)toast("走近楼梯，向上或向下推摇杆");
      };
-     const original=button("溪畔小屋 · 原房型",()=>pick(0),!id);
-     container.append(original,node("p","每套房都能添置新家具。星窗蓝阁和杏桃花房还能挪动原配家具。"),row);
+     const original=button("溪畔小屋"+(!id?" · 居住中":""),()=>pick(0),!id);
+     original.dataset.house=0;
+     original.setAttribute("aria-pressed",String(!id));
+     container.append(original);
+     if(owned.length<names.length+1)container.append(node("p","去家具工坊找店主，选择「购买新房」即可添置小屋。"));
+     container.append(row);
      names.forEach((name,index)=>{
-       const n=index+1,b=button("",()=>pick(n)),img=node("img");
+       const n=index+1;
+       if(!owned.includes(n))return;
+       const b=button("",()=>pick(n)),img=node("img");
        img.loading="lazy";img.alt=name;img.src="/assets/houses/model"+n+"-sm.webp";
        b.dataset.house=n;b.setAttribute("aria-pressed",String(n===id));
-       const tag=(plans[n].stairs?"双层":"单层")+(n<=2?" · 自由布置":" · 可添置");
+       const tag=(plans[n].stairs?"双层":"单层")+(n===id?" · 居住中":n<=2?" · 自由布置":" · 可添置");
        b.append(img,node("strong",name),node("small",tag));
        row.append(b);
      });
@@ -329,7 +369,7 @@
    }
    function prepare(draft){
      const items=draft?.items||saved;
-     return [url(),DollFeltActors.url,DollFeltActors.motion,...DollTownInterior.required(items.map(fixed)).slice(1)];
+     return [url(),DollFeltActors.url,DollFeltActors.motion,DollFeltActors.rest,...DollTownInterior.required(items.map(fixed)).slice(1)];
    }
    function draw(ctx,r,now,actor,opt){
      const items=opt.layout?.items||saved;
@@ -366,7 +406,7 @@
      ctx.drawImage(bg,0,0,W,height);
      for(const prop of plan.props||[]){
        const box={left:prop.x-48,right:prop.x+48,top:prop.y-73,bottom:prop.y};
-       TownStage.furnitureEffect(ctx,box,{id:prop.itemId},opt);
+       TownStage.furnitureEffect(ctx,box,{id:prop.itemId,type:prop.type},opt);
      }
      const colors=DollTown.colors[actor.outfit]||DollTown.colors.rose;
      const player={...actor,drawX:p.x/50-.5,drawY:p.y/50-.5,moving:p.moving,direction:p.face,blocked:!p.moving};
@@ -384,12 +424,9 @@
        if(opt.layout)return;
        if(opt.rest){
          if(opt.rest.itemId&&!opt.rest.builtIn)return;
-         const {kind,x,y}=opt.rest,pose=DollWalk.pose("front",0,0);
-         if(kind==="sleep"){
-           pose.sleeping=true;
-           ctx.save();ctx.beginPath();ctx.rect(x-size,y-size*1.35,2*size,size*1.08);ctx.clip();
-           drawPose(pose,x,y+size*.15);ctx.restore();
-         }else{pose.sitting=true;drawPose(pose,x,y-18)}
+         const {kind,contact}=opt.rest;
+         if(kind==="sleep")TownStage.lie(ctx,DollWalk,drawPose,size,contact);
+         else TownStage.sit(ctx,DollWalk,drawPose,size,contact);
          return;
        }
        ctx.save();ctx.fillStyle="#64422243";ctx.beginPath();
@@ -417,7 +454,7 @@
          TownStage.rest(ctx,box,item,player,DollWalk,{...opt,actorHeight:size},colors);
      }
      const queue=items.map(i=>({z:Room.catalog[i.type].height?i.y:0,draw:()=>furniture(i)}));
-     queue.push({z:p.y,draw:doll});
+     queue.push({z:opt.rest?.contact?.y??p.y,draw:doll});
      if(!opt.layout){
        const pets=Object.entries(data()?.pets||{}).sort((a,b)=>Number(a[1]==="home")-Number(b[1]==="home"));
        const following=new Set();

@@ -17,7 +17,7 @@
       s.visiting?.room_layout ||
       s.home?.room_layout ||
       Room.initial();
-    return [Actors?.url, Actors?.motion, ...Interior.required(l.items)].filter(Boolean);
+    return [Actors?.url, Actors?.motion, Actors?.rest, ...Interior.required(l.items)].filter(Boolean);
   }
   function support(l, i) {
     if (!Room.catalog[i.type].small) return null;

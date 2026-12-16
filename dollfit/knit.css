@@ -89,6 +89,15 @@ body :is(button,a,input,select,summary):focus-visible{outline:3px solid #316498;
 #dialog-body .house-gallery [aria-pressed=true]{background:#e1f0ff;border-color:#4a7498}
 .house-gallery button img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:14px}
 .house-gallery small,.collection-tag{color:#576279}
+.workshop-tabs{display:flex;padding:4px;gap:4px;margin:0 0 14px;background:#e8eff5;border-radius:24px}
+#dialog-body .workshop-tabs button{flex:1;min-width:0;border:0;box-shadow:none;font-size:14px;white-space:nowrap;padding:9px 5px}
+#dialog-body .workshop-tabs button[aria-pressed=false]{color:#365678;background:transparent}
+.house-cost,.house-pair~.dialog-actions button{display:flex;align-items:center;justify-content:center;gap:5px}
+.house-cost{font-size:14px;color:#37536c}
+.house-cost .money,.dialog-actions .money{width:20px;height:20px;font-size:14px}
+.house-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dialog-body .house-pair img{width:100%;height:clamp(130px,35dvh,340px);object-fit:contain;border-radius:15px;background:#f4ece1}
+.house-pair~p{font-size:14px;line-height:1.5;color:#445978}
 @media(max-width:445px){
  #house-level{top:auto;bottom:6px;left:50%;transform:translateX(-50%);font-size:12px;padding:4px 8px;white-space:nowrap}
  #game.arranging #house-level{display:none}

@@ -4,6 +4,22 @@ const fs=require("node:fs"),path=require("node:path");
 const Homes=require("../town-homes"),Room=require("../world-room"),Town=require("../world-map");
 const {TownCreatures}=require("../town-creatures");
 
+test("the fitted pillows and seats use separate art anchors on the same floor",()=>{
+  for(const [id,plan] of Object.entries(Homes.plans)){
+    for(const point of [...(plan.points||[]),...(plan.props||[])]){
+      if(!["sit","sleep"].includes(point.kind))continue;
+      const c=point.contact;
+      assert.ok(c && Number.isFinite(c.dir) && c.x>0 && c.x<1122 && c.y>0 && c.y<1402,id);
+      assert.ok(Math.hypot(point.x-c.x,point.y-c.y)<260,"wrong fixture "+id);
+      assert.ok(point.kind==="sleep"?Math.abs(c.dir)<=40:Number.isInteger(c.dir)&&c.dir>=0&&c.dir<8);
+    }
+  }
+  const bench=Homes.plans[18].points.find(p=>p.kind==="sit");
+  assert.equal(bench.contact.dir,7);
+  assert.ok(bench.contact.y<bench.y);
+  assert.equal(Homes.plans[18].props.filter(p=>p.kind==="sit").length,2);
+});
+
 test("furniture prompts use the nearest side of every footprint and vanish in open space",()=>{
   const room="home:near";
   for(const type of Object.keys(Room.catalog)){
