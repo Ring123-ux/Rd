@@ -64,13 +64,7 @@
     paint();
     ctx.restore();
   }
-  function furniture(ctx, i, geometry, images, x, y, lift, width, depth) {
-    const k=geometry.u/geometry.reference.unit;
-    if(["rose","tulip","iris","daisy"].includes(i.type) && typeof TownFlowers!=="undefined"){
-      const s=k*Room.frontWidth(i);
-      TownFlowers.draw(ctx,i.type,8,x-s/2,y-s,s,true);
-      return {left:x-s/2,top:y-s,right:x+s/2,bottom:y};
-    }
+  function dimensions(i,k=1) {
     const front=Atlas.frames[i.type],spec=Room.catalog[i.type];
     if(!front)return null;
     const {key,flip,angle}=view(i), frame=Atlas.frames[key];
@@ -86,6 +80,18 @@
       }else if(spec.base==="sofa"&&angle%4===0)w=unitWidth;
       else w=Math.min(unitWidth*1.09,h*frame[3]/frame[4]);
     }
+    return {w,h,key,flip,floor,wall};
+  }
+  function furniture(ctx, i, geometry, images, x, y, lift, width, depth) {
+    const k=geometry.u/geometry.reference.unit;
+    if(["rose","tulip","iris","daisy"].includes(i.type) && typeof TownFlowers!=="undefined"){
+      const s=k*Room.frontWidth(i);
+      TownFlowers.draw(ctx,i.type,8,x-s/2,y-s,s,true);
+      return {left:x-s/2,top:y-s,right:x+s/2,bottom:y};
+    }
+    const art=dimensions(i,k);
+    if(!art)return null;
+    const {w,h,key,flip,floor,wall}=art;
     const left=x-w/2, top=y-(floor?h/2:h)+geometry.u*(floor||wall||lift?0:(width+depth)*.21)-lift*geometry.u;
     const box={left,top,right:left+w,bottom:top+h};
     onPlane(ctx,box,i,()=>{
@@ -151,5 +157,5 @@
       ctx.drawImage(room,art.left,art.top,art.width,art.height);ctx.restore();
     }
   }
-  return { drawSprite, projection, onPlane, view, required, shell, furniture, foreground, thumbnail };
+  return { drawSprite, projection, onPlane, view, dimensions, required, shell, furniture, foreground, thumbnail };
 });

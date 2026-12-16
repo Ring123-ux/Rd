@@ -431,8 +431,13 @@
       return ((dx+.5)/w-.5)**2+((dy+.5)/h-.5)**2<=.211;
     return true;
   }
+  // A small accessory on a table shares the support's cell. On the floor
+  // it needs its own collision, without changing which layers can stack.
+  function occupiesFloor(type) {
+    return catalog[type].solid || !!catalog[type].small;
+  }
   function blocked(layout, x, y) {
-    return layout.items.some(i=>catalog[i.type].solid && covers(i,x,y));
+    return layout.items.some(i=>occupiesFloor(i.type) && covers(i,x,y));
   }
   // Widths in illustration units. Use the same contact areas for placement
   // and for drawing both starter pieces and inventory copies.
@@ -530,7 +535,7 @@
     )
       return false;
     if(layout.items.some(i=>i.id!==item.id && conflict(item,i)))return false;
-    if (!catalog[item.type].solid) return true;
+    if (!occupiesFloor(item.type)) return true;
     const cx=Math.round(item.x), cy=Math.round(item.y);
     for (let x=cx;x<cx+w;x++)
       for(let y=cy;y<cy+h;y++) {
@@ -625,7 +630,7 @@
     initial,
     withReference,
     dimensions, covers, widths, supports, reposition, heading, degrees, turnTo, position, nextTurn, compass, actorUnits, frontWidth,
-    blocked,
+    blocked, occupiesFloor,
     fits,
     place,
     tones: ["cream", "sage", "rose", "sky", "honey"],

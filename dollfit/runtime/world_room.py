@@ -242,7 +242,8 @@ def covers(item,x,y):
 
 def blocked(layout,x,y):
     for item in layout['items']:
-        if not CATALOG[item['type']]['solid']:continue
+        spec=CATALOG[item['type']]
+        if not (spec['solid'] or spec.get('small')):continue
         if covers(item,x,y):return True
     return False
 
@@ -285,7 +286,7 @@ def validate(value,occupied=()):
             layer = 'floor'
         if covered & layers[layer]:
             raise ValueError('这里已经有一件同层的家具了，请换个位置。')
-        if layer == 'floor':
+        if layer in ('floor','object'):
             if covered & reserved:
                 raise ValueError('请留出人物、入户点与门前的通道。')
             if spec.get('surface'):
@@ -294,6 +295,7 @@ def validate(value,occupied=()):
         result['items'].append(dict(item))
     if layers['object'] & (cells-surfaces):
         raise ValueError('小摆件请放到空地或桌面上。')
+    cells.update(layers['object'])
     reachable={ENTRY};queue=deque([ENTRY])
     while queue:
         x,y=queue.popleft()

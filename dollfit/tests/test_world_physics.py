@@ -2,7 +2,22 @@
 from contextlib import closing
 import pytest
 from test_world import client, account, auth, join, command, send
-from runtime import world_physics as physics
+from runtime import world_physics as physics, world_room
+
+
+def test_floor_accessories_block_steps_but_still_stack_on_tables():
+    for kind, spec in world_room.CATALOG.items():
+        item = dict(id='probe', type=kind, x=6, y=6, rotation=0, tone='cream')
+        layout = dict(wall='cream', floor='oak', items=[item])
+        w, h = world_room.dimensions(item)
+        solid = kind not in ('rug', 'wovenrug', 'painting', 'clock')
+        assert world_room.blocked(layout, 6+w//2, 6+h//2) == solid, kind
+        if spec.get('small'):
+            world_room.validate(layout)
+            with pytest.raises(ValueError):
+                world_room.validate(layout, occupied=[(6, 6)])
+            layout['items'].append(dict(item, id='support', type='table'))
+            world_room.validate(layout)
 
 
 def credit(user):

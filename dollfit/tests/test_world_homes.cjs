@@ -39,6 +39,85 @@ test("furniture prompts use the nearest side of every footprint and vanish in op
   assert.equal(Town.nearest({room,x:1,y:6}).kind,"light");
 });
 
+test("the original home's furniture blocks feet but every prompt is reachable from the door",()=>{
+  const room="home:obstacles",layout=Room.initial();
+  Town.configure(room,layout);
+  const queue=[Room.entry],seen=new Set(queue.map(String)),reached=new Set();
+  for(const [x,y] of queue){
+    reached.add(Town.nearest({room,x,y})?.itemId);
+    for(const next of [[x+1,y],[x-1,y],[x,y-1],[x,y+1]]){
+      if(seen.has(String(next))||!Town.walkable(room,...next))continue;
+      seen.add(String(next));queue.push(next);
+    }
+  }
+  for(const i of layout.items){
+    assert.ok(reached.has(i.id),i.type);
+    const [w,h]=Room.dimensions(i);
+    assert.equal(Town.walkable(room,Math.round(i.x)+Math.floor(w/2),Math.round(i.y)+Math.floor(h/2)),i.type==="rug",i.type);
+  }
+});
+
+test("every fixed outline, seat and pillow and both loft furnishing sets are solid on their floor",()=>{
+  for(const [key,plan] of Object.entries(Homes.plans)){
+    const id=Number(key),items=Homes.initial(id),w=Homes.createWalker(id);
+    for(const item of items){
+      const label=key+" "+item.type;
+      assert.ok(Homes.fits(id,{items},item,w.player),label);
+      assert.equal(w.blocked(item.x,item.y-Homes.measure(item).ry,items,item.floor),item.type!=="rug",label);
+    }
+    for(const p of [...plan.points||[],...plan.props||[]]){
+      assert.ok(plan.obstacles[p.floor].includes(p.footprint),key+" "+p.kind);
+      if(p.contact)assert.ok(w.blocked(p.contact.x,p.contact.y,items,p.floor),key+" "+p.kind);
+    }
+    for(const [floor,polys] of (plan.obstacles||[]).entries())for(const poly of polys){
+      const mean=k=>poly.reduce((n,p)=>n+p[k],0)/poly.length;
+      assert.ok(w.blocked(mean(0),mean(1),[],floor),key+" "+floor);
+      for(const pt of poly)assert.ok(w.blocked(...pt,[],floor),key+" "+pt);
+    }
+  }
+});
+
+test("all shop items obey their rotated base in every home, without blocking other floors",()=>{
+  const pass=new Set(["rug","wovenrug","clock","painting"]);
+  const walkers=Object.keys(Homes.plans).map(id=>Homes.createWalker(Number(id)));
+  for(const type of Object.keys(Room.catalog)){
+    const solid=!pass.has(type);
+    for(const angle of [0,17,45,90,135,180,225,270,315,349]){
+      const item={type,id:"shop",x:5,y:6,...Room.turnTo({type},angle)};
+      const [w,h]=Room.dimensions(item),label=type+" "+angle;
+      assert.equal(Room.blocked({items:[item]},5+Math.floor(w/2),6+Math.floor(h/2)),solid,label);
+      const {rx,ry,slope}=Homes.measure(item);
+      assert.ok(rx>0&&Number.isFinite(slope)&&Number.isFinite(ry),label);
+      for(const walker of walkers){
+        const {x,y}=walker.player;
+        Object.assign(item,{x:x-rx*.55,y:y+ry-rx*.55*slope,floor:0});
+        assert.equal(walker.blocked(x,y,[item]),solid,label);
+        item.floor=1;
+        assert.equal(walker.blocked(x,y,[item]),false,label);
+      }
+    }
+  }
+});
+
+test("the water house tea table stops sustained movement from both sides and protects the entrance",()=>{
+  const w=Homes.createWalker(7),p=w.player;
+  assert.ok(w.blocked(540,873));
+  assert.ok(!w.blocked(p.x,p.y));
+  const fern={id:"plant",type:"fern",angle:0,floor:0,x:514,y:896};
+  assert.ok(!Homes.fits(7,{items:[]},fern,p));
+  const old=[{...fern,x:p.x,y:p.y}];
+  const safe=Homes.createWalker(7,old).player;
+  assert.ok(!w.blocked(safe.x,safe.y,old));
+  for(const direction of [-1,1]){
+    if(direction===1)Object.assign(p,{x:514,y:788});
+    w.steer(0,direction,1);
+    w.advance(.5);w.advance(.05);
+    assert.ok(!w.blocked(p.x,p.y)&&!p.moving);
+    assert.equal(w.near()?.kind,"tea");
+    assert.ok(direction===1?p.y<822:p.y>960);
+  }
+});
+
 test("all new homes have traversable floors, reachable objects, matching yards and furniture",()=>{
   assert.equal(Homes.names.length,20);
   for(let id=1;id<=20;id++){
