@@ -54,7 +54,22 @@ def test_doll_custom_price_and_default_switch(client):
     assert send(client, PATH, body, 'custom-once').json()['dolls'] == custom['dolls']
     assert not send(client, PATH, body).is_success
     assert ok(client,'doll',id=custom['active'],sex='男',kind='tailored',name='树叶')['v'] == 0
+    changed = ok(client, 'doll', id=custom['active'], kind='tailored', costume='mint')
+    assert changed['v'] == 0 and 'costume' not in changed['dolls'][-1]
     assert ok(client,'switch',item=base['active'])['active'] == base['active']
+
+
+def test_legacy_costumes_never_change_preset_identity(client):
+    account(client)
+    opts = dict(client_id='a'*32, entry='floor', edition='village')
+    for kind in life.PRESETS:
+        snapshot = ok(client, 'doll', kind=kind, costume='bjd-ink' if kind != 'bjd-ink' else 'sew-0-1')
+        assert snapshot['v'] == 1 and 'costume' not in snapshot['dolls'][-1]
+        current = send(client, 'social/world/join', opts).json()['players'][0]
+        assert current['kind'] == kind and 'costume' not in current
+    old = snapshot['dolls'][0]
+    renamed = ok(client, 'doll', id=old['id'], kind=old['kind'], name='改名')
+    assert renamed['dolls'][-1]['kind'] == old['kind']
 
 
 def test_pets_and_furniture_stock(client):

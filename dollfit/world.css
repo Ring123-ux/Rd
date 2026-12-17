@@ -1467,7 +1467,9 @@ dialog::backdrop {
 .sew-tones {margin:9px auto}
 .sew-tones button {width:40px;min-height:40px;padding:4px;border:2px solid transparent;background:var(--cloth) content-box;border-radius:50%}
 .sew-tones [aria-pressed=true]{border-color:#784158}
-.sew-save{width:100%;margin-top:15px}
+.sew-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;margin-top:16px}
+#dialog-body .sew-actions button{width:100%;min-width:0;height:46px;padding:0 4px;margin:0;white-space:nowrap;font-size:clamp(14px,3.9vw,16px);font-weight:600;border-radius:16px}
+#dialog-body .sew-actions button:first-child{color:#335978;background:#e9f3fc;border:1px solid #c1d8e9}
 .book-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
 .book-grid button{display:grid;align-content:start;gap:5px;border-radius:16px;padding:6px 6px 10px;overflow:hidden}
 .book-grid strong,.book-grid small,.book-detail h3{overflow-wrap:anywhere}

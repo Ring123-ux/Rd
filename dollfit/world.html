@@ -2,43 +2,43 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,minimum-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="mobile-viewport.css?v=20261217"><script defer src="mobile-viewport.js?v=20261217"></script>
     <meta name="theme-color" content="#fffdf9" />
     <meta name="dollfit-frontend-version" content="2026.12.16-mobile3" />
     <link rel="icon" href="assets/homepage/knit-cottage.webp"><title>小衣镇 · 娃衣小筑</title>
-    <link rel="stylesheet" href="world.css?v=20261216-rest8" />
+    <link rel="stylesheet" href="world.css?v=20261217-gait3" />
     <script defer src="world-entry.js?v=20261215-knit1"></script>
     <script defer src="world-town-data.js?v=20261215-knit1"></script>
     <script defer src="world-room.js?v=20261216-floor1"></script>
-    <script defer src="world-felt-actors.js?v=20261216-rest8"></script>
+    <script defer src="world-felt-actors.js?v=20261217-gait3"></script>
     <script defer src="world-illustration-data.js?v=20261216-rest8"></script>
     <script defer src="world-interior.js?v=20261216-floor1"></script>
     <script defer src="world-art.js?v=20261216-rest8"></script>
     <script defer src="world-terrain.js?v=20261215-knit1"></script>
     <script defer src="world-camera.js?v=20261215-knit1"></script>
     <script defer src="world-collision.js?v=20261215-knit1"></script>
-    <script defer src="world-walk.js?v=20261216-gait1"></script>
-    <script defer src="world-stage.js?v=20261216-rest8"></script>
+    <script defer src="doll-rig.js?v=20261217-gait3"></script>
+    <script defer src="doll-skins.js?v=20261217-gait3"></script>
+    <script defer src="doll-bjd.js?v=20261217-gait3"></script>
+    <script defer src="world-walk.js?v=20261217-gait3"></script>
+    <script defer src="world-stage.js?v=20261217-gait3"></script>
     <script defer src="atelier-preview.js?v=20261128-ux"></script>
-    <script defer src="world-studio.js?v=20261215-knit1"></script>
+    <script defer src="world-studio.js?v=20261217-gait3"></script>
     <script defer src="world-map.js?v=20261216-rest8"></script>
     <script defer src="village.js?v=20261215-knit1"></script>
-    <script defer src="town-life.js?v=20261216-rest8"></script>
+    <script defer src="town-life.js?v=20261217-gait3"></script>
     <script defer src="town-creatures.js?v=20261216-rest8"></script>
     <script defer src="town-feed.js?v=20261215-knit1"></script>
     <script defer src="world-motion.js?v=20261215-knit1"></script>
-    <script defer src="town-garden.js?v=20261216-rest8"></script>
+    <script defer src="town-garden.js?v=20261217-gait3"></script>
     <script defer src="world-joystick.js?v=20261215-knit1"></script>
     <script defer src="friends.js?v=20261215-knit1"></script>
-    <script defer src="town-homes.js?v=20261216-floor1"></script>
-    <script defer src="world.js?v=20261216-rest8"></script>
+    <script defer src="town-homes.js?v=20261217-gait3"></script>
+    <script defer src="world.js?v=20261217-gait3"></script>
     <link rel="stylesheet" href="maison.css?v=20261215-knit1">
     <link rel="stylesheet" href="friends.css?v=20261215-knit1">
-    <link rel="stylesheet" href="village.css?v=20261216-rest8">
-    <link rel="stylesheet" href="knit.css?v=20261216-rest8">
+    <link rel="stylesheet" href="village.css?v=20261217-gait3">
+    <link rel="stylesheet" href="knit.css?v=20261217-gait3">
 </head>
   <body>
     <header class="world-header">
@@ -77,9 +77,9 @@
           <button data-act="laugh"><canvas width="128" height="128" aria-hidden="true"></canvas>开心</button>
           <button data-act="wink"><canvas width="128" height="128" aria-hidden="true"></canvas>招手</button>
           <button data-act="wonder"><canvas width="128" height="128" aria-hidden="true"></canvas>惊喜</button>
+          <button data-act="tilt"><canvas width="128" height="128" aria-hidden="true"></canvas>歪头</button>
         </div>
       </div>
-      <output id="house-level" hidden></output>
       <div id="house-tools" hidden><button id="house-type">房型</button><button id="decorate">装饰小屋</button><button id="garden-door">后花园</button></div>
       <div id="decor-tray" hidden></div>
       <div id="arrival" hidden>正在打开小屋…</div>

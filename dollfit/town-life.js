@@ -47,6 +47,12 @@ window.TownLife=function(env){
  function priceButton(title,price,fn){
     const b=button(title,fn,true);b.append(Village.coin(),String(price));return b;
  }
+ // Match the pastel exteriors to their interiors. Leave the original
+ // cottage alone and apply the grade only to the backdrop, never actors.
+ const gardenSaturation=[1,1.12,1.07,1.24,1.19,1.31,1.31,1.48,1.38,1.32,1.3,1.16,1.31,1.24,1.1,1.42,1.35,1.29,1.23,1.29,1.44];
+ function gardenFilter(n){
+   return n && gardenSaturation[n]?`saturate(${gardenSaturation[n]}) contrast(${n===7?1.1:1.06})`:"none";
+ }
  function shopNav(box,housing){
    const tabs=node("div",undefined,"workshop-tabs");
    for(const [label,handler,active] of [["选购家具",()=>shop("furniture-shop"),!housing],["购买新房",()=>houseShop(),housing]]){
@@ -76,7 +82,9 @@ window.TownLife=function(env){
      function preview(scroll){
        const body=open(name,tag+" · 含配套后花园");
        const photos=node("div",undefined,"house-pair");
-       photos.append(image("/assets/houses/model"+n+".webp",name+"室内"),image("/assets/houses/garden"+n+".webp",name+"后花园"));
+       const yardImage=image("/assets/houses/garden"+n+".webp",name+"后花园");
+       yardImage.style.filter=gardenFilter(n);
+       photos.append(image("/assets/houses/model"+n+".webp",name+"室内"),yardImage);
        const actions=node("div",undefined,"dialog-actions");
        actions.append(button("返回房型",()=>houseShop(scroll)));
        const buy=priceButton("确认购买",cost,async()=>{
@@ -212,6 +220,7 @@ window.TownLife=function(env){
    if(state().room!=="home:"+me())return;
    const theme=homes.id();
    const gardenPanel=$("#backyard");
+   gardenPanel.style.setProperty("--yard-filter",gardenFilter(theme));
    if(theme)gardenPanel.style.setProperty("--garden-art",'url("assets/houses/garden'+theme+'.webp")');
    else gardenPanel.style.removeProperty("--garden-art");
    const doorX=({1:.636,2:.55,3:.61,4:.54})[theme]||(theme?.50:.53);

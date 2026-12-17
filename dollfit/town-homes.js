@@ -468,7 +468,6 @@
      saved=id?layout().items:[];
      walker=n?createWalker(id,saved):null;tracker=null;
      $("#game").classList.toggle("in-house",!!id);
-     $("#house-level").hidden=!id;
      $("#decorate").hidden=false;
      $("#house-type").textContent=id>2?"换房型":"房型";
      if(id)loadArtwork(url());
@@ -562,11 +561,9 @@
      }
      if(!opt.rest && !opt.layout && !document.querySelector("dialog[open]"))walker.advance(dt,items);
      else p.moving=false;
-     const tag=names[id-1]+(plan.stairs?(p.climb?" · 楼梯":p.floor?" · 二楼":" · 一楼"):"");
-     const key=[id,tag,walker.near()?.title,walker.near()?.itemId,!!opt.rest].join("/");
+     const key=[id,p.floor,!!p.climb,walker.near()?.title,walker.near()?.itemId,!!opt.rest].join("/");
      if(previous!==key){
        previous=key;
-       $("#house-level").textContent=tag;
        $("#decorate").hidden=!!p.climb;
        scene();
      }

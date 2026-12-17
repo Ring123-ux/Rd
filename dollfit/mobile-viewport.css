@@ -1,0 +1,9 @@
+/* Keep dialogs scrollable. The playfield and joystick have their own touch rules. */
+html,body,dialog { touch-action:pan-x pan-y; }
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+@media (pointer:coarse), (max-width:760px) {
+  /* Avoid WebKit zooming into small inputs when the keyboard opens. */
+  html body :is(input:not([type=range],[type=color],[type=checkbox],[type=radio],[type=file]),textarea,select,[contenteditable=true]) {
+    font-size:16px !important;
+  }
+}

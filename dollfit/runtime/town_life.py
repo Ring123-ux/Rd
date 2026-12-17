@@ -18,7 +18,9 @@ SHOPS = {'furniture-shop':FURNITURE, 'clinic':PETS, 'greenhouse':FLOWERS, 'flori
 LOFTS = {1, 2, 6, 9, 13, 17}
 HOUSE_PRICES = {n: 85 if n in LOFTS else 60 for n in range(1, 21)}
 PRESETS = {'dress':('dress','rose','brown'), 'overalls':('overalls','sage','brown'),
-           'mint':('custom','sage','cream'), 'blue':('custom','sky','black')}
+           'mint':('custom','sage','cream'), 'blue':('custom','sky','black'),
+           'bjd-ink':('custom','sage','black'), 'bjd-lace':('custom','sky','brown'),
+           'bjd-silver':('custom','sky','black'), 'bjd-crane':('custom','rose','cream')}
 
 
 def init(conn):
@@ -46,6 +48,8 @@ def load(conn, uid):
     owned = data.setdefault('owned_houses', [0])
     if data.get('house') not in owned:
         data['house'] = 0
+    for doll in data['dolls']:
+        doll.pop('costume', None)  # Legacy previews never change a preset's body.
     return data
 
 

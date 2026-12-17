@@ -167,6 +167,7 @@ async function page(signed = false, settings = {}) {
   w.eval(fs.readFileSync(path.join(root, "world-terrain.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-camera.js"), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-collision.js"), "utf8"));
+  for (const file of ["doll-rig.js", "doll-skins.js","doll-bjd.js"]) w.eval(fs.readFileSync(path.join(root, file), "utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-walk.js"), "utf8"));
   for (const script of ["world-stage.js","atelier-preview.js","world-studio.js"]) w.eval(fs.readFileSync(path.join(root,script),"utf8"));
   w.eval(fs.readFileSync(path.join(root, "world-map.js"), "utf8"));

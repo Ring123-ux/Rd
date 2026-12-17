@@ -2,54 +2,13 @@
    One tracker per scene keeps network snapshots and camera pans out of the gait. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports)
-    module.exports = factory(require("./world-felt-actors"));
-  else root.DollWalk = factory(root.DollFeltActors);
-})(typeof window === "object" ? window : this, function (atlas) {
+    module.exports = factory(require("./world-felt-actors"),require("./doll-rig"),require("./doll-skins"),require("./doll-bjd"));
+  else root.DollWalk = factory(root.DollFeltActors,root.DollRig,root.DollSkins,root.DollBJD);
+})(typeof window === "object" ? window : this, function (atlas,Rig,Skins,BJD) {
   "use strict";
-  const TAU = 2 * Math.PI, cycle = 92, height = 240, depthScale = .45;
+  const TAU=2*Math.PI;
+  const {pose,cycle,height,depthScale,smooth}=Rig;
   const views = {right:"right", left:"left", up:"back", down:"front"};
-  const directions = {right:[1,0], left:[-1,0], front:[0,1], back:[0,-1]};
-  const smooth = t => t*t*(3-2*t);
-
-  function pose(view, phase, weight, dx, dy) {
-    const side = view === "left" || view === "right";
-    const turn = view === "left" ? -1 : 1;
-    if (dx === undefined) [dx,dy] = directions[view];
-    // Lower the pelvis at double support. The knee pole points along the walk.
-    // Contact -> weight settles over the support foot -> pass -> rise.
-    const dip = weight * (2.25 * Math.cos(TAU*2*(phase-.085)) - .25);
-    const sway = weight * Math.sin(TAU*phase) * (side ? 1 : -3);
-    const legs = [-1, 1].map((sign, i) => {
-      const t = (phase + i*.5) % 1, swing = t >= .5;
-      const u = swing ? 2*t-1 : 0;
-      const lift = weight * (side ? 12 : 8) * Math.sin(Math.PI*u)**2;
-      // Constant reverse velocity on contact cancels the actor's translation.
-      // Hermite swing matches that velocity at both toe-off and heel-strike.
-      const travel = weight * cycle * (swing ? smooth(u) - .25 - .5*u : .25-t);
-      const sideBias = side ? sign*turn*1.8 : sign*(16.5+Math.abs(dx)*3*weight);
-      const groundX = sideBias + dx*travel;
-      const groundY = (side ? (sign-1)*1.5 : 0) + dy*travel;
-      const hipX = sway + (side ? 0 : sign*14);
-      const hipY = -55 + dip;
-      const ankleY = -10 - lift;
-      const h = ankleY-hipY;
-      const length = Math.hypot(h,travel);
-      const bend = Math.sqrt(Math.max(0, 25.6*25.6 - length*length*.25));
-      const kneeForward = travel*.5 + h/length*bend;
-      const kneeY = (hipY+ankleY)*.5 - travel/length*bend;
-      // Only ground depth is foreshortened, never the vertical lift of a shoe.
-      const depth = side ? sign : dy*travel;
-      const projection = depthScale;
-      return {sign, swing, travel, lift, depth, hipX, hipY,
-        kneeX:(hipX + sideBias)*.5 + dx*kneeForward,
-        kneeY:kneeY + projection*(dy*kneeForward + (side ? (sign-1)*.75 : 0)),
-        x:groundX, y:ankleY + projection*groundY,
-        pitch:turn * weight * Math.sin(TAU*u) * (side ? .28 : .055),
-        arm: -weight * Math.cos(TAU*t)};
-    });
-    return {view, side, turn, sway, dip, legs, weight, phase};
-  }
-
   function create() {
     const actors = new Map();
     let room;
@@ -87,34 +46,7 @@
     };
   }
 
-  // Each column keeps one doll's identity. Motion keys are full poses including shoes.
-  const columns = {dress:0, overalls:1, mint:2, blue:3};
-  const duration = 1900;
-  function frameFor(p, state) {
-    if (state.restRow===5) return "back";
-    if (state.sitting) return "sit";
-    if (state.sleeping) return "sleep";
-    const effect=p.acting;
-    if (effect && effect.age>=0 && effect.age<duration && ["laugh","wink","wonder"].includes(effect.name) && !p.moving) {
-      const t=effect.age;
-      if (effect.reduced) return effect.name;
-      if(t<95 || t>=1790) return "";
-      if(t<225 || t>=1660) return effect.name+"1";
-      if(t<315 || t>=1550) return effect.name+"2";
-      // The chestnut doll keeps her left eye open for the entire wave.
-      const skipsBlink=effect.name==="wink" && (columns[p.kind]??columns[p.avatar_style]??0)===0;
-      if(!skipsBlink && (t<405 || t>=1460)) return effect.name+"3";
-      if(effect.name==="wink" && t>=815 && t<1020) return skipsBlink?"wink2":"wink3";
-      if(effect.name==="laugh" && t>=800 && t<915)return "laugh3";
-      return effect.name;
-    }
-    const at=Math.round(state.phase*4)%4, walking=state.weight>.1;
-    if(state.side) return walking?["stepA","passing","stepB","side"][at]:"side";
-    if(state.view==="back")return walking && !(at%2)?"away":"back";
-    // "mid" repeats the same extended boot as frontA. Give both feet an
-    // equal passing beat, with the same front portrait used when stopping.
-    return walking && !(at%2) ? (at===0?"frontA":"frontB") : "";
-  }
+  const {frameFor,duration}=Rig;
 
   // Neckline anchors in 176-unit artwork, one per costume. The walk sheet
   // has a different exposure (and sometimes different curls) on each step.
@@ -139,8 +71,7 @@
     const id=key+col, previous=cache.get(id);
     if(previous?.base===base)return previous.tile;
 
-    // Compose once on first use, at the portrait's native resolution. No
-    // pixel readback, filters, or per-player copies on the animation loop.
+    // Prepare one native-resolution tile per contact for all players.
     const cell=base.naturalWidth/4, step=frames.naturalWidth/4;
     const tile=document.createElement("canvas");
     tile.width=tile.height=cell;
@@ -159,6 +90,13 @@
     const cut=collar*step/176;
     c.drawImage(frames,col*step,row+cut,step,step-cut,
       offsets[col]*scale,start*scale,cell,cell-start*scale);
+    if(c.getImageData){
+      const standingTile=stride(frames,neutral,view==="front"?"":view,col);
+      const ref=standingTile.getContext("2d").getImageData(0,0,cell,cell);
+      const motion=c.getImageData(0,0,cell,cell);
+      Rig.matchGait(motion,ref,Math.max(start/176,.51),start>120?.87:.80);
+      c.putImageData(motion,0,0);
+    }
     const fade=c.createLinearGradient(0,start*scale,0,end*scale);
     fade.addColorStop(0,"transparent");fade.addColorStop(1,"#000");
     // Build one mask for both layers. The two long-haired dolls keep the
@@ -204,26 +142,6 @@
     return tile;
   }
 
-  // Keep the sampled colour from a custom doll's photos on every matching pose.
-  // A small cached alpha mask restricts dye to the cloth rather than the scenery.
-  const dyes=new Map();
-  function dye(source, sx, sy, cell, color, poseKey) {
-    const key=[poseKey,sx,sy,cell,color].join("/");
-    if(dyes.has(key))return dyes.get(key);
-    const tile=document.createElement("canvas");
-    tile.width=tile.height=cell;
-    const c=tile.getContext("2d");
-    c.drawImage(source,sx,sy,cell,cell,0,0,cell,cell);
-    const gradient=c.createLinearGradient(0,.49*cell,0,.93*cell);
-    for(const [at,alpha] of [[0,"00"],[.2,"cc"],[.78,"cc"],[1,"00"]])gradient.addColorStop(at,color+alpha);
-    c.fillStyle=gradient;
-    c.globalCompositeOperation="source-atop";
-    c.globalAlpha=.56;
-    c.fillRect(.24*cell,0,.52*cell,cell);
-    if(dyes.size>=48)dyes.delete(dyes.keys().next().value);
-    dyes.set(key,tile);
-    return tile;
-  }
   // The atlas has only one lifted rear boot. Make its partner once, below
   // each doll's hem. The hair, hat, jacket and ribbons never swap sides.
   // [first row, centre, optional half-width] in the 176px motion cells.
@@ -277,41 +195,38 @@
   function draw(ctx,p,state,x,y,size,images,profile) {
     const neutral=images?.get(atlas.url), frames=images?.get(atlas.motion);
     const restSheet=state.restRow!=null&&images?.get(atlas.rest);
-    const key=frames?frameFor(p,state):"";
-    const source=restSheet||(key?frames:neutral);
-    if(!source && !profile)return;
-    const col=columns[p.kind]??columns[p.avatar_style]??(p.hair==="cream"?2:p.hair==="black"?1:0);
-    const action=!p.moving && !state.sleeping && !state.sitting && p.acting?.age<duration && p.acting;
-    const flip=!action && state.view==="left";
+    const frame=Rig.sample(p,state),look=Rig.appearance(p),action=frame.action;
+    const key=frames?frame.key:"",source=restSheet||(key?frames:neutral);
+    const legacy=profile&&!p.kind&&!action&&!restSheet&&!state.sitting&&!state.sleeping;
+    if(!source&&!legacy&&!look.bjd)return;
     ctx.save();
     ctx.translate(x,y);
-    if(action && !action.reduced) {
-      const {age:t,name}=action;
-      // Bend into the pose, spring up, land, then settle to the same foot anchor.
-      const pulse=(at,ms)=>Math.sin(Math.PI*Math.max(0,Math.min(1,(t-at)/ms)))**2;
-      const lift=(name==="wonder"?.09:.056)*pulse(220,390)+(name==="laugh"?.035*pulse(690,315):0);
-      const tilt=(name==="wink"?.077:.025)*Math.sin(TAU*(t-80)/(name==="wink"?740:1060));
-      ctx.translate(0,-lift*size);
-      ctx.rotate(tilt*Math.sin(Math.PI*t/duration));
-      sparkles(ctx,name,t,size);
-      size*=1-.027*pulse(0,246)-.015*pulse(560,195);
-    } else if (!action&&!state.sitting&&!state.sleeping){
-      ctx.translate(state.sway*size/height,state.dip*size/height);
-    }
-    if(profile&&!action&&!restSheet&&!state.sitting&&!state.sleeping){
+    if(frame.dx||frame.dy)ctx.translate(frame.dx*size,frame.dy*size);
+    if(frame.angle)ctx.rotate(frame.angle);
+    if(action&&!action.reduced&&Rig.clips[action.name].expression)sparkles(ctx,action.name,action.age,size);
+    size*=frame.scale;
+    if(look.bjd){
+      BJD.draw(ctx,frame,look,state,size,images);
+    }else if(legacy){
       const ratio=(profile.naturalWidth||512)/(profile.naturalHeight||620);
       ctx.drawImage(profile,-size*ratio/2,-size,size*ratio,size);
-    } else if(source) {
-      if(flip)ctx.scale(-1,1);
+    }else{
+      if(frame.flip)ctx.scale(-1,1);
+      const col=look.body;
       const gait=!action&&!state.sitting&&!state.sleeping&&stride(frames,neutral,key,col);
       const cell=gait?gait.width:(source.naturalWidth||source.width)/4;
-      const sx=gait?0:col*cell,sy=gait?0:restSheet?state.restRow*cell:key?atlas.rows.indexOf(key)*cell:0;
-      const tinted=/^#[\da-f]{6}$/i.test(p.swatch)&&typeof document!=="undefined";
-      const sheet=tinted?dye(gait||source,sx,sy,cell,p.swatch,gait?key+col:restSheet?"rest":key||"idle"):gait||source;
-      const tx=tinted?0:sx,ty=tinted?0:sy;
-      if(key==="away" && Math.round(state.phase*4)===2 && typeof document!=="undefined")
-        ctx.drawImage(oppositeStride(sheet,tx,ty,cell,col),-size/2,-size,size,size);
-      else ctx.drawImage(sheet,tx,ty,cell,cell,-size/2,-size,size,size);
+      let sx=gait?0:col*cell,sy=gait?0:restSheet?state.restRow*cell:key?atlas.rows.indexOf(key)*cell:0;
+      let sheet=gait||source;
+      if(frame.step&&typeof document!=="undefined"){
+        sheet=oppositeStride(sheet,sx,sy,cell,col);sx=sy=0;
+      }
+      const body={sheet,sx,sy,cell};
+      if((!frame.bones&&!look.color)||typeof Path2D==="undefined"){
+        if(frame.step&&typeof document!=="undefined")ctx.drawImage(body.sheet,-size/2,-size,size,size);
+        else ctx.drawImage(body.sheet,body.sx,body.sy,body.cell,body.cell,-size/2,-size,size,size);
+      }else{
+        Skins.draw(ctx,{...frame,key,restRow:restSheet?state.restRow:null},look,body,size);
+      }
     }
     ctx.restore();
   }

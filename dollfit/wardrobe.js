@@ -258,6 +258,7 @@ function modelViewer(job, useParts=false) {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   };
   viewer.setAttribute('camera-controls', '');
+  viewer.setAttribute('disable-zoom', '');
   viewer.setAttribute('touch-action', 'pan-y');
   viewer.setAttribute('shadow-intensity', '1');
   viewer.setAttribute('alt', '穿着这套衣服的娃娃3D模型');
@@ -303,7 +304,7 @@ function modelViewer(job, useParts=false) {
     }
   });
   viewer.addEventListener('load', () => {
-    status.textContent = '拖动旋转，滚轮或双指缩放。';
+    status.textContent = '拖动旋转查看。';
     spin.disabled = reset.disabled = false;
     retry.hidden = true;
   });

@@ -3,6 +3,17 @@
   "use strict";
   const $ = (s) => document.querySelector(s),
     query = new URLSearchParams(location.search);
+  // The bundled editor installs its own orbit handlers. Keep one-finger
+  // rotation, but don't pass it the wheel or a second contact for dollying.
+  const surface = $("#scene");
+  if (surface) {
+    surface.addEventListener("wheel", e => {
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, {capture:true, passive:false});
+    surface.addEventListener("pointerdown", e => {
+      if (e.isPrimary === false) e.stopImmediatePropagation();
+    }, true);
+  }
   let account,
     record,
     token = "",
@@ -398,7 +409,7 @@
     });
     if (!record.mine) {
       status("访客只读 · 不会修改主人存档");
-      notice("可以旋转、缩放、切换楼层，装修和私人相册仅主人可用。");
+      notice("可以旋转、切换楼层，装修和私人相册仅主人可用。");
     }
     $("#cloud-wardrobe").hidden = !record.mine;
     $("#cloud-design").hidden = !record.mine;

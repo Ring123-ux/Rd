@@ -53,19 +53,20 @@
       });
       controls.append(kinds,tones,label("作品名",name),label("设计备注",notes));
       body.append(preview,controls);
-      const submit=button("保存本机草稿",()=>{
+      const submit=button("保存草稿",()=>{
         name.value=name.value.trim()||fabrics[tone][0]+styles[kind];
         save("sketch",{name:name.value,notes:notes.value,kind,tone});
-        toast("草稿已保存，下次打开缝纫机会接着编辑。");
-      },true);
-      submit.className+=" sew-save";
+        toast("草稿已保存，下次打开缝纫台可以继续编辑。");
+      });
+      const actions=node("div",undefined,"sew-actions");
       const publish=button("发布到设计集",async()=>{
         if(!confirm("款式、配色、作品名和备注将对所有小镇玩家公开，确定发布吗？"))return;
         name.value=name.value.trim()||fabrics[tone][0]+styles[kind];
         await Village.connect(api).post("publish",{scope:"design",kind,tone,name:name.value,body:notes.value.trim()});
         toast("已发布到娃衣设计集");return shelf();
       },true);
-      box.append(body,submit,publish);render();
+      actions.append(submit,publish);
+      box.append(body,actions);render();
     }
     function shelf(){
       const box=open("娃衣设计集","小屋 · 书架");

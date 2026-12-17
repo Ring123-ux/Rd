@@ -543,7 +543,7 @@ def write(path, body, user, request_id):
             accepted = distance is not None and distance <= budget
             if accepted:
                 if 'emote' in body:
-                    if body['emote'] not in ('laugh', 'wink', 'wonder'):
+                    if body['emote'] not in ('laugh', 'wink', 'wonder', 'tilt'):
                         raise ValueError('请选择已有表情。')
                     conn.execute('UPDATE world_presence SET emote=?,emote_at=? WHERE user_id=?',
                                  (body['emote'], time.time(), viewer))

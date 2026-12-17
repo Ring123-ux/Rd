@@ -2,7 +2,13 @@
 (()=>{
 const $=s=>document.querySelector(s), dialog=$("#dolls"), body=$("#doll-body"),frame=$("iframe"),editor=$("#editor");
 const {node,coin}=Village, atlas=new Image(),images=new Map([[DollFeltActors.url,atlas]]);
-const defaults=[["dress","铃兰","rose","brown"],["overalls","星屿","sage","brown"],["mint","晴雪","sage","cream"],["blue","青果","sky","black"]].map(([kind,name,outfit,hair],i)=>({kind,name,outfit,hair,avatar_style:i<2?kind:"custom"}));
+const defaults=DollRig.cast, bjd=new Image();
+function sheet(p){
+ if(!DollRig.isBJD(p))return atlas;
+ if(!bjd.src){bjd.src=DollBJD.front;bjd.addEventListener("load",main,{once:true})}
+ if(bjd.naturalWidth)images.set(DollBJD.front,bjd);
+ return bjd;
+}
 let account={},pending,epoch=0;
 async function api(path,data,id){
   const res=await fetch("/api/"+path,{cache:"no-store",...(data?{method:"POST",headers:{"Content-Type":"application/json","X-DollFit-Token":account.token,"Idempotency-Key":id||""},body:JSON.stringify(data)}:{})});
@@ -15,11 +21,13 @@ function btn(text,fn,c){
  return e;
 }
 function draw(c,p){
- const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(!atlas.naturalWidth)return;
- const colors={sky:["#7995b5","#dce9e9","#4b6488"],sage:["#809780","#dce5cc","#596e59"],rose:["#ac7288","#eed5d8","#795366"],honey:["#b59465","#f1e1be","#856547"]};
- DollWalk.draw(ctx,p,DollWalk.pose("front",.25,0),c.width/2,c.height*.975,Math.min(c.height*.95,c.width*1.04),images,null,colors[p.outfit]||colors.rose);
+ const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(!sheet(p).naturalWidth)return;
+ const height=Math.min(c.height*.95,c.width*(DollRig.isBJD(p)?1.57:1.04));
+ DollWalk.draw(ctx,p,DollWalk.pose("front",.25,0),c.width/2,c.height*.975,height,images);
 }
-function preview(p){const c=node("canvas");c.width=200;c.height=200;draw(c,p);if(!atlas.naturalWidth)atlas.addEventListener("load",()=>draw(c,p),{once:true});return c}
+function preview(p){const c=node("canvas"),img=sheet(p);c.width=200;c.height=200;
+ if(DollRig.isBJD(p)){c.className="resin";c.height=314}
+ draw(c,p);if(!img.naturalWidth)img.addEventListener("load",()=>draw(c,p),{once:true});return c}
 function main(){
  const d=Village.data,p=d?.dolls.find(a=>a.id===d.active);
  draw($("#actor"),p||defaults[0]);
@@ -52,10 +60,26 @@ function edit(old){
  const label=node("label","","娃娃昵称");label.append(name);fields.append(label);
  let kind=old?.kind||"dress";
  const choices=node("div","doll-options"), custom=node("details","tailor-options"),summary=node("summary","","定制角色");
+ const series=node("div","doll-series");
+ const seriesChoice=(items)=>pick(items.find(c=>c.kind===kind)||items[0]);
+ const cotton=btn("棉花娃娃",()=>seriesChoice(DollRig.characters)),resin=btn("BJD",()=>seriesChoice(DollRig.resin));
+ series.append(cotton,resin);
+ function pick(p){
+  kind=p.kind;custom.open=false;sync();
+ }
  const hint=node("p","","提供越多信息定制您的娃娃越匹配哦");
  const pics=node("div","doll-options"),files={};
  function sync(){
-  choices.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",defaults[i].kind===kind));
+  const actor=kind==="tailored"&&old?.kind==="tailored"?old:{kind};
+  const isResin=DollRig.isBJD(actor);
+  const group=isResin?DollRig.resin:DollRig.characters;
+  if(choices.dataset.series!==String(isResin)){
+   choices.dataset.series=String(isResin);
+   choices.replaceChildren();
+   for(const p of group){const b=btn(p.name,()=>pick(p));b.prepend(preview(p));choices.append(b)}
+   cotton.setAttribute("aria-pressed",!isResin);resin.setAttribute("aria-pressed",isResin);
+  }
+  choices.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",group[i].kind===kind));
   const charge=kind==="tailored" && (old?.kind!=="tailored"||Object.keys(files).length>0);
   submit.replaceChildren("保存");
   if(charge)submit.append("（消耗 1 ",coin(true),"）");
@@ -65,7 +89,6 @@ function edit(old){
   await post("doll",{id:old?.id||"",kind,name:name.value.trim(),photos:kind==="tailored"?files:{}});
   dialog.close();main();$("#note").textContent="已保存到娃娃档案";
  },"primary");
- for(const p of defaults){const b=btn(p.name,()=>{kind=p.kind;custom.open=false;sync()});b.prepend(preview(p));choices.append(b)}
  for(const [k,t] of Object.entries({front:"正面",left:"左侧面",back:"背面",right:"右侧面"})){
   const l=node("label","photo-slot",t),i=node("input"),pic=node("img");
   pic.hidden=true;i.type="file";i.accept="image/*";l.append(pic,i);pics.append(l);
@@ -75,8 +98,8 @@ function edit(old){
  }
  custom.open=kind==="tailored";
  custom.ontoggle=()=>{if(custom.open)kind="tailored";else if(kind==="tailored")kind="dress";sync()};
- custom.append(summary,hint,pics,node("small","","根据照片匹配角色发色与衣装配色。只改姓名不重复扣费。"));
- body.append(fields,node("h3","","默认角色"),choices,custom,submit);sync();
+ custom.append(summary,hint,pics,node("small","","根据照片匹配角色发色与衣装配色。仅修改昵称不重复扣费。"));
+ body.append(fields,series,choices,custom,submit);sync();
 }
 function login(fn){
  if(account.user&&Village.data&&fn)return fn();

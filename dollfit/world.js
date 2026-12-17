@@ -73,11 +73,14 @@
     }
     return true;
   }
-  const artworkURL = url => url + (url.includes("/gestures/")?"?v=paw6":"?v=knit1");
+  // The selector already loaded the complete BJD portrait. Reuse its URL
+  // instead of fetching another copy while the walking poses are loading.
+  const artworkURL = url => url===DollBJD.front?url:url + (url.includes("/gestures/")?"?v=paw6":"?v=knit1");
   function loadArtwork(url) {
     if (artImages.has(url) || artPending.has(url)) return;
     artPending.add(url);
     const img = new Image();
+    if(url===DollBJD.front)img.fetchPriority="high";
     img.onload = () => { artImages.set(url,img); artPending.delete(url); if(!choices.hidden)showEmotes(true); };
     img.onerror = () => {
       if(url.includes("/portrait/hd/") && img.src.includes("/portrait/hd/")){
@@ -99,8 +102,10 @@
   const motion = DollTownMotion.create(state,(x,y)=>TownStage.pace(geometry,x,y));
   function needed({width,height}=canvas.getBoundingClientRect()) {
     if(state.room==="city")return [];
-    if(homes.active())return homes.prepare(extras?.draft());
-    return map.requiredAssets(state,extras?.draft(),width,height);
+    const core=homes.active()?homes.prepare(extras?.draft()):map.requiredAssets(state,extras?.draft(),width,height);
+    if(!state.players.some(DollRig.isBJD))return core;
+    const seated=resting||homes.active()||state.room.startsWith("home:")||state.room==="place:park";
+    return [...DollBJD.required(seated,localAct||peerActs.size||!choices.hidden),...core];
   }
   const lifeAPI=Village.connect(api);
   const creatures=TownCreatures({myId:()=>myId(),artImages,loadArtwork,post:lifeAPI.post,toast});
@@ -335,6 +340,7 @@
     emoteToggle.setAttribute("aria-expanded",String(open));
     if(!open)return;
     const player=state.players.find(p=>p.user.id===myId())||{};
+    if(DollRig.isBJD(player))DollBJD.required(null,true).forEach(loadArtwork);
     for(const button of choices.querySelectorAll("button")){
       const c=button.querySelector("canvas"), ctx=c.getContext("2d");
       ctx.clearRect(0,0,c.width,c.height);
@@ -958,6 +964,7 @@
         pendingPoint={...target,x:spot[0],y:spot[1],target};destination=spot;return;
       }
       if(point.kind==="host")return talk(point);
+      localAct={name:"tilt",since:performance.now()};
       return creatures.pet(point,state,geometry,mode==="live");
     }
     if (point.placeId) return visitPlace(map.places.get("place:"+point.placeId));
@@ -1664,7 +1671,9 @@
         return;
       }
       if(homes.active()){
-        geometry=homes.draw(ctx,r,now,players.find(p=>p.user.id===myId()),{
+        const self=players.find(p=>p.user.id===myId());
+        const awaitingPortrait=DollRig.isBJD(self)&&!artImages.has(DollBJD.front);
+        geometry=homes.draw(ctx,r,now,awaitingPortrait?null:self,{
           rest:resting,effects,artImages,images:spriteImages,time:reduced.matches?0:now,
           layout:extras?.draft(),selected:extras?.selected()
         });
